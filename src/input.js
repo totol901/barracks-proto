@@ -3,7 +3,7 @@
 // Classic script: shares the global scope with the other src/ files; index.html loads them in order.
 
 // ---------------- selection helpers ----------------
-function shake(t, amp) { shakeAmp = shakeT > 0 ? Math.max(shakeAmp, amp) : amp; shakeT = Math.max(shakeT, t); }
+function shake(t, amp) { if (calm()) return; shakeAmp = shakeT > 0 ? Math.max(shakeAmp, amp) : amp; shakeT = Math.max(shakeT, t); }
 const playerHeroes = () => units.filter(u => u.isHero && u.side === PLAYER && u.hp > 0).sort((a, b) => a.id - b.id);
 function selectHero(h) { selected = h || null; group = null; aiming = null; }
 // A: the selected hero (or the box-selected group) goes back to 자동. Returns how many switched.

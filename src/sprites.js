@@ -56,10 +56,12 @@ function drawSlime(u) {
   const ma = u.mergeAt !== undefined ? time - u.mergeAt : 99;
   const blink = ((time + u.id * 0.77) % 4.3) < 0.12;
   const sel = u === selected;
-  const outline = sel ? '#ffe066' : u.mode === 'hold' ? '#fff' : SIDE_DARK[u.side], lw = sel ? 3 : 1.5;
+  const outline = sel ? '#ffe066' : u.mode === 'hold' ? '#fff' : TEAM_RING[u.side], lw = sel ? 3 : 2;
   // shadow
   ctx.fillStyle = 'rgba(0,0,0,0.22)';
   ctx.beginPath(); ctx.ellipse(X, base + 1, r * sx * (1 - lift / 30), r * 0.25, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = TEAM_RING[u.side]; ctx.lineWidth = 2; ctx.globalAlpha = 0.85; // v0.25 team ring
+  ctx.beginPath(); ctx.ellipse(X, base + 1, r * 1.05 + 2, r * 0.36 + 1, 0, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1; ctx.lineWidth = 1;
   drawMutantUnder(u, X, base - lift, r);
   let h;
   if (ma < MERGE_SLIDE) { // two slimes slide together
@@ -145,7 +147,7 @@ function drawFieldTile(x, y) {
 function drawHouse(h) {
   const [X, Y0] = P(h.x, h.y), Y = Y0 - 9, vil = inVillage(h), age = time - h.builtAt;
   const pop = age < 0.35 ? 1 + Math.sin(age / 0.35 * Math.PI) * 0.25 : 1; // pops up when finished
-  ctx.save(); ctx.translate(X, Y + 12); ctx.scale(pop, pop); ctx.translate(-X, -(Y + 12));
+  ctx.save(); ctx.filter = 'saturate(0.45) brightness(0.75)'; ctx.translate(X, Y + 12); ctx.scale(pop, pop); // v0.25: dimmed background ctx.translate(-X, -(Y + 12));
   ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(X, Y + 12, 15, 3.5, 0, 0, Math.PI * 2); ctx.fill();
   if (vil) { // village: a little fence and a second, smaller hut behind
     ctx.fillStyle = '#d8c79c'; ctx.fillRect(X + 3, Y - 9, 11, 8);

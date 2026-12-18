@@ -3,10 +3,10 @@
 // Classic script: shares the global scope with the other src/ files; index.html loads them in order.
 
 // ---------------- rendering ----------------
-const HEIGHT_COLOR = ['#3a5a3a', '#5d7d45', '#8f8a55', '#b8a77a'];
-const TERR_TINT = ['rgba(61,139,255,0.22)', 'rgba(255,75,75,0.22)'];
+const HEIGHT_COLOR = ['#344236', '#46553f', '#5c5a48', '#6f6858']; // v0.25: muted and darker so units read in front
+const TERR_TINT = ['rgba(61,139,255,0.12)', 'rgba(255,75,75,0.12)'];
 const TERR_FLASH = ['#bcd8ff', '#ffc4c4'];
-const TERR_EDGE = ['rgba(120,180,255,0.55)', 'rgba(255,120,120,0.55)'];
+const TERR_EDGE = ['rgba(120,180,255,0.35)', 'rgba(255,120,120,0.35)'];
 
 function unitPos(u) {
   if (!u.moving) return [u.x, u.y];
@@ -78,7 +78,7 @@ function drawTile(x, y) {
   const o = owner[i], ft = time - capAt[i];
   if (o >= 0) { ctx.fillStyle = TERR_TINT[o]; ctx.fill(); }
   if (ft >= 0 && ft < CAPTURE_FLASH && o >= 0) { ctx.globalAlpha = 0.6 * (1 - ft / CAPTURE_FLASH); ctx.fillStyle = TERR_FLASH[o]; ctx.fill(); ctx.globalAlpha = 1; }
-  drawFieldTile(x, y);
+  ctx.globalAlpha = 0.5; drawFieldTile(x, y); ctx.globalAlpha = 1; // v0.25: fields stay in the background
   polyPath([n, e, s, w]); ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.lineWidth = 1; ctx.stroke();
   // territory border on the edges where the owner changes (N-E: y-1, E-S: x+1, S-W: y+1, W-N: x-1)
   if (o >= 0) {
@@ -88,7 +88,7 @@ function drawTile(x, y) {
       if (other(ax, ay)) { ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); }
     ctx.stroke(); ctx.lineWidth = 1;
   }
-  ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.font = '9px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
+  ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.font = '9px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(h, n[0], n[1] + 2);
 }
 // fill a list of tiles (each at its own height); outline the edge of the set
@@ -189,13 +189,26 @@ function draw() {
     } else if (e.pop) {
       const k = 1 - e.t / e.max;
       ctx.globalAlpha = Math.min(1, e.t * 3);
-      ctx.strokeStyle = SIDE_COLOR[e.side]; ctx.lineWidth = 3 * (1 - k) + 1;
+      ctx.strokeStyle = e.color || SIDE_COLOR[e.side]; ctx.lineWidth = 3 * (1 - k) + 1;
       ctx.beginPath(); ctx.ellipse(ex, ey, TILE * (0.35 + 0.55 * k), (TILE * (0.35 + 0.55 * k)) * 0.5, 0, 0, Math.PI * 2); ctx.stroke(); ctx.lineWidth = 1;
-      ctx.fillStyle = SIDE_COLOR[e.side];
+      ctx.fillStyle = e.color || SIDE_COLOR[e.side];
       for (let i = 0; i < 6; i++) { // droplets
         const a = i * Math.PI / 3 + 0.5, d = TILE * (0.3 + 0.6 * k);
         ctx.beginPath(); ctx.arc(ex + Math.cos(a) * d, ey + Math.sin(a) * d - 6 * Math.sin(k * Math.PI), 2.5, 0, Math.PI * 2); ctx.fill();
       }
+    } else if (e.bigNum) { // v0.25 sweep: big ×N that pops in, +gold under it
+      const k = 1 - e.t / e.max, s = k < 0.15 ? 0.5 + 0.8 * k / 0.15 : 1.3 - Math.min(0.3, (k - 0.15) * 1.5);
+      ctx.globalAlpha = Math.min(1, e.t * 2.5);
+      const tx = Math.max(60, Math.min(CW - 60, ex)), ty = Math.max(30, ey - TILE * (1.2 + k * 0.5));
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.strokeStyle = '#000';
+      ctx.font = 'bold ' + Math.round(e.size * s) + 'px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.lineWidth = 5;
+      ctx.fillStyle = '#ffe066'; ctx.strokeText(e.bigNum, tx, ty); ctx.fillText(e.bigNum, tx, ty);
+      if (e.gold > 0) {
+        ctx.font = 'bold 15px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.lineWidth = 3.5;
+        const gt = '+' + e.gold + '💰', gy = ty + e.size * 0.55 + 6;
+        ctx.strokeText(gt, tx, gy); ctx.fillStyle = '#ffd24a'; ctx.fillText(gt, tx, gy);
+      }
+      ctx.lineWidth = 1; ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
     } else if (e.text) {
       const k = 1 - e.t / e.max;
       ctx.globalAlpha = Math.min(1, e.t * 2);
@@ -243,7 +256,7 @@ function draw() {
     ctx.strokeRect(press.px + 0.5, press.py + 0.5, mouseAt.px - press.px, mouseAt.py - press.py); ctx.setLineDash([]);
   }
   ctx.restore();
-  if (flashT > 0) { ctx.fillStyle = 'rgba(255,240,190,' + Math.min(0.6, flashT / 0.25 * 0.45) + ')'; ctx.fillRect(0, 0, CW, CH); }
+  if (flashT > 0 && !calm()) { ctx.fillStyle = 'rgba(255,240,190,' + Math.min(0.6, flashT / 0.25 * 0.45) + ')'; ctx.fillRect(0, 0, CW, CH); }
   drawJuice(); // v0.23 combo counter and banners
   if (speed > 1 && !paused && !gameOver) {
     ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(CW - 44, 4, 40, 18);
@@ -263,6 +276,8 @@ function draw() {
 
 function drawHero(u) {
   const [X, Y] = unitScreen(u), s = 15, def = HERO_TYPES[u.type];
+  ctx.strokeStyle = TEAM_RING[u.side]; ctx.lineWidth = 3; // v0.25 team ring on the ground
+  ctx.beginPath(); ctx.ellipse(X, Y + s + 2, s + 7, 7, 0, 0, Math.PI * 2); ctx.stroke(); ctx.lineWidth = 1;
   ctx.fillStyle = SIDE_DARK[u.side];
   ctx.fillRect(X - s, Y - s, 2 * s, 2 * s);
   ctx.fillStyle = SIDE_COLOR[u.side];
@@ -271,8 +286,8 @@ function drawHero(u) {
   ctx.fillRect(X - s + 3, Y - s + 3, 2 * s - 6, 4);
   const sel = u === selected || (group && group.includes(u));
   if (sel) { ctx.strokeStyle = 'rgba(255,224,102,0.5)'; ctx.lineWidth = 2; ctx.strokeRect(X - s - 4, Y - s - 4, 2 * s + 8, 2 * s + 8); }
-  ctx.strokeStyle = sel ? '#ffe066' : '#ffd24a';
-  ctx.lineWidth = sel ? 3 : 1.5;
+  ctx.strokeStyle = sel ? '#ffe066' : TEAM_RING[u.side];
+  ctx.lineWidth = sel ? 3 : 2.5;
   ctx.strokeRect(X - s, Y - s, 2 * s, 2 * s); ctx.lineWidth = 1;
   ctx.fillStyle = '#fff'; ctx.font = 'bold 15px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText(def.letter, X, Y + 1);

@@ -96,6 +96,10 @@ function slotSpawn(b, u) {
     if (b.side === PLAYER) { flashT = 0.3; shake(0.7, 10); } else shake(0.5, 6);
     banner(b.side === PLAYER ? L('잭팟! 👑 괴물 슬라임 탄생', 'JACKPOT! 👑 A monster slime is born') : L('적 잭팟! 👑 조심하세요', 'Enemy JACKPOT! 👑 Watch out'), b.side === PLAYER ? '#ffe680' : '#ff8a8a', 2.2, 30);
   } else if (tr.length >= 2) effects.push({ burst: true, x: b.x, y: b.y, t: 0.7, max: 0.7, color: TRAITS[tr[0]].color, colors: tr.map(k => TRAITS[k].color), n: 16 });
+  if (tr.length) { // v0.25: every mutant birth pops; mine also get a short slow motion (at most every 4 s)
+    effects.push({ pop: true, x: b.x, y: b.y, side: b.side, t: 0.5, max: 0.5, color: TRAITS[tr[0]].color });
+    if (b.side === PLAYER && slowCd <= 0 && !calm()) { slowT = 0.4; slowCd = 4; }
+  }
 }
 // v0.23: a quick mutation roll without a board (wave slimes): same odds as a spin, no slot panel
 function quickMutate(u) {
@@ -135,9 +139,12 @@ function banner(text, color, t, size) { banners.push({ text, color, t, max: t, s
 function swingDone(h, t) {
   const k = swingKills; swingKills = 0;
   if (h.side !== PLAYER || k < 2) return;
-  shake(0.15 + 0.04 * Math.min(k, 10), Math.min(12, 1.5 + k * 1.2));
+  shake(0.12 + 0.02 * Math.min(k, 10), Math.min(6, 1.5 + k * 0.6)); // v0.25: light
   effects.push({ fountain: true, x: t.x, y: t.y, t: 1.1, max: 1.1, n: Math.min(30, 4 * k), seed: h.id + (fxSeq++) });
-  if (k >= 3) { const bonus = Math.floor(k / 3); payGold(PLAYER, bonus, t.x, t.y); effects.push({ text: L(k + '마리 쓸기!', k + '-hit sweep!'), x: t.x, y: t.y, t: 1.0, max: 1.0, color: '#ffe066', rise: 1.1 }); }
+  // v0.25: a big kill count over the sweep, with the gold it paid (kill gold of the swing plus the sweep bonus)
+  let g = h.swingGold || 0; h.swingGold = 0;
+  if (k >= 3) g += earn(PLAYER, Math.floor(k / 3));
+  effects.push({ bigNum: '\u00D7' + k, gold: g, x: t.x, y: t.y, t: 1.1, max: 1.1, size: Math.min(44, 22 + k * 2) });
   if (k >= 5) flashT = Math.max(flashT, 0.12);
 }
 function juiceTick(dt) { if (combo.t > 0) { combo.t -= dt; if (combo.t <= 0) combo.n = 0; } combo.pop = Math.max(0, combo.pop - dt); for (const b of banners) b.t -= dt; banners = banners.filter(b => b.t > 0); }
@@ -191,7 +198,7 @@ function mergeTraits(keep, gone) {
 }
 function payGold(side, n, x, y) {
   n = earn(side, n); if (n <= 0) return; // v0.24 upkeep
-  effects.push({ text: '+' + n + '💰', x, y, t: 0.9, max: 0.9, color: '#ffd24a', small: true, rise: 0.5 });
+  effects.push({ text: '+' + n + '💰', x, y, t: 1.1, max: 1.1, color: '#ffd24a', rise: 0.5 }); // v0.25: full size so income sources show
 }
 // a slime t just died to src (not merged): traits, then hero XP and kill cards
 function onSlimeDeath(src, t) {
@@ -358,6 +365,11 @@ function drawTraits(u, X, base, top) {
   ctx.beginPath(); ctx.ellipse(X, base + 1, slimeRadius(u.hp) * 1.15, slimeRadius(u.hp) * 0.4, 0, 0, Math.PI * 2); ctx.stroke(); ctx.lineWidth = 1;
   ctx.font = '11px "Segoe UI Emoji", "Apple Color Emoji", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   tr.forEach((k, i) => ctx.fillText(TRAITS[k].icon, X + (i - (tr.length - 1) / 2) * 12, top - 8));
+  const name = hasTrait(u, 'jackpot') ? L('잭팟', 'Jackpot') : tr.map(k => TRAITS[k].name).join('+'); // v0.25 name tag
+  ctx.font = 'bold 9px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
+  const w = ctx.measureText(name).width + 6;
+  ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(X - w / 2, top - 26, w, 11);
+  ctx.fillStyle = TRAITS[tr[0]].color; ctx.fillText(name, X, top - 20);
   ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
 }
 const traitTip = u => traitsOf(u).length || u.roll ? '\n' + traitsOf(u).map(k => '<b style="color:' + TRAITS[k].color + '">' + TRAITS[k].icon + ' ' + TRAITS[k].name + '</b>: ' + TRAITS[k].desc).join('\n') +

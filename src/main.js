@@ -8,8 +8,9 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   rt += dt; shakeT = Math.max(0, shakeT - dt); flashT = Math.max(0, flashT - dt); msgT = Math.max(0, msgT - dt);
+  slowCd = Math.max(0, slowCd - dt); const slow = slowT > 0; slowT = Math.max(0, slowT - dt); // v0.25 mutant birth slow motion
   tickPick();
-  for (let i = 0; i < speed; i++) if (!paused && !gameOver && !metaScreen && !lvPick && !(tut && tut.hold)) update(dt); // 2x = two normal steps per frame; a level-up pick holds the battle
+  for (let i = 0; i < speed; i++) if (!paused && !gameOver && !metaScreen && !lvPick && !(tut && tut.hold)) update(slow ? dt * 0.3 : dt); // 2x = two normal steps per frame; a level-up pick holds the battle
   if (gameOver && resultAt !== null && rt >= resultAt && !metaScreen) { resultAt = null; showMeta('result'); }
   draw();
   drawGoal();

@@ -38,6 +38,16 @@ function drawGoal() {
   ctx.fillStyle = 'rgba(40,12,12,0.85)'; ctx.fillRect(x - w / 2, 4, w, 24);
   ctx.strokeStyle = '#ff8866'; ctx.lineWidth = 1.5; ctx.strokeRect(x - w / 2, 4, w, 24); ctx.lineWidth = 1;
   ctx.fillStyle = '#ffd9c8'; ctx.fillText(txt, x, 16.5);
+  // v0.25: one-line battle state: units on the field per side, with a blue/red split bar
+  let myN = 0, foes = 0;
+  for (const u of units) if (u.hp > 0) { if (u.side === PLAYER) myN++; else foes++; }
+  const bw = 200, bx = x - bw / 2, by = 31, f = myN / Math.max(1, myN + foes);
+  ctx.fillStyle = 'rgba(10,10,16,0.8)'; ctx.fillRect(bx - 2, by - 1, bw + 4, 18);
+  ctx.fillStyle = '#2a64c8'; ctx.fillRect(bx, by + 1, bw * f, 14);
+  ctx.fillStyle = '#c83434'; ctx.fillRect(bx + bw * f, by + 1, bw * (1 - f), 14);
+  ctx.font = 'bold 12px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
+  const st = L('내 병력 ' + myN + ' vs 적 ' + foes, 'My army ' + myN + ' vs Enemy ' + foes);
+  ctx.strokeText(st, x, by + 8.5); ctx.fillStyle = '#fff'; ctx.fillText(st, x, by + 8.5); ctx.lineWidth = 1;
   if (time < GOAL_ARROW_TIME && !gameOver && left.length) { // pulsing arrow over the nearest enemy cauldron
     const mine = barracks.filter(b => b.alive && b.side === PLAYER);
     const d = b => Math.min(...mine.map(m => Math.hypot(m.x - b.x, m.y - b.y)), 99);

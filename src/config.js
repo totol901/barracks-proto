@@ -3,7 +3,7 @@
 // Classic script: shares the global scope with the other src/ files; index.html loads them in order.
 
 // game version: bump this, add a CHANGELOG.md section, and tag the commit (see README, 버전)
-const GAME_VERSION = 'v0.24';
+const GAME_VERSION = 'v0.25';
 // self-test errors go to the page title so a headless run can read them
 if (location.hash.startsWith('#autotest')) window.addEventListener('error', e => { document.title = 'AUTOTEST FAIL ' + e.message + ' @line ' + e.lineno; });
 
@@ -180,6 +180,7 @@ const SLIME_POP_POWER = 10;      // slime merges at this power or more get a pop
 const PLAYER = 0, ENEMY = 1;
 const SIDE_COLOR = ['#3d8bff', '#ff4b4b'];
 const SIDE_DARK = ['#1d4a99', '#992222'];
+const TEAM_RING = ['#5fb0ff', '#ff4646']; // v0.25: my units blue, foes red (ground ring and outline)
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');

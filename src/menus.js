@@ -45,7 +45,7 @@ function renderMeta() {
     h = '<h2>' + L('배럭의 비밀', 'Secret of the Barracks') + ' <span class="note" id="menuver">' + GAME_VERSION + '</span></h2><div class="sub">' +
         L('슬라임 솥, 영웅, 합체, 땅따먹기. 이웃 영주들의 땅을 하나씩 삼키고 왕도의 찬탈왕을 솥에 넣으세요. 매 런마다 크리스탈과 영웅 뽑기 ' + PULLS_PER_RUN + '번을 받습니다.',
           'Slime cauldrons, heroes, merges and a land grab. Swallow your neighbors\' lands one by one, then put the Usurper King in the pot. Every run pays crystals and ' + PULLS_PER_RUN + ' hero pulls.') + '</div>' + top +
-      '<div style="margin:0 0 6px">' + langBtn('ko', '한국어') + langBtn('en', 'English') + '</div>' +
+      '<div style="margin:0 0 6px">' + langBtn('ko', '한국어') + langBtn('en', 'English') + ' <button class="mb small" data-act="calm"' + (save.calm ? ' style="border-color:#ffd24a;color:#ffd24a"' : '') + '>' + L('움직임 줄이기: ', 'Reduce motion: ') + (save.calm ? L('켬', 'on') : L('끔', 'off')) + '</button></div>' +
       '<button class="mb big" data-act="play">\u25B6 ' + L('정복 지도', 'Conquest map') + ' <span class="note">(' + L('땅 ', 'lands ') + save.map.owned.length + '/' + REGIONS.length + ')</span></button>' +
       '<button class="mb big" data-act="tutorial">' + L('튜토리얼', 'Tutorial') + ' <span class="note">(' + L('2분, 집사가 안내', '2 minutes, the butler shows you around') + (save.tutorial ? ' \u2714' : '') + ')</span></button>' +
       '<button class="mb big" data-act="tiers">' + L('연습 전투', 'Practice battle') + ' <span class="note">(' + L('티어 선택, ' + tiersOpen + ' 열림', 'pick a tier, ' + tiersOpen + ' open') + ')</span></button>' +
@@ -193,6 +193,7 @@ function metaAction(act, arg) {
   if (act === 'region') { mapSel = +arg; renderMeta(); return; }
   if (act === 'attack') { startRun(0, +arg); return; }
   if (act === 'lang') { setLang(arg); return; }
+  if (act === 'calm') { save.calm = !save.calm; writeSave(); renderMeta(); return; } // v0.25 reduce motion: no shake, flash or slow motion
   if (act === 'lvl') levelUp(arg);
   else if (act === 'upg') buyUpgrade(arg);
   else if (act === 'toggle') toggleDeck(arg);
