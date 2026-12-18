@@ -259,13 +259,6 @@ function draw() {
   }
   ctx.restore();
   if (flashT > 0) { ctx.fillStyle = 'rgba(255,240,190,' + (flashT / 0.25 * 0.45) + ')'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
-  for (const s of [PLAYER, ENEMY]) if (holdT[s] > 0 && !gameOver) {
-    const txt = (s === PLAYER ? '내 땅 ' : '적 땅 ') + pct(territoryShare(s)) + ': ' + Math.ceil(TERRITORY_WIN_TIME - holdT[s]) + '초 뒤 ' + (s === PLAYER ? '승리' : '패배');
-    ctx.font = 'bold 14px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const w = ctx.measureText(txt).width + 16;
-    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(canvas.width / 2 - w / 2, 4, w, 22);
-    ctx.fillStyle = s === PLAYER ? '#9cf' : '#f99'; ctx.fillText(txt, canvas.width / 2, 15); ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
-  }
   if (!gameOver) {
     const btxt = STANCE_NAME[stance] + ' \u00b7 일꾼 ' + pct(WORK_SHARE[stance]);
     ctx.font = 'bold 12px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
@@ -299,7 +292,6 @@ function draw() {
     const msg = gameOver === 'win' ? '승리' : gameOver === 'lose' ? '패배' : '일시정지';
     ctx.fillText(msg, canvas.width / 2, canvas.height / 2 - 10);
     ctx.font = '14px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
-    if (gameOver && overBy === 'territory') ctx.fillText(gameOver === 'win' ? '땅의 ' + pct(TERRITORY_WIN_SHARE) + '를 지켜냈습니다' : '적이 땅의 ' + pct(TERRITORY_WIN_SHARE) + '를 지켜냈습니다', canvas.width / 2, canvas.height / 2 + 44);
     ctx.fillText(gameOver ? '곧 보상 화면 (R로 건너뛰기)' : 'Space로 계속 (명령은 그대로 됩니다)', canvas.width / 2, canvas.height / 2 + 22);
   }
 }

@@ -52,7 +52,6 @@ function updateTerritory(dt) {
     b.blocked = groundShare(b) <= VAT_GROUND_NEEDED;
   }
   countTerritory();
-  for (const s of [PLAYER, ENEMY]) holdT[s] = TERRITORY_WIN && territoryShare(s) >= TERRITORY_WIN_SHARE ? holdT[s] + dt : 0;
 }
 // A vat that lost its ground spends each spawn on oozing back one ground tile (centre first) that no enemy stands on.
 function oozeBack(b) {

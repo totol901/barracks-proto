@@ -436,7 +436,5 @@ function update(dt) {
   const alive = s => barracks.some(b => b.alive && b.side === s);
   if (!alive(ENEMY)) { gameOver = 'win'; overBy = 'vats'; }
   else if (!alive(PLAYER)) { gameOver = 'lose'; overBy = 'vats'; }
-  else if (holdT[PLAYER] >= TERRITORY_WIN_TIME) { gameOver = 'win'; overBy = 'territory'; }
-  else if (holdT[ENEMY] >= TERRITORY_WIN_TIME) { gameOver = 'lose'; overBy = 'territory'; }
   if (gameOver) endRun(gameOver === 'win');
 }

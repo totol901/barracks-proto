@@ -12,7 +12,7 @@ let slimeCost = SLIME_COST, baseGold = BASE_GOLD, spawnedN = [0, 0];
 let enemyShop = ENEMY_SHOP, eshopT = 0, eBought = 0, eBudget = 0; // the self-test's old checks run without the enemy shop (marching enemy heroes) // the self-test's old checks run the old free-slime economy (0, 1) // the self-test's old checks run with manual heroes
 // territory: owner per tile (-1 none, PLAYER, ENEMY), game time of the last capture (flash), tiles per side,
 // seconds each side has held the win share, enemy gold (spent on its hero timer)
-let owner, capAt, terr, holdT, egold, egoldT, overBy = null;
+let owner, capAt, terr, egold, egoldT, overBy = null;
 // farming: tile kind (PLAIN / FIELD), seconds of tilling and of house building done on each tile, fields per side,
 // houses (small vats with gold), the player's work bias (see WORK_SHARE)
 const PLAIN = 0, FIELD = 1;
@@ -55,7 +55,7 @@ function reset() {
   tileKind = new Uint8Array(COLS * ROWS); tillP = new Float32Array(COLS * ROWS); buildP = new Float32Array(COLS * ROWS); fieldAt = new Float64Array(COLS * ROWS);
   houses = []; stance = startStance; hintT = STANCE_HINT_TIME;
   for (const b of barracks) forGround(b, TERRITORY_START_RADIUS, (x, y) => { owner[y * COLS + x] = b.side; });
-  terr = [0, 0]; holdT = [0, 0]; egold = START_GOLD; spawnedN = [0, 0]; eshopT = 0; eBought = 0; eBudget = 0; egoldT = 0; overBy = null;
+  terr = [0, 0]; egold = START_GOLD; spawnedN = [0, 0]; eshopT = 0; eBought = 0; eBudget = 0; egoldT = 0; overBy = null;
   countTerritory();
   units = []; effects = [];
   time = 0; paused = false; terrainCd = 0; selected = null; group = null; gameOver = null; nextId = 1;

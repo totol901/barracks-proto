@@ -3,7 +3,7 @@
 // Classic script: shares the global scope with the other src/ files; index.html loads them in order.
 
 // game version: bump this, add a CHANGELOG.md section, and tag the commit (see README, 버전)
-const GAME_VERSION = 'v0.15';
+const GAME_VERSION = 'v0.15.1';
 // self-test errors go to the page title so a headless run can read them
 if (location.hash.startsWith('#autotest')) window.addEventListener('error', e => { document.title = 'AUTOTEST FAIL ' + e.message + ' @line ' + e.lineno; });
 
@@ -127,9 +127,6 @@ const ENEMY_GOLD_HERO_SECS = 1;     // each extra (territory) gold the enemy ear
 const VAT_GROUND_RADIUS = 1;        // a vat's ground: its tile and the tiles within this radius (1 = 3x3)
 const VAT_GROUND_NEEDED = 0.5;      // a vat spawns only while its side owns more than this share of its ground
 const VAT_CAPTURE_TIME = 3.0;       // seconds of enemy units on its ground (and none of its own) to flip a vat
-const TERRITORY_WIN = true;         // owning TERRITORY_WIN_SHARE of the map for TERRITORY_WIN_TIME seconds wins (or loses)
-const TERRITORY_WIN_SHARE = 0.7;
-const TERRITORY_WIN_TIME = 10;
 const CAPTURE_FLASH = 0.45;         // seconds a freshly captured tile flashes
 // ---- farming and building (개척): slimes build houses with their own HP; fields sprout around standing houses (v0.14) ----
 const TILL_TIME = 3.0;              // seconds of work to turn one plain tile into a field
@@ -227,8 +224,6 @@ canvas.height = Math.ceil(ISO_OY + (COLS + ROWS - 1) * ISO_H / 2 + 0.7 * ISO_STE
 document.getElementById('r-spawn').textContent = SPAWN_INTERVAL;
 document.getElementById('r-tpg').textContent = TERRITORY_TILES_PER_GOLD;
 document.getElementById('r-capt').textContent = VAT_CAPTURE_TIME;
-document.getElementById('r-twin').textContent = TERRITORY_WIN ? '맵의 ' + Math.round(TERRITORY_WIN_SHARE * 100) + '%를 ' + TERRITORY_WIN_TIME +
-  '초 동안 지키면 승리 (적도 마찬가지). 맵 위 배너가 초를 셉니다.' : '영토 승리는 꺼져 있습니다.';
 for (const [id, v] of Object.entries({ 'r-tillt': TILL_TIME, 'r-tillhp': TILL_TIME * TILL_HP_PER_SEC, 'r-fpg': FIELDS_PER_GOLD, 'r-hmin': HOUSE_MIN_POWER * HP_PER_POWER,
   'r-hcost': HOUSE_POWER_COST * HP_PER_POWER, 'r-hgold': HOUSE_GOLD, 'r-hspawn': HOUSE_SPAWN_INTERVAL, 'r-hhp': HOUSE_HP, 'r-hmax': HOUSE_MAX, 'r-safe': WORK_SAFE_RADIUS,
   'r-seek': WORK_SEEK_RADIUS, 'r-sprout': FIELD_SPROUT_SECS, 'r-tpg2': TERRITORY_TILES_PER_GOLD })) document.getElementById(id).textContent = v;

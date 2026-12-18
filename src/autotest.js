@@ -291,19 +291,6 @@ if (autotest) {
   let oozes = 0; for (let i = 0; i < 6; i++) { ev2.spawnT = 0.05; update(0.1); oozes++; if (!ev2.blocked) break; }
   out.push('vatFlip groundKept=' + blockedOk + ' stillSpawns=' + noSpawn + ' flip=' + flipOk + ' after=' + flipT.toFixed(1) + 's spawnsForUs=' + spawned +
            ' oozeBack=' + !ev2.blocked + ' in=' + oozes + ' spawns');
-  // 6) territory win: hold 70% for 10 s (not 9 s); and the enemy can win the same way
-  runTier = 1; reset(); for (const b of barracks) b.spawnT = 999;
-  owner.fill(PLAYER); for (const b of barracks) if (b.side === ENEMY) forGround(b, 1, (x, y) => { owner[y * COLS + x] = ENEMY; });
-  countTerritory(); const share = territoryShare(PLAYER);
-  for (let i = 0; i < 90; i++) update(0.1);
-  const notYet = !gameOver;
-  for (let i = 0; i < 15 && !gameOver; i++) update(0.1);
-  const twin = gameOver + '/' + overBy + '@' + time.toFixed(1) + 's';
-  const rewarded = lastResult && lastResult.win === true;
-  runTier = 1; reset(); for (const b of barracks) b.spawnT = 999;
-  owner.fill(ENEMY); for (const b of barracks) if (b.side === PLAYER) forGround(b, 1, (x, y) => { owner[y * COLS + x] = PLAYER; });
-  countTerritory(); for (let i = 0; i < 105 && !gameOver; i++) update(0.1);
-  out.push('territoryWin share=' + pct(share) + ' notAt9s=' + notYet + ' over=' + twin + ' rewarded=' + rewarded + ' enemyHold=' + gameOver + '/' + overBy);
   draw(); updateHud();
   const steps = (sec) => { for (let i = 0; i < Math.round(sec / 0.1); i++) update(0.1); };
   const own = (side, x0, y0, x1, y1) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) owner[y * COLS + x] = side; countTerritory(); };
