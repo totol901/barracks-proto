@@ -158,7 +158,7 @@ window.addEventListener('mousemove', e => {
     mouseAt = { px: Math.max(0, Math.min(canvas.width, t.px)), py: Math.max(0, Math.min(canvas.height, t.py)) };
     if (!boxing && Math.hypot(t.px - press.px, t.py - press.py) > BOX_DRAG_PX) boxing = true;
   }
-  if (dragItem === null) return;
+  if (dragItem === null && !dragHero) return;
   ghost.style.display = 'block'; ghost.style.left = (e.clientX - 12) + 'px'; ghost.style.top = (e.clientY - 12) + 'px';
 });
 window.addEventListener('mouseup', e => {
@@ -167,6 +167,17 @@ window.addEventListener('mouseup', e => {
     const p = press; press = null;
     if (boxing) { boxing = false; if (!gameOver) boxSelect(p.px, p.py, mouseAt.px, mouseAt.py); }
     else clickTile(p.x, p.y);
+  }
+  if (dragHero) { // v0.13: bench hero dropped on a vat (or within 2 tiles of one) deploys there; a plain click deploys at the hero vat
+    const h = dragHero; dragHero = null; ghost.style.display = 'none';
+    const i = heroBench[PLAYER].indexOf(h);
+    if (i < 0) return;
+    if (e.target === canvas) {
+      const t = eventTile(e);
+      const b = barracks.filter(v => v.alive && v.side === PLAYER && cheb(v.x, v.y, t.x, t.y) <= 2).sort((a, c) => cheb(a.x, a.y, t.x, t.y) - cheb(c.x, c.y, t.x, t.y))[0];
+      if (b) deployHero(PLAYER, i, b); else notify('내 통으로 끌어다 놓으세요');
+    } else if (Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y) < 5) deployHero(PLAYER, i, heroSpawnBarracks());
+    return;
   }
   if (dragItem === null) return;
   const i = dragItem; dragItem = null; ghost.style.display = 'none';
@@ -186,6 +197,8 @@ window.addEventListener('keydown', e => {
   else if (e.code === 'KeyR') { if (gameOver) { resultAt = null; showMeta('result'); } else { reset(); renderDeckRow(); } } // restart: same tier, no rewards
   else if (/^Digit[1-5]$/.test(e.code)) buyHero(+e.code[5] - 1);
   else if (e.code === 'KeyD') reroll();
+  else if (e.code === 'KeyE') buyXp();
+  else if (e.code === 'KeyS') { if (selected && selected.isHero) sellHero(selected); }
   else if (e.code === 'KeyW') { if (!gameOver) setStance(); }
   else if (e.code === 'KeyA') heroesToAuto();
   else if (e.code === 'KeyQ' && selected && selected.isHero && !gameOver) {

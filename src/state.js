@@ -6,6 +6,8 @@
 let heights, barracks, units, effects, time, paused, terrainCd, selected, gameOver, nextId, fieldCache;
 let gold, goldT, shop, enemyHeroT, aiming, drops, bench, heroBarracks;
 let startHeroAuto = HERO_AUTO_DEFAULT, autoT = 0;
+// v0.13: commander level and XP per side, hero bench per side (hero objects off the field), card pool per side (char -> copies left)
+let cmdLvl = [CMD_START_LEVEL, CMD_START_LEVEL], cmdXp = 0, heroBench = [[], []], pool = [{}, {}], startCmdLevel = 0; // startCmdLevel: the self-test's old checks run at max level
 let slimeCost = SLIME_COST, baseGold = BASE_GOLD, spawnedN = [0, 0];
 let enemyShop = ENEMY_SHOP, eshopT = 0, eBought = 0, eBudget = 0; // the self-test's old checks run without the enemy shop (marching enemy heroes) // the self-test's old checks run the old free-slime economy (0, 1) // the self-test's old checks run with manual heroes
 // territory: owner per tile (-1 none, PLAYER, ENEMY), game time of the last capture (flash), tiles per side,
@@ -61,6 +63,10 @@ function reset() {
   gold = START_GOLD; goldT = 0; enemyHeroT = 0; aiming = null;
   drops = []; bench = []; heroBarracks = 0; autoT = 0;
   runRewarded = false; resultAt = null;
+  cmdLvl = [startCmdLevel || CMD_START_LEVEL, startCmdLevel || tierCmdLevel(runTier)]; cmdXp = 0; heroBench = [[], []];
+  pool = [{}, {}];
+  for (const c of save.deck) pool[PLAYER][c] = POOL_COPIES + charBt(c);
+  for (const c of CHAR_KEYS) pool[ENEMY][c] = POOL_COPIES;
   rollShop();
 }
 

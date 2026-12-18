@@ -118,11 +118,28 @@ function updateHud() {
     el.title = !d ? '' : d.name + ': ' + d.desc + (isComponent(k) ? '\n조합: ' + COMP_KEYS.map(c => '+' + COMPONENTS[c].name + ' = ' + FINISHED[RECIPE[k + '+' + c]].name).join(', ') : '');
   });
   document.getElementById('gold').textContent = gold;
+  // v0.13: commander level, XP bar, field heroes x/y, hero bench
+  const lv = cmdLvl[PLAYER], maxed = lv >= CMD_MAX_LEVEL;
+  document.getElementById('cmdlv').textContent = lv + (maxed ? ' (최대)' : ' (경험치 ' + cmdXp + '/' + xpToNext(lv) + ')');
+  document.getElementById('xpbar').firstChild.style.width = (maxed ? 100 : Math.round(cmdXp / xpToNext(lv) * 100)) + '%';
+  document.getElementById('fieldn').textContent = fieldHeroes(PLAYER).length + '/' + heroCap(PLAYER);
+  document.getElementById('buyxp').disabled = maxed || gold < XP_COST || !!gameOver;
+  document.getElementById('sellsel').disabled = !(selected && selected.isHero && selected.side === PLAYER) || !!gameOver;
+  document.getElementById('hbenchn').textContent = heroBench[PLAYER].length + '/' + HERO_BENCH_SIZE;
+  hbenchEls.forEach((el, i) => {
+    const h = heroBench[PLAYER][i], key = h ? h.id + ':' + h.star : '';
+    if (el.dataset.k === key) return;
+    el.dataset.k = key;
+    el.className = 'hslot' + (h ? ' full' : '');
+    el.innerHTML = h ? '<span style="color:' + CHARS[h.char].color + '">' + HERO_TYPES[h.type].letter + '</span><span class="st">' + '\u2605'.repeat(h.star) + '</span>' : '';
+    el.title = h ? CHARS[h.char].name + ' ' + '\u2605'.repeat(h.star) + '\n통으로 끌어다 놓으면 출전, 클릭하면 새 영웅 등장 통에서 출전, 우클릭은 판매 (+' + heroCopies(h) * HERO_COST + '골드)' : '';
+  });
   cardEls.forEach((c, i) => {
     const t = shop[i] && charKey(shop[i]);
     c.className = 'card' + (!t ? ' empty' : gold < HERO_COST ? ' poor' : '');
     if (t) { c.children[0].textContent = HERO_TYPES[CHARS[t].type].letter; c.children[0].style.color = CHARS[t].color;
              c.children[1].textContent = CHARS[t].name.split(' ')[0] + ' \u2605'; c.children[1].title = CHARS[t].name; }
+    if (t) c.children[3].textContent = '남은 ' + (pool[PLAYER][t] || 0) + '장';
   });
   document.getElementById('reroll').disabled = gold < REROLL_COST || !!gameOver;
   const rtx = confirmRetreat ? '한 번 더 누르면 후퇴' : '후퇴 (패배로 런 종료, 보상은 받음)';
@@ -135,7 +152,7 @@ const cardEls = [];
 for (let i = 0; i < SHOP_SIZE; i++) {
   const c = document.createElement('div');
   c.className = 'card';
-  c.innerHTML = '<span class="l"></span><span class="n"></span><span class="k">' + (i + 1) + '</span>';
+  c.innerHTML = '<span class="l"></span><span class="n"></span><span class="k">' + (i + 1) + '</span><span class="p"></span>';
   c.addEventListener('click', () => buyHero(i));
   c.addEventListener('mouseenter', () => { hoverCard = i; });
   c.addEventListener('mouseleave', () => { if (hoverCard === i) hoverCard = null; });
@@ -284,3 +301,23 @@ for (let i = 0; i < BENCH_SIZE; i++) {
   document.getElementById('bench').appendChild(el);
   benchEls.push(el);
 }
+
+// v0.13 hero bench slots: drag onto a vat (or a tile next to one) to deploy, click to deploy at the hero vat, right-click to sell
+let dragHero = null;
+const hbenchEls = [];
+for (let i = 0; i < HERO_BENCH_SIZE; i++) {
+  const el = document.createElement('div');
+  el.className = 'hslot'; el.dataset.k = '';
+  el.addEventListener('mousedown', e => {
+    if (e.button !== 0 || !heroBench[PLAYER][i]) return;
+    e.preventDefault();
+    const h = heroBench[PLAYER][i];
+    dragHero = h; dragStart = { x: e.clientX, y: e.clientY };
+    ghost.textContent = HERO_TYPES[h.type].letter; ghost.style.background = CHARS[h.char].color;
+  });
+  el.addEventListener('contextmenu', e => { e.preventDefault(); sellHero(heroBench[PLAYER][i]); });
+  document.getElementById('hbench').appendChild(el);
+  hbenchEls.push(el);
+}
+document.getElementById('buyxp').addEventListener('click', e => { buyXp(); e.currentTarget.blur(); });
+document.getElementById('sellsel').addEventListener('click', e => { sellHero(selected); e.currentTarget.blur(); });

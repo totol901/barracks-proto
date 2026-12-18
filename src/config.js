@@ -3,7 +3,7 @@
 // Classic script: shares the global scope with the other src/ files; index.html loads them in order.
 
 // game version: bump this, add a CHANGELOG.md section, and tag the commit (see README, 버전)
-const GAME_VERSION = 'v0.12.2';
+const GAME_VERSION = 'v0.13';
 // self-test errors go to the page title so a headless run can read them
 if (location.hash.startsWith('#autotest')) window.addEventListener('error', e => { document.title = 'AUTOTEST FAIL ' + e.message + ' @line ' + e.lineno; });
 
@@ -77,6 +77,7 @@ const tierHeroInterval = t => ENEMY_HERO_INTERVAL * (1 - 0.06 * (t - 1)); // 40s
 // and its gold stays above the reserve kept for slimes, at most one hero per tierShopGap seconds (about a person's shopping speed)
 const ENEMY_SHOP = true;
 const ENEMY_SHOP_RESERVE = 3;
+const ENEMY_SLIME_SECS = 10;   // v0.13: plus this many seconds of slime costs for all its vats and houses (see enemySlimeReserve)
 const tierShopGap = t => Math.max(0.3, 1.6 - 0.15 * (t - 1));             // at most one hero per: tier 1: 1.6 s, tier 5: 1.0 s, tier 10: 0.3 s
 const tierShopShare = t => Math.min(1.2, 0.6 + 0.1 * (t - 1));              // tier 1: 60%, tier 5: 100%, tier 7+: 120% (spends savings too)
 const tierStar2 = t => Math.max(0, (t - 4) * 0.1);                        // chance of a 2-star enemy hero (tier 10: 60%)
@@ -111,6 +112,14 @@ const GOLD_INTERVAL = 2.0;       // +1 gold every this many seconds (game time)
 const HERO_COST = 3;
 const REROLL_COST = 1;
 const SHOP_SIZE = 5;
+// ---- v0.13 limits: commander level (= heroes on the field), hero bench, card pool ----
+const CMD_START_LEVEL = 3, CMD_MAX_LEVEL = 8;      // commander level = max heroes on the field
+const XP_COST = 4, XP_GAIN = 4;                    // E or the HUD button: 4 gold for 4 XP
+const xpToNext = l => [0, 0, 0, 4, 8, 12, 20, 32][l] || 0; // XP from level l to l + 1
+const HERO_BENCH_SIZE = 6;                         // bought heroes wait here when the field is full
+const POOL_COPIES = 9;                             // copies of each character per run (+1 per breakthrough level)
+const tierCmdLevel = t => Math.min(CMD_MAX_LEVEL, CMD_START_LEVEL + Math.floor((t - 1) / 2)); // enemy level: t1 3 .. t9-10 7
+const heroCopies = h => Math.pow(3, h.star - 1);   // 1-star copies a hero is made of (sell price and pool return)
 // ---- territory (land grab): every tile is unowned, yours or the enemy's ----
 const TERRITORY_START_RADIUS = 1;   // tiles (Chebyshev) around each vat owned at the start
 const TERRITORY_TILES_PER_GOLD = 30;// +1 extra gold every GOLD_INTERVAL for every this many tiles owned
@@ -227,7 +236,7 @@ document.getElementById('r-hp').textContent = HP_PER_POWER;
 document.getElementById('r-up').textContent = UPHILL_DELAY;
 for (const [id, v] of Object.entries({ 'r-taunt': SPEAR_TAUNT_RADIUS, 'r-tauntt': SPEAR_TAUNT_TIME, 'r-dbl': ARCHER_DOUBLE_SHOTS,
   'r-dash': KNIGHT_DASH_TILES, 'r-aura': HERO_AURA_RANGE, 'r-askill': AUTO_SKILL_MIN, 'r-scost': SLIME_COST, 'r-scost2': SLIME_COST, 'r-bgold': BASE_GOLD, 'r-aurab': Math.round(HERO_AURA_BONUS * 100), 'r-gold': GOLD_INTERVAL,
-  'r-ehero': ENEMY_HERO_INTERVAL, 'r-cost': HERO_COST, 'r-reroll': REROLL_COST })) document.getElementById(id).textContent = v;
+  'r-ehero': ENEMY_HERO_INTERVAL, 'r-cost': HERO_COST, 'r-reroll': REROLL_COST, 'r-xpg': XP_GAIN, 'r-xpc': XP_COST })) document.getElementById(id).textContent = v;
 const HERO_KEYS = Object.keys(HERO_TYPES);
 const CHAR_KEYS = Object.keys(CHARS);
 // a plain type key ('spear') resolves to that type's first character

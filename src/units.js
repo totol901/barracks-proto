@@ -94,7 +94,7 @@ function dashEnd(h, tx, ty) {
   let nx = h.x, ny = h.y;
   for (let i = 0; i < KNIGHT_DASH_TILES && (dx || dy) && (nx !== tx || ny !== ty); i++) {
     const ax = nx + dx, ay = ny + dy;
-    if (!inBounds(ax, ay) || barracksAt(ax, ay)) break;
+    if (!inBounds(ax, ay) || barracksAt(ax, ay) || tileTaken(h, ax, ay)) break;
     nx = ax; ny = ay;
   }
   return [nx, ny];
@@ -132,7 +132,7 @@ function castSkill(h, tx, ty) {
       const kx = Math.sign(e.x - nx) || dx, ky = Math.sign(e.y - ny) || dy;
       for (let i = 0; i < KNIGHT_KNOCKBACK; i++) {
         const ax = e.x + kx, ay = e.y + ky;
-        if (!inBounds(ax, ay) || barracksAt(ax, ay)) break;
+        if (!inBounds(ax, ay) || barracksAt(ax, ay) || tileTaken(e, ax, ay)) break;
         e.x = ax; e.y = ay;
       }
       e.moving = null;
@@ -155,26 +155,32 @@ function mergeHeroes() {
     const mates = units.filter(o => o !== c && o.isHero && o.hp > 0 && !o.moving && o.side === c.side &&
                                     o.char === c.char && o.star === c.star && cheb(o.x, o.y, c.x, c.y) <= 1);
     if (mates.length < 2) continue;
-    const gone = mates.slice(0, 2);
-    for (const g of gone) {
-      g.hp = 0; g.merged = true;
-      effects.push({ x1: g.x, y1: g.y, x2: c.x, y2: c.y, side: c.side, t: 0.8, w: 4, color: '#ffd24a' });
-      if (selected === g) selected = c;
-      if (aiming === g) aiming = null;
-    }
-    c.star++;
-    const back = [];
-    for (const g of gone) for (const k of g.items) if (!giveItem(c, k)) back.push(k);
-    for (const g of gone) g.items = [];
-    returnItems(back, c.x, c.y);
-    c.hp = heroMaxHp(c);
-    if (c.side === PLAYER && startHeroAuto) setHeroAuto(c); // a merged hero starts in 자동 like a bought one
-    c.skillCd = Math.min(c.skillCd, ...gone.map(g => g.skillCd));
-    c.doubleShots = Math.max(c.doubleShots, ...gone.map(g => g.doubleShots));
-    effects.push({ heroMerge: true, x: c.x, y: c.y, star: c.star, t: 1.2, max: 1.2 });
-    // star-up: flash and screen shake (lighter for the enemy's)
-    if (c.side === PLAYER) { flashT = 0.25; shake(0.45, 7); } else shake(0.25, 3);
+    starUp(c, mates.slice(0, 2));
   }
+}
+// c absorbs the two heroes in gone (already off the bench if they were there): star +1, items handed over, full HP
+function starUp(c, gone) {
+  const onField = c.x >= 0;
+  for (const g of gone) {
+    g.hp = 0; g.merged = true;
+    if (onField && g.x >= 0) effects.push({ x1: g.x, y1: g.y, x2: c.x, y2: c.y, side: c.side, t: 0.8, w: 4, color: '#ffd24a' });
+    if (selected === g) selected = c;
+    if (aiming === g) aiming = null;
+  }
+  c.star++;
+  const back = [];
+  for (const g of gone) for (const k of g.items) if (!giveItem(c, k)) back.push(k);
+  for (const g of gone) g.items = [];
+  const rb = onField ? c : (heroSpawnBarracks() || { x: 0, y: 0 });
+  returnItems(back, rb.x, rb.y);
+  c.hp = heroMaxHp(c);
+  if (c.side === PLAYER && startHeroAuto) setHeroAuto(c); // a merged hero starts in 자동 like a bought one
+  c.skillCd = Math.min(c.skillCd, ...gone.map(g => g.skillCd));
+  c.doubleShots = Math.max(c.doubleShots, ...gone.map(g => g.doubleShots));
+  if (!onField) return;
+  effects.push({ heroMerge: true, x: c.x, y: c.y, star: c.star, t: 1.2, max: 1.2 });
+  // star-up: flash and screen shake (lighter for the enemy's)
+  if (c.side === PLAYER) { flashT = 0.25; shake(0.45, 7); } else shake(0.25, 3);
 }
 
 // Every slime is made here. power is a getter on HP (setting it sets HP); peak = the most HP it has had (heal cap, kill gold)
@@ -279,15 +285,21 @@ function updateUnit(u, dt) {
   if (!g || (g.x === u.x && g.y === u.y)) return;
   stepToward(u, g.x, g.y);
 }
-// one step along the cheapest path to (gx, gy)
+// one step along the cheapest path to (gx, gy). Tiles held by other units are skipped (one unit per tile; same-side slimes
+// may meet and merge); with no free better step it waits, and after a second blocked it sidesteps to the best free neighbour.
 function stepToward(u, gx, gy) {
   const field = fieldTo(gx, gy);
-  let best = null, bv = field[u.y * COLS + u.x];
+  let best = null, bv = field[u.y * COLS + u.x], alt = null, av = Infinity;
   for (const [dx, dy] of DIRS) {
     const nx = u.x + dx, ny = u.y + dy;
-    if (!inBounds(nx, ny)) continue;
+    if (!inBounds(nx, ny) || tileTaken(u, nx, ny)) continue;
     const v = field[ny * COLS + nx] + unitStepCost(u, u.x, u.y, nx, ny) * 0.001; // tie-break toward cheaper step
-    if (v < bv) { bv = v; best = [nx, ny]; }
+    if (v < bv) { bv = v; best = [nx, ny]; } else if (v < av && isFinite(v)) { av = v; alt = [nx, ny]; }
+  }
+  if (best) u.blockT = undefined;
+  else {
+    if (u.blockT === undefined) u.blockT = time;
+    if (time - u.blockT >= 1 && alt) { best = alt; u.blockT = undefined; }
   }
   if (best) u.moving = { x: best[0], y: best[1], t: 0, total: unitStepCost(u, u.x, u.y, best[0], best[1]) };
 }
@@ -317,6 +329,13 @@ function mergeUnits() {
   }
 }
 
+// v0.13: the enemy shop only spends gold above a slime reserve (ENEMY_SHOP_RESERVE + ENEMY_SLIME_SECS of slimes for every
+// enemy vat and house) and never while one of its spawners waits for gold, so its vats and houses keep making slimes and workers
+function enemySlimeReserve() {
+  const sp = [...barracks.filter(b => b.alive && b.side === ENEMY), ...houses.filter(h => h.hp > 0 && h.side === ENEMY)];
+  if (sp.some(b => b.broke)) return Infinity;
+  return ENEMY_SHOP_RESERVE + slimeCost * ENEMY_SLIME_SECS * (barracks.filter(b => b.alive && b.side === ENEMY).length / tierSpawn(runTier) + houses.filter(h => h.hp > 0 && h.side === ENEMY).length / HOUSE_SPAWN_INTERVAL);
+}
 function update(dt) {
   time += dt;
   terrainCd = Math.max(0, terrainCd - dt);
@@ -333,16 +352,18 @@ function update(dt) {
   if (enemyHeroT >= tierHeroInterval(runTier)) {
     enemyHeroT -= tierHeroInterval(runTier);
     const b = barracks.find(b => b.alive && b.side === ENEMY);
-    const t = b && freeTileNear(b);
-    if (t) { const r = Math.random(), star = r < tierStar3(runTier) ? 3 : r < tierStar3(runTier) + tierStar2(runTier) ? 2 : 1;
-             const eh = makeHero(ENEMY, CHAR_KEYS[Math.floor(Math.random() * CHAR_KEYS.length)], star, t.x, t.y); if (enemyShop) setHeroAuto(eh);
-             effects.push({ ring: true, x: t.x, y: t.y, side: ENEMY, t: 0.5 }); }
+    const left = CHAR_KEYS.filter(c => pool[ENEMY][c] > 0); // the enemy obeys the same pool, level cap and bench
+    if (b && left.length) { const r = Math.random(), star = r < tierStar3(runTier) ? 3 : r < tierStar3(runTier) + tierStar2(runTier) ? 2 : 1;
+             const c = left[Math.floor(Math.random() * left.length)];
+             const eh = placeHero(ENEMY, c, star, b); if (eh) { pool[ENEMY][c]--; if (enemyShop) setHeroAuto(eh); mergeBench(ENEMY); } }
   }
   eshopT += dt;
-  if (enemyShop && eshopT >= tierShopGap(runTier) && eBudget >= HERO_COST && egold >= HERO_COST + ENEMY_SHOP_RESERVE && enemyBuyHero()) { eshopT = 0; eBudget -= HERO_COST; }
+  if (enemyShop && eshopT >= tierShopGap(runTier) && eBudget >= HERO_COST && egold >= HERO_COST + enemySlimeReserve() && enemyBuyHero()) { eshopT = 0; eBudget -= HERO_COST; }
+  if (heroBench[ENEMY].length && fieldHeroes(ENEMY).length < heroCap(ENEMY)) deployHero(ENEMY, 0, null);
   for (const b of barracks) if (b.alive) {
     b.spawnT -= dt;
     if (b.spawnT > 0) continue;
+    if (tileTaken({ side: b.side }, b.x, b.y)) { b.spawnT = 0; continue; } // one unit per tile: wait until the vat tile is clear
     if (b.blocked) { b.spawnT += b.interval; b.broke = false; oozeBack(b); }
     else if (paySlime(b.side)) { b.spawnT += b.interval; b.broke = false; spawn(b); spawnedN[b.side]++; }
     else { b.spawnT = 0; b.broke = true; } // waits, ready to go the moment the side can pay

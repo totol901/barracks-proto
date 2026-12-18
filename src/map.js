@@ -252,15 +252,17 @@ function enemyBuyHero() {
   const press = b => units.reduce((n, u) => n + (u.side === PLAYER && u.hp > 0 && cheb(u.x, u.y, b.x, b.y) <= AUTO_GUARD_RADIUS ? (u.isHero ? 30 : u.hp) : 0), 0);
   const nearP = b => Math.min(99, ...barracks.filter(o => o.alive && o.side === PLAYER).map(o => Math.hypot(o.x - b.x, o.y - b.y)));
   const b = vats.reduce((a, v) => ((press(v) - press(a)) || (nearP(a) - nearP(v))) > 0 ? v : a);
-  const t = freeTileNear(b);
-  if (!t) return null;
   const counts = {};
-  for (const h of units) if (h.isHero && h.side === ENEMY && h.hp > 0 && h.star === 1) counts[h.char] = (counts[h.char] || 0) + 1;
-  const pairs = Object.keys(counts).filter(c => counts[c] === 2);
-  const c = pairs.length && Math.random() < 0.6 ? pairs[Math.floor(Math.random() * pairs.length)] : CHAR_KEYS[Math.floor(Math.random() * CHAR_KEYS.length)];
-  egold -= HERO_COST; eBought++;
-  const h = makeHero(ENEMY, c, 1, t.x, t.y); setHeroAuto(h);
-  effects.push({ ring: true, x: t.x, y: t.y, side: ENEMY, t: 0.5 });
+  for (const h of [...units, ...heroBench[ENEMY]]) if (h.isHero && h.side === ENEMY && h.hp > 0 && h.star === 1) counts[h.char] = (counts[h.char] || 0) + 1;
+  const left = CHAR_KEYS.filter(c => pool[ENEMY][c] > 0);
+  const pairs = Object.keys(counts).filter(c => counts[c] === 2 && pool[ENEMY][c] > 0);
+  if (!left.length) return null;
+  const c = pairs.length && Math.random() < 0.6 ? pairs[Math.floor(Math.random() * pairs.length)] : left[Math.floor(Math.random() * left.length)];
+  const h = placeHero(ENEMY, c, 1, b); // same level cap, bench and pool as the player
+  if (!h) return null;
+  egold -= HERO_COST; eBought++; pool[ENEMY][c]--;
+  setHeroAuto(h);
+  mergeBench(ENEMY);
   mergeHeroes();
   return h;
 }
@@ -276,6 +278,7 @@ function updateHouses(dt) {
     if (h.growT > 0) { const k = Math.min(dt, h.growT); h.growT -= k; h.hp = Math.min(h.maxHp, h.hp + HOUSE_HP * (1 - HOUSE_START_HP_FRAC) / HOUSE_GROW_TIME * k); }
     h.spawnT -= dt;
     if (h.spawnT > 0) continue;
+    if (tileTaken({ side: h.side }, h.x, h.y)) { h.spawnT = 0; continue; } // one unit per tile
     if (!paySlime(h.side)) { h.spawnT = 0; h.broke = true; continue; }
     h.broke = false; spawnedN[h.side]++;
     h.spawnT += HOUSE_SPAWN_INTERVAL;

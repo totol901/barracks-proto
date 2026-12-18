@@ -29,6 +29,18 @@
   .card.empty { visibility: hidden; }
   #reroll { margin-top: 4px; width: 100%; background: #2a2e38; color: #ddd; border: 1px solid #555; border-radius: 4px; padding: 3px; cursor: pointer; font: 12px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
   #reroll:disabled { opacity: 0.5; cursor: default; }
+  #cmdbox { margin-top: 6px; }
+  #xpbar { height: 6px; background: #22252d; border-radius: 3px; overflow: hidden; margin: 2px 0 4px; }
+  #xpbar i { display: block; height: 100%; background: #7fe08a; width: 0; }
+  #buyxp, #sellsel { margin-top: 4px; width: 100%; background: #2a2e38; color: #ddd; border: 1px solid #555; border-radius: 4px; padding: 3px; cursor: pointer; font: 12px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
+  #buyxp:disabled, #sellsel:disabled { opacity: 0.5; cursor: default; }
+  #hbenchbox { margin-top: 10px; }
+  #hbenchbox .head { display: flex; justify-content: space-between; margin-bottom: 4px; }
+  #hbench { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; }
+  .hslot { height: 30px; background: #22252d; border: 1px dashed #444; border-radius: 4px; text-align: center; font: bold 12px/14px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; color: #fff; user-select: none; padding-top: 1px; }
+  .hslot.full { border: 1px solid #ffd24a; cursor: grab; background: #2a2e38; }
+  .hslot .st { font-size: 9px; color: #ffd24a; display: block; }
+  .card .p { font-size: 9px; color: #889; display: block; }
   #benchbox { margin-top: 10px; }
   #benchbox .head { display: flex; justify-content: space-between; margin-bottom: 4px; }
   #bench { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; }
@@ -144,10 +156,22 @@
   </div>
   <div class="stat"><span>새 영웅 등장 위치</span><b id="herobar">위쪽 배럭</b></div>
   <div class="stat" title="통과 집에서 슬라임이 나올 때마다 하나에 골드가 듭니다 (적도 자기 골드로 냄). 모자라면 생산이 기다립니다."><span>골드 <span style="font-size:11px;color:#889">(슬라임 하나 <span id="r-scost"></span>골드)</span></span><b id="gold">0</b></div>
+  <div id="cmdbox">
+    <div class="stat"><span>지휘 레벨</span><b id="cmdlv">3</b></div>
+    <div class="hpb" id="xpbar" title="경험치: 레벨이 오를 때마다 필드에 영웅을 한 명 더 세울 수 있습니다"><i></i></div>
+    <div class="stat"><span>필드 영웅</span><b id="fieldn">0/3</b></div>
+    <button id="buyxp"><kbd>E</kbd> 경험치 +<span id="r-xpg"></span> (<span id="r-xpc"></span>골드)</button>
+  </div>
   <div id="shop">
     <div class="head"><b>영웅 상점</b><span>개당 <span id="r-cost"></span>골드</span></div>
     <div id="cards"></div>
     <button id="reroll"><kbd>D</kbd> 새로고침 (<span id="r-reroll"></span>골드)</button>
+  </div>
+  <div id="hbenchbox">
+    <div class="head"><b>대기석</b><span id="hbenchn">0/6</span></div>
+    <div id="hbench"></div>
+    <div style="font-size:11px;color:#889;margin-top:3px">필드가 가득 차면 산 영웅이 여기서 기다립니다. 통으로 끌어다 놓으면 출전 (클릭: 새 영웅 등장 통), <kbd>우클릭</kbd> 판매.</div>
+    <button id="sellsel"><kbd>S</kbd> 선택한 영웅 판매</button>
   </div>
   <div id="benchbox">
     <div class="head"><b>아이템 보관함</b><span id="benchn">0/8</span></div>
@@ -168,6 +192,7 @@
       <li><kbd>W</kbd> 일/전투 비율: 자동 (기본) &rarr; 개척 위주 &rarr; 전투 위주. 슬라임은 누르지 않아도 스스로 일하고 싸웁니다.</li>
       <li><kbd>Space</kbd> 일시정지, <kbd>F</kbd> 속도 1배 / 2배, <kbd>Esc</kbd> 선택 해제 / 조준 취소, <kbd>R</kbd> 같은 티어 재시작 (보상 없음). 후퇴는 패배로 끝내고 보상을 받습니다.</li>
       <li><kbd>1</kbd>-<kbd>5</kbd> 또는 카드 클릭: 영웅 구매. <kbd>D</kbd> 새로고침. 일시정지 중에도 됩니다.</li>
+      <li>지휘 레벨 = 필드에 세울 수 있는 영웅 수 (3에서 시작, 최대 8). <kbd>E</kbd>로 4골드에 경험치 4. 넘치는 영웅은 대기석 (6칸)에서 기다리고, 통으로 끌어다 출전시키며, <kbd>S</kbd>나 대기석 <kbd>우클릭</kbd>으로 산 값에 팝니다. 캐릭터마다 런당 카드 9장 (+돌파 1당 1장)이 있고, 판매하면 돌아갑니다. 한 타일에는 유닛 하나만 섭니다 (같은 편 슬라임만 만나서 합체).</li>
       <li><kbd>Q</kbd> 선택한 영웅의 스킬. 마법사와 기사: Q 누른 뒤 타일 클릭.</li>
       <li>장비 해제: 선택한 영웅의 아이템 아이콘을 <kbd>우클릭</kbd>하거나 위의 &#8617; 버튼. 보관함으로 돌아갑니다.</li>
       <li>무엇이든 마우스를 올리면 수치가 보입니다. 마우스 아래 타일에는 높이가 표시되고, 영웅을 선택하면 그 자리에서 공격할 수 있는 범위가 칠해집니다.</li>
