@@ -16,9 +16,9 @@ function dealDamage(src, t, dmg, reflected) {
   if (t.isBarracks || t.isHouse) return;
   if (t.hp > 0) return;
   // a dead slime is worth the power it had at its biggest
-  if (src.side === PLAYER && t.side === ENEMY && !t.isHero) { const k = Math.max(1, Math.round(slimePeakPower(t))); gold += k; if (v17) effects.push({ text: '+' + k, x: t.x, y: t.y, t: 0.8, max: 0.8, color: '#ffd24a', small: true, rise: 0.2 }); }
+  if (src.side === PLAYER && t.side === ENEMY && !t.isHero) { const k = earn(PLAYER, Math.max(1, Math.round(slimePeakPower(t)))); if (v17 && k > 0) effects.push({ text: '+' + k, x: t.x, y: t.y, t: 0.8, max: 0.8, color: '#ffd24a', small: true, rise: 0.2 }); }
   // with the enemy shop on, the enemy earns kill gold by the same rule (it goes to its hero budget at its tier's share)
-  if (enemyShop && src.side === ENEMY && t.side === PLAYER && !t.isHero && !t.isBarracks && !t.isHouse) { const k = Math.max(1, Math.round(slimePeakPower(t))); egold += k; eBudget += k * tierShopShare(runTier); }
+  if (enemyShop && src.side === ENEMY && t.side === PLAYER && !t.isHero && !t.isBarracks && !t.isHouse) { const k = earn(ENEMY, Math.max(1, Math.round(slimePeakPower(t)))); eBudget += k * tierShopShare(runTier); }
   if (v17) { if (!t.isHero) onSlimeDeath(src, t); else if (src && src.isHero && src.hp > 0) heroKill(src, t); }
 }
 
@@ -363,13 +363,14 @@ function enemySlimeReserve() {
 }
 function update(dt) {
   time += dt;
+  countSupply(); upkeepNotice(); // v0.24
   goldT += dt;
-  while (goldT >= GOLD_INTERVAL) { goldT -= GOLD_INTERVAL; const p = incomeParts(PLAYER); gold += incomeOf(PLAYER); goldTickFx(PLAYER, p); }
+  while (goldT >= GOLD_INTERVAL) { goldT -= GOLD_INTERVAL; const p = incomeParts(PLAYER); earn(PLAYER, incomeOf(PLAYER)); goldTickFx(PLAYER, p); }
   // the enemy earns the same way; its territory bonus brings its next hero closer
   egoldT += dt;
   while (egoldT >= GOLD_INTERVAL) {
     egoldT -= GOLD_INTERVAL; const p = incomeParts(ENEMY);
-    egold += incomeOf(ENEMY); eBudget += incomeOf(ENEMY) * tierShopShare(runTier); enemyHeroT += p.land * ENEMY_GOLD_HERO_SECS + Math.min((p.field + p.house) * ENEMY_FARM_HERO_SECS, ENEMY_FARM_HERO_CAP * GOLD_INTERVAL);
+    eBudget += earn(ENEMY, incomeOf(ENEMY)) * tierShopShare(runTier); enemyHeroT += p.land * ENEMY_GOLD_HERO_SECS + Math.min((p.field + p.house) * ENEMY_FARM_HERO_SECS, ENEMY_FARM_HERO_CAP * GOLD_INTERVAL);
   }
   enemyHeroT += dt;
   if (enemyHeroT >= tierHeroInterval(runTier)) {

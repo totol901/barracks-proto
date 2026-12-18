@@ -14,7 +14,7 @@ let fitS = 1, fitL = 0, fitT = 0; // canvas css scale and offset
 document.body.appendChild(tipEl); document.body.appendChild(ghost); // out of #hud, which the phone layout hides
 const mbar = document.createElement('div');
 mbar.id = 'mbar';
-mbar.innerHTML = '<div id="mstat"><b id="mgold">0</b><span id="mgoal"></span></div><div id="mshop"></div>' +
+mbar.innerHTML = '<div id="mstat"><b id="mgold">0</b><span id="mupk"></span><span id="mgoal"></span></div><div id="mshop"></div>' +
   '<button id="mauto" class="mbtn">' + L('자동', 'Auto') + '</button><button id="mskill" class="mbtn">Q</button>' +
   '<button id="mpause" class="mbtn">\u23F8</button><button id="mdrawer" class="mbtn">\u2630</button>';
 document.body.appendChild(mbar);
@@ -70,6 +70,8 @@ function tickMobile() {
   if (mobile && !metaScreen) {
     const g = document.getElementById('mgold'), gt = String(Math.floor(gold));
     if (g.textContent !== gt) g.textContent = gt;
+    const uk = upkeepStep(PLAYER), ue = document.getElementById('mupk'), ut = '\u2696 ' + upkeepText(uk, true); // v0.24 upkeep
+    if (ue.textContent !== ut) { ue.textContent = ut; ue.style.color = UPKEEP_COLOR[uk]; }
     const left = barracks ? barracks.filter(b => b.alive && b.side === ENEMY).length : 0, gl = L('\uD83C\uDFAF 적 솥 ', '\uD83C\uDFAF foes ') + left;
     const ge = document.getElementById('mgoal'); if (ge.textContent !== gl) ge.textContent = gl;
     const sh = selected && selected.isHero && selected.side === PLAYER && selected.hp > 0 ? selected : null, sk = document.getElementById('mskill');

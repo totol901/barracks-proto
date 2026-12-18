@@ -5,6 +5,7 @@
 // ---------------- state ----------------
 let heights, barracks, units, effects, time, paused, selected, gameOver, nextId, fieldCache;
 let gold, goldT, shop, enemyHeroT, aiming, heroBarracks;
+let supplyN = [0, 0], goldCarry = [0, 0], upkeepShown = 0; // v0.24 upkeep: field supply per side, fractional gold carried between payouts
 let startHeroAuto = HERO_AUTO_DEFAULT, autoT = 0;
 // hero bench per side (hero objects off the field); heroCapOverride > 0 replaces the land-tier field cap (the self-test's old checks run at 8)
 let heroBench = [[], []], heroCapOverride = 0;
@@ -70,6 +71,7 @@ function reset() {
   units = []; effects = [];
   time = 0; paused = false; selected = null; group = null; gameOver = null; nextId = 1;
   fieldCache = new Map();
+  supplyN = [0, 0]; goldCarry = [0, 0]; upkeepShown = 0;
   gold = START_GOLD + regionBonus('gold'); goldT = 0; enemyHeroT = 0; aiming = null;
   heroBarracks = 0; autoT = 0;
   runRewarded = false; resultAt = null;

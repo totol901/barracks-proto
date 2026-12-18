@@ -14,9 +14,41 @@ const territoryShare = s => terr[s] / (COLS * ROWS);
 function incomeParts(s) {
   let house = 0;
   for (const h of houses) if (h.side === s && h.hp > 0) house += HOUSE_GOLD + (inVillage(h) ? VILLAGE_GOLD : 0);
-  return { base: baseGold, land: Math.floor(terr[s] / TERRITORY_TILES_PER_GOLD), field: Math.floor(fieldN[s] / FIELDS_PER_GOLD * (ruleIs('drought') ? DROUGHT_MULT : 1)), house };
+  const p = { base: baseGold, land: Math.floor(terr[s] / TERRITORY_TILES_PER_GOLD), field: Math.floor(fieldN[s] / FIELDS_PER_GOLD * (ruleIs('drought') ? DROUGHT_MULT : 1)), house };
+  if (v17 && ESTATE_CAP_SIDES.includes(s)) { // v0.24: estate cap (houses first, then fields, then land)
+    let room = ESTATE_GOLD_CAP;
+    for (const k of ['house', 'field', 'land']) { p[k] = Math.min(p[k], room); room -= p[k]; }
+  }
+  return p;
 }
+const ESTATE_CAP_SIDES = [PLAYER, ENEMY];
 const incomeOf = s => { const p = incomeParts(s); return p.base + p.land + p.field + p.house; };
+// v0.24 upkeep: supply on the field, its step (0 none, 1 low, 2 high) and the share of earned gold a side keeps
+function countSupply() {
+  supplyN = [0, 0];
+  for (const u of units) if (u.hp > 0 && !u.isBarracks && !u.isHouse) supplyN[u.side] += u.isHero ? UPKEEP_HERO(u.star) : 1;
+}
+const upkeepOn = () => v17 && !tut;
+const upkeepStep = s => { let k = 0; if (upkeepOn()) for (let i = 1; i < UPKEEP_STEPS.length; i++) if (supplyN[s] >= UPKEEP_STEPS[i].at) k = i; return k; };
+const upkeepMul = s => UPKEEP_STEPS[upkeepStep(s)].mul;
+const UPKEEP_NAME = L(['없음', '낮음', '높음'], ['None', 'Low', 'High']);
+const upkeepCut = k => Math.round((1 - UPKEEP_STEPS[k].mul) * 100);
+// a short notice when the player's upkeep steps up (again only after supply fell well below that step)
+function upkeepNotice() {
+  const k = upkeepStep(PLAYER);
+  if (k > upkeepShown) {
+    upkeepShown = k;
+    if (!autotest) notify(L('유지비 ' + UPKEEP_NAME[k] + ': 이제 모든 골드 수입 -' + upkeepCut(k) + '% (필드 유닛 ' + supplyN[PLAYER] + ')',
+                            UPKEEP_NAME[k] + ' upkeep: all gold income -' + upkeepCut(k) + '% now (' + supplyN[PLAYER] + ' units on the field)'));
+  } else if (k < upkeepShown && supplyN[PLAYER] < UPKEEP_STEPS[upkeepShown].at - 5) upkeepShown = k;
+}
+// every gold a side earns goes through here: cut by upkeep, the fractions carried to the next payout; returns whole gold paid
+function earn(s, n) {
+  const v = n * upkeepMul(s) + goldCarry[s], k = Math.floor(v + 1e-9);
+  goldCarry[s] = v - k;
+  if (s === PLAYER) gold += k; else egold += k;
+  return k;
+}
 function groundShare(b) { let n = 0, m = 0; forGround(b, VAT_GROUND_RADIUS, (x, y) => { n++; if (ownerAt(x, y) === b.side) m++; }); return m / n; }
 // A standing house keeps its tile. Taking a field tramples it back to plain land; half-done work on the tile is lost.
 function captureTile(x, y, side) {
@@ -349,8 +381,11 @@ function goldTickFx(s, p) {
     for (let i = 0; i < owner.length; i++) if (owner[i] === s && tileKind[i] === FIELD) fs.push(i);
     if (fs.length) { const i = fs[(fxSeq++) % fs.length]; effects.push({ text: '+' + p.field, x: i % COLS, y: (i / COLS) | 0, t: 1.0, max: 1.0, color: '#ffd24a', small: true, rise: 0.2 }); }
   }
-  for (const h of houses) if (h.side === s && h.hp > 0)
-    effects.push({ text: '+' + (HOUSE_GOLD + (inVillage(h) ? VILLAGE_GOLD : 0)), x: h.x, y: h.y, t: 1.0, max: 1.0, color: '#ffd24a', small: true, rise: 0.2 });
+  let left = p.house; // v0.24: past the estate cap the extra houses pay nothing, so they float nothing
+  for (const h of houses) if (h.side === s && h.hp > 0 && left > 0) {
+    const g = HOUSE_GOLD + (inVillage(h) ? VILLAGE_GOLD : 0); left -= g;
+    effects.push({ text: '+' + g, x: h.x, y: h.y, t: 1.0, max: 1.0, color: '#ffd24a', small: true, rise: 0.2 });
+  }
 }
 
 // Time-to-goal field (reverse Dijkstra) so soldiers prefer cheap paths around hills.

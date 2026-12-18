@@ -190,7 +190,7 @@ function mergeTraits(keep, gone) {
   if (hasTrait(gone, 'gold')) payGold(gone.side, 3, gone.x, gone.y);
 }
 function payGold(side, n, x, y) {
-  if (side === PLAYER) gold += n; else egold += n;
+  n = earn(side, n); if (n <= 0) return; // v0.24 upkeep
   effects.push({ text: '+' + n + '💰', x, y, t: 0.9, max: 0.9, color: '#ffd24a', small: true, rise: 0.5 });
 }
 // a slime t just died to src (not merged): traits, then hero XP and kill cards

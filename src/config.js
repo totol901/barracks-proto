@@ -3,7 +3,7 @@
 // Classic script: shares the global scope with the other src/ files; index.html loads them in order.
 
 // game version: bump this, add a CHANGELOG.md section, and tag the commit (see README, 버전)
-const GAME_VERSION = 'v0.23';
+const GAME_VERSION = 'v0.24';
 // self-test errors go to the page title so a headless run can read them
 if (location.hash.startsWith('#autotest')) window.addEventListener('error', e => { document.title = 'AUTOTEST FAIL ' + e.message + ' @line ' + e.lineno; });
 
@@ -136,6 +136,7 @@ const INSTANT_WORK = true;           // tilling and building finish at once: the
 const HOUSE_START_HP_FRAC = 0.25;   // a fresh house stands at this share of HOUSE_HP...
 const HOUSE_GROW_TIME = 20;         // ...and grows to full over this many seconds (fields have no HP: they are just instant)
 const HOUSE_GOLD = 1;               // +gold every GOLD_INTERVAL per house
+const ESTATE_GOLD_CAP = 6;          // v0.24: land + field + house gold tops out at this per GOLD_INTERVAL (houses past it only make slimes)
 const VILLAGE_RADIUS = 3;           // a house with VILLAGE_MIN other own houses this close is part of a village...
 const VILLAGE_MIN = 2;
 const VILLAGE_GOLD = 1;             // ...and gives this much more gold
@@ -164,6 +165,10 @@ const ENEMY_STANCE = 'auto';        // the enemy AI always uses the default mix
 const WORK_EXPAND_RADIUS = 5;       // a worker with nothing to do walks up to this far to claim an unowned tile next to its land
 const ENEMY_FARM_HERO_SECS = 0.5;   // each field / house gold the enemy earns brings its next hero this many seconds closer...
 const ENEMY_FARM_HERO_CAP = 1.0;    // ...but farming adds at most this many hero-timer seconds per second (at most 2x hero speed)
+// ---- v0.24: upkeep (Warcraft 3 style). Supply = units on the field: a slime counts 1 whatever its size (merging cuts
+// supply), a hero 1 + its stars. Past each step every gold a side earns (income ticks, kills, bonuses) shrinks. Both sides. ----
+const UPKEEP_HERO = star => 1 + star;
+const UPKEEP_STEPS = [{ at: 0, mul: 1 }, { at: 30, mul: 0.7 }, { at: 50, mul: 0.4 }]; // 없음 / 낮음 / 높음
 // ---- enemy heroes ----
 const ENEMY_HERO_INTERVAL = 40;  // seconds between enemy 1-star heroes
 // ---- feel (controls, readability, feedback; no balance effect) ----

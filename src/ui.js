@@ -29,6 +29,14 @@ function hpBar(x, y, w, frac) {
   ctx.fillRect(x, y, w * Math.max(0, Math.min(1, frac)), 3);
 }
 
+// v0.24 upkeep line: "supply / next step · step (-cut%)"
+const UPKEEP_COLOR = ['#8f8', '#fc4', '#f66'];
+const upkeepNext = k => UPKEEP_STEPS[Math.min(k + 1, UPKEEP_STEPS.length - 1)].at;
+const upkeepText = (k, short) => supplyN[PLAYER] + '/' + upkeepNext(k) + ' ' + (short ? '' : '\u00b7 ') + UPKEEP_NAME[k] + (k && !short ? ' -' + upkeepCut(k) + '%' : '');
+const UPKEEP_TIP = () => L('유지비 (워크래프트 3처럼): 필드 유닛 수 = 보급. 슬라임은 크기와 상관없이 1 (합칠수록 줄어듦), 영웅은 1 + 별 수. 보급 ' + UPKEEP_STEPS[1].at + '부터 낮음 (모든 골드 수입 -' + upkeepCut(1) + '%), ' +
+  UPKEEP_STEPS[2].at + '부터 높음 (-' + upkeepCut(2) + '%). 적도 같은 규칙. 집을 솥에 넣으면 슬라임이 덜 나옵니다.',
+  'Upkeep (Warcraft 3 style): units on the field = supply. A slime counts 1 whatever its size (merging cuts it), a hero 1 + its stars. From ' + UPKEEP_STEPS[1].at + ' supply: Low (all gold income -' + upkeepCut(1) + '%), from ' +
+  UPKEEP_STEPS[2].at + ': High (-' + upkeepCut(2) + '%). The enemy plays by the same rule. Melting houses means fewer slimes.');
 function updateHud() {
   const m = Math.floor(time / 60), s = Math.floor(time % 60);
   document.getElementById('time').textContent = m + ':' + String(s).padStart(2, '0');
@@ -44,6 +52,9 @@ function updateHud() {
   const ip = incomeParts(PLAYER), ps = v => fmt(v / GOLD_INTERVAL);
   const ibt = L('기본 ', 'base ') + ps(ip.base) + L(' \u00b7 땅 ', ' \u00b7 land ') + ps(ip.land) + L(' \u00b7 밭 ', ' \u00b7 field ') + ps(ip.field) + L(' \u00b7 집 ', ' \u00b7 house ') + ps(ip.house);
   const ib = document.getElementById('incb'); if (ib.textContent !== ibt) ib.textContent = ibt;
+  { const k = upkeepStep(PLAYER), el = document.getElementById('upk'), t = upkeepText(k); // v0.24 upkeep
+    if (el.textContent !== t) { el.textContent = t; el.style.color = UPKEEP_COLOR[k]; }
+    const row = document.getElementById('upkrow'), tip = UPKEEP_TIP(); if (row.title !== tip) row.title = tip; }
   const hn = s => houses.filter(h => h.side === s && h.hp > 0).length;
   document.getElementById('fp').textContent = fieldN[PLAYER] + ' / ' + hn(PLAYER);
   document.getElementById('fe').textContent = fieldN[ENEMY] + ' / ' + hn(ENEMY);
@@ -164,6 +175,7 @@ function houseTip(h) {
   const vil = inVillage(h), g = HOUSE_GOLD + (vil ? VILLAGE_GOLD : 0);
   return '<b>' + sideName(h.side) + L(' 집', ' house') + (vil ? L(' (마을)', ' (village)') : '') + '</b>' + (h.sym ? L('\n솥 재료: ', '\nCauldron fodder: ') + SYMS[h.sym].icon + ' ' + SYMS[h.sym].name + (h.side === PLAYER ? L(' <b style="color:#d9a0ff">(클릭: 솥에 넣기)</b>', ' <b style="color:#d9a0ff">(click: into the cauldron)</b>') : '') : '') + '\nHP ' + Math.ceil(h.hp) + ' / ' + h.maxHp +
     L('\n2초마다 +' + g + '골드', '\n+' + g + ' gold every 2 s') + (vil ? L(' (마을 보너스 +' + VILLAGE_GOLD + ')', ' (village bonus +' + VILLAGE_GOLD + ')') : L(' (집 ' + (VILLAGE_MIN + 1) + '채가 ' + VILLAGE_RADIUS + '타일 안에 모이면 마을: +' + VILLAGE_GOLD + ')', ' (' + (VILLAGE_MIN + 1) + ' houses within ' + VILLAGE_RADIUS + ' tiles make a village: +' + VILLAGE_GOLD + ')')) +
+    L('\n땅, 밭, 집 수입은 합쳐서 2초에 최대 +' + ESTATE_GOLD_CAP + ' (넘는 집은 슬라임만 냄)', '\nLand, field and house gold together top out at +' + ESTATE_GOLD_CAP + ' per 2 s (extra houses only make slimes)') +
     L('\n다음 슬라임 ', '\nNext slime ') + (h.broke ? L('골드 부족: 골드 ' + slimeCost + '이 모이면 바로', 'No gold: as soon as you have ' + slimeCost) : L(Math.max(0, h.spawnT).toFixed(1) + '초 뒤', 'in ' + Math.max(0, h.spawnT).toFixed(1) + ' s')) + L(' (HP ' + HOUSE_SPAWN_POWER * HP_PER_POWER + ', ' + HOUSE_SPAWN_INTERVAL + '초마다, 하나에 ' + slimeCost + '골드)\n' + FIELD_SPROUT_SECS + '초마다 둘레 8칸의 빈 내 땅에 밭이 하나씩 돋아납니다.\n적이 공격해 부술 수 있습니다 (부서지면 밭이 더 돋지 않음).',
       ' (HP ' + HOUSE_SPAWN_POWER * HP_PER_POWER + ', every ' + HOUSE_SPAWN_INTERVAL + ' s, ' + slimeCost + ' gold each)\nEvery ' + FIELD_SPROUT_SECS + ' s a field sprouts on an empty tile of yours among the 8 around it.\nEnemies can smash it (no more fields once it falls).') +
     (h.side === PLAYER ? L('\n<i style="color:#d9a0ff">이 집 사람들은 언젠가 모두 솥에 들어갑니다. 본인들만 모릅니다.</i>', '\n<i style="color:#d9a0ff">Everyone in this house ends up in the cauldron someday. They just don\'t know it yet.</i>') : L('\n<i style="color:#d9a0ff">저 집 사람들은 적 영주의 솥 재료입니다.</i>', '\n<i style="color:#d9a0ff">The folks in that house are the enemy lord\'s cauldron stock.</i>'));
