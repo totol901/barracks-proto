@@ -215,7 +215,9 @@ function draw() {
       ctx.fillStyle = e.color || '#fff'; ctx.font = 'bold ' + (e.small ? 10 : 13) + 'px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.strokeStyle = '#000'; ctx.lineWidth = e.small ? 2.5 : 3;
       const tx = Math.max(e.small ? 20 : 50, Math.min(CW - (e.small ? 20 : 50), ex)), ty = Math.max(10, ey - TILE * ((e.rise !== undefined ? e.rise : 0.7) + k * 0.6));
-      ctx.strokeText(e.text, tx, ty); ctx.fillText(e.text, tx, ty);
+      let txt = e.text;
+      if (e.spin && e.max - e.t < LV_SPIN) { txt = '\u25B6 ' + CARDS[e.spin[Math.floor(rt * 14) % e.spin.length]].name + ' \u25C0'; ctx.fillStyle = '#ccd'; } // v0.27: small-card slot spin
+      ctx.strokeText(txt, tx, ty); ctx.fillText(txt, tx, ty);
       ctx.lineWidth = 1; ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
     } else if (e.heroMerge) {
       const k = 1 - e.t / e.max; // 0 -> 1

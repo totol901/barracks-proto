@@ -86,7 +86,7 @@ const HINTS = {
            done: () => !!hmHouse },
   bench: { when: () => stage >= UNLOCK_ALL && heroBench[PLAYER].length > 0, text: () => L('필드가 가득 차서 대기석에서 기다립니다. 솥으로 끌어다 놓으면 출전', 'Field full: this hero waits on the bench. Drag it onto a cauldron to deploy'),
            el: () => document.getElementById('hbenchbox'), done: () => !heroBench[PLAYER].length },
-  pick:  { when: () => !!lvPick, text: () => L('레벨업! 카드를 고르세요 (클릭 또는 Z/X/C), 전투는 계속됩니다', 'Level up! Pick a card (click or Z/X/C); the battle keeps going'), el: () => lvEl, done: () => !lvPick },
+  pick:  { when: () => !!lvPick, text: () => L('큰 카드! 하나를 고르세요 (클릭 또는 Z/X/C), 전투는 계속됩니다', 'Big card! Pick one (click or Z/X/C); the battle keeps going'), el: () => lvEl, done: () => !lvPick },
 };
 function tickGuide(dt) {
   const live = !metaScreen && !gameOver && barracks && !autotest && !tut;
