@@ -172,7 +172,7 @@ function startRun(t, region) {
   if (rg ? !regionAttackable(region) : t < 1 || t > save.maxTier || !save.deck.length) return false;
   runRegion = rg ? region : null; runRule = rg ? rg.rule : null;
   runTier = rg ? rg.tier : t;
-  stage = stageFor(runRegion); if (unlockOn) v17 = stage >= 1; // v0.19: what this run shows (src/guide.js)
+  stage = stageFor(runRegion); if (unlockOn) v17 = true; // v0.23: slots, cleave, cards from the very first land // v0.19: what this run shows (src/guide.js)
   reset(); paused = false; confirmRetreat = false;
   renderDeckRow(); showMeta(null);
   return true;

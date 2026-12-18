@@ -35,7 +35,7 @@ function drawBlob(X, base, r, sx, sy, side, dir, blink, outline, lw) {
 }
 
 function drawSlime(u) {
-  const [X, Y] = unitScreen(u), r = slimeRadius(u.hp);
+  const [X, Y] = unitScreen(u), r = Math.min(TILE * 0.62, slimeRadius(u.hp) * mutScale(u));
   const chunk = Math.min(0.22, Math.max(0, Math.log10(Math.max(1, u.hp / 30))) * 0.2); // keeps growing wider after the radius cap
   let sx = 1 + chunk, sy = 1 - chunk * 0.4, lift = 0;
   const wob = Math.sin(time * 3.2 + u.id * 1.7) * 0.05; // idle wobble
@@ -60,6 +60,7 @@ function drawSlime(u) {
   // shadow
   ctx.fillStyle = 'rgba(0,0,0,0.22)';
   ctx.beginPath(); ctx.ellipse(X, base + 1, r * sx * (1 - lift / 30), r * 0.25, 0, 0, Math.PI * 2); ctx.fill();
+  drawMutantUnder(u, X, base - lift, r);
   let h;
   if (ma < MERGE_SLIDE) { // two slimes slide together
     const f = 1 - ma / MERGE_SLIDE, [p1, p2] = u.mergeP, r1 = slimeRadius(p1), r2 = slimeRadius(p2);
@@ -74,6 +75,7 @@ function drawSlime(u) {
     }
     h = drawBlob(X, base - lift, r, sx, sy, u.side, dir, blink, outline, lw);
   }
+  drawMutantOver(u, X, base - lift, r, h);
   if (working) { // dust from tilling, gold sparks from building
     const col = u.work === 'house' ? '#ffd24a' : '#a07a4a';
     ctx.fillStyle = col; ctx.globalAlpha = 0.8 * (1 - wph);

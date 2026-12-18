@@ -32,7 +32,15 @@ const TRAIT_CAP = 3;
 const ENEMY_HORDE_SPAWN = 0.5, ENEMY_HORDE_HP = 0.5; // enemy vats: twice as often, half HP
 const HERO_CLEAVE = { spear: [1.5, 1], knight: [1.5, 1], archer: [1.5, 0.6], mage: [1.5, 1] }; // radius (tiles, euclid) around the target, damage share
 const LV_AUTO_PICK = 5;                     // seconds before a level-up pick chooses for you
-const xpNeed = lv => 6 + 5 * (lv - 1);      // kills from run level lv to lv + 1
+const xpNeed = lv => 3 + 2 * (lv - 1);      // v0.23: kills from run level lv to lv + 1 (first card after 3 kills)
+// ---- v0.23: sweeping and mutation juice ----
+const MUT_FORCE = 0.25, JACKPOT_FORCE = 0.03; // a spin with no line gets a forced line this often (about 1 in 3 spawns mutate); a forced full board this often
+const MUT_HP = 1.25, MUT_DMG = 1.2;         // every trait a slime carries: HP and damage x this (mutants are visibly stronger)
+const WAVE_FIRST = 7, WAVE_EVERY = 14;      // enemy horde waves: seconds to the first, then between waves
+const waveSize = t => 5 + Math.min(6, t);   // slimes per enemy cauldron per wave (tier 1: 6)
+const WAVE_HP = 1.5;                        // a wave slime's HP: one hero hit pops it
+const COMBO_TIME = 2.0;                     // seconds a combo stays alive without a new hero kill
+let waveT = WAVE_FIRST, waveN = 0, combo = { n: 0, t: 0, pop: 0 }, swingKills = 0, banners = [];
 
 let v17 = true, lvPick = null, lvQueue = [], lvNoAuto = false;
 
@@ -52,7 +60,13 @@ function spinBoard(b) {
     grid.push(pick);
   }
   if (bias) { b.bias.n--; if (b.bias.n <= 0) b.bias = null; }
-  const lines = SLOT_LINES.filter(l => grid[l[0]] === grid[l[1]] && grid[l[1]] === grid[l[2]]);
+  let lines = SLOT_LINES.filter(l => grid[l[0]] === grid[l[1]] && grid[l[1]] === grid[l[2]]);
+  if (v17 && !lines.length) { // v0.23: more mutants, and the odd jackpot
+    const r = Math.random();
+    if (r < JACKPOT_FORCE) grid.fill(grid[4]);
+    else if (r < MUT_FORCE) { const l = SLOT_LINES[Math.floor(Math.random() * SLOT_LINES.length)], s = bias && Math.random() < 0.6 ? bias : grid[l[1]]; for (const i of l) grid[i] = s; }
+    lines = SLOT_LINES.filter(l => grid[l[0]] === grid[l[1]] && grid[l[1]] === grid[l[2]]);
+  }
   return { grid, lines };
 }
 // called from spawn(): u is the fresh slime of vat b
@@ -70,13 +84,63 @@ function slotSpawn(b, u) {
   if (u.roll.k === 'spd') u.spdMul = 1 + amt;
   let hpMul = u.roll.k === 'hp' ? 1 + amt : 1;
   if (hasTrait(u, 'giant')) hpMul *= 1.6;
-  if (hasTrait(u, 'jackpot')) hpMul *= 3;
+  if (hasTrait(u, 'jackpot')) { hpMul *= 3; u.dmgMul = (u.dmgMul || 1) * 1.5; }
+  hpMul *= Math.pow(MUT_HP, traitsOf(u).length);
   u.hp *= hpMul; u.peak = u.hp;
   const tr = traitsOf(u);
   const label = jackpot ? L('잭팟!', 'JACKPOT!') : tr.length ? tr.map(k => TRAITS[k].name).join('+') + L(' 슬라임', ' slime') : '';
   effects.push({ slot: true, x: b.x, y: b.y, grid, lines, label, jackpot, side: b.side, t: SLOT_ROLL + SLOT_SHOW, max: SLOT_ROLL + SLOT_SHOW, seed: u.id });
-  if (jackpot) { effects.push({ burst: true, x: b.x, y: b.y, t: 0.9, max: 0.9, color: '#ffe680', colors: ['#ffe680', '#ff8a3d', '#fff'], n: 20 }); if (b.side === PLAYER) shake(0.25, 4); }
+  if (jackpot) {
+    effects.push({ burst: true, x: b.x, y: b.y, t: 1.2, max: 1.2, color: '#ffe680', colors: ['#ffe680', '#ff8a3d', '#fff', '#ff6bd6', '#7ef0ff'], n: 36 });
+    effects.push({ fountain: true, x: b.x, y: b.y, t: 1.4, max: 1.4, n: 24, seed: u.id });
+    if (b.side === PLAYER) { flashT = 0.3; shake(0.7, 10); } else shake(0.5, 6);
+    banner(b.side === PLAYER ? L('잭팟! 👑 괴물 슬라임 탄생', 'JACKPOT! 👑 A monster slime is born') : L('적 잭팟! 👑 조심하세요', 'Enemy JACKPOT! 👑 Watch out'), b.side === PLAYER ? '#ffe680' : '#ff8a8a', 2.2, 30);
+  } else if (tr.length >= 2) effects.push({ burst: true, x: b.x, y: b.y, t: 0.7, max: 0.7, color: TRAITS[tr[0]].color, colors: tr.map(k => TRAITS[k].color), n: 16 });
 }
+// v0.23: a quick mutation roll without a board (wave slimes): same odds as a spin, no slot panel
+function quickMutate(u) {
+  const r = Math.random();
+  if (r < JACKPOT_FORCE * 0.5) { u.traits = ['jackpot']; addTrait(u, SYMS[SYM_KEYS[Math.floor(Math.random() * SYM_KEYS.length)]].trait); }
+  else if (r < 0.3) { addTrait(u, SYMS[SYM_KEYS[Math.floor(Math.random() * SYM_KEYS.length)]].trait); if (Math.random() < 0.25) addTrait(u, SYMS[SYM_KEYS[Math.floor(Math.random() * SYM_KEYS.length)]].trait); }
+  if (!traitsOf(u).length) return;
+  let hpMul = Math.pow(MUT_HP, traitsOf(u).length) * (hasTrait(u, 'giant') ? 1.6 : 1) * (hasTrait(u, 'jackpot') ? 3 : 1);
+  if (hasTrait(u, 'jackpot')) u.dmgMul = 1.5;
+  u.hp *= hpMul; u.peak = u.hp;
+}
+// v0.23: enemy horde waves. Every WAVE_EVERY s each enemy cauldron spills a crowd of weak slimes around itself. Wave slimes
+// never merge (they stay a horde for heroes to sweep) and a third of them are mutants.
+function updateWaves(dt) {
+  if (tut) return;
+  waveT -= dt;
+  if (waveT > 0) return;
+  waveT = WAVE_EVERY; waveN++;
+  let n = 0;
+  for (const b of barracks) if (b.alive && b.side === ENEMY) {
+    const spots = [];
+    for (let r = 1; r <= 2 && spots.length < waveSize(runTier); r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      const x = b.x + dx, y = b.y + dy;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) === r && inBounds(x, y) && !barracksAt(x, y) && !tileTaken({ side: ENEMY }, x, y)) spots.push([x, y]);
+    }
+    for (const [x, y] of spots.slice(0, waveSize(runTier))) {
+      const u = makeSlime({ id: nextId++, side: ENEMY, hp: WAVE_HP + tierEnemyPower(runTier), x, y, moving: null, atkCd: 0.5 + Math.random(), home: b.id, mode: 'march', order: null, horde: true });
+      quickMutate(u); units.push(u); n++;
+      effects.push({ burst: true, x, y, t: 0.4, max: 0.4, color: traitsOf(u).length ? TRAITS[traitsOf(u)[0]].color : SIDE_COLOR[ENEMY], n: 6 });
+    }
+  }
+  if (n) { banner(L(waveN + '번째 물결! 슬라임 ' + n + '마리', 'Wave ' + waveN + '! ' + n + ' slimes'), '#ff9a8a', 1.6, 22); shake(0.2, 2); }
+}
+// a big line of text in the middle of the screen (screen space; drawn by drawJuice)
+function banner(text, color, t, size) { banners.push({ text, color, t, max: t, size: size || 24 }); if (banners.length > 3) banners.shift(); }
+// v0.23: one hero swing just ended with swingKills kills (from attack())
+function swingDone(h, t) {
+  const k = swingKills; swingKills = 0;
+  if (h.side !== PLAYER || k < 2) return;
+  shake(0.15 + 0.04 * Math.min(k, 10), Math.min(12, 1.5 + k * 1.2));
+  effects.push({ fountain: true, x: t.x, y: t.y, t: 1.1, max: 1.1, n: Math.min(30, 4 * k), seed: h.id + (fxSeq++) });
+  if (k >= 3) { const bonus = Math.floor(k / 3); payGold(PLAYER, bonus, t.x, t.y); effects.push({ text: L(k + '마리 쓸기!', k + '-hit sweep!'), x: t.x, y: t.y, t: 1.0, max: 1.0, color: '#ffe066', rise: 1.1 }); }
+  if (k >= 5) flashT = Math.max(flashT, 0.12);
+}
+function juiceTick(dt) { if (combo.t > 0) { combo.t -= dt; if (combo.t <= 0) combo.n = 0; } combo.pop = Math.max(0, combo.pop - dt); for (const b of banners) b.t -= dt; banners = banners.filter(b => b.t > 0); }
 
 // 솥에 넣기: house h (player) melts into the nearest living player vat; its fields go with it
 function feedHouse(h) {
@@ -172,6 +236,7 @@ const cardN = (h, k) => h.cards ? h.cards.reduce((n, c) => n + (c === k), 0) : 0
 const cardMul = (h, k, per) => 1 + per * cardN(h, k);
 
 function heroKill(h, t) {
+  if (h.side === PLAYER && !t.isHero) { swingKills++; combo.n++; combo.t = COMBO_TIME; combo.pop = 0.25; }
   const kg = cardN(h, 'killgold');
   if (kg) payGold(h.side, kg, t.x, t.y);
   if (cardN(h, 'raise') && !t.isHero && Math.random() < 0.2 * cardN(h, 'raise') && !tileTaken({ side: h.side }, t.x, t.y)) {
@@ -298,3 +363,69 @@ function drawTraits(u, X, base, top) {
 const traitTip = u => traitsOf(u).length || u.roll ? '\n' + traitsOf(u).map(k => '<b style="color:' + TRAITS[k].color + '">' + TRAITS[k].icon + ' ' + TRAITS[k].name + '</b>: ' + TRAITS[k].desc).join('\n') +
   (u.roll ? (traitsOf(u).length ? '\n' : '') + L('솥 운: ', 'Pot luck: ') + L({ hp: 'HP', dmg: '피해', spd: '속도' }, { hp: 'HP', dmg: 'Damage', spd: 'Speed' })[u.roll.k] + ' ' + (u.roll.v >= 0 ? '+' : '') + Math.round(u.roll.v * 100) + '%' : '') : '';
 const heroCardTip = h => L('\n레벨 ', '\nLevel ') + (h.rlv || 1) + L(' (처치 ', ' (kills ') + (h.xp || 0) + ' / ' + xpNeed(h.rlv || 1) + ')' + (h.cards && h.cards.length ? L('\n<b style="color:#ffe680">카드</b>: ', '\n<b style="color:#ffe680">Cards</b>: ') + h.cards.map(k => CARDS[k].name).join(', ') : '');
+
+// ---------------- v0.23 juice drawing ----------------
+// mutant look: a pulsing aura in its trait colours, orbiting sparks, a trail while hopping; 2+ traits cycle colours
+const mutScale = u => { const n = traitsOf(u).length; return n ? 1 + 0.14 * n + (hasTrait(u, 'jackpot') ? 0.25 : 0) : 1; };
+function drawMutantUnder(u, X, base, r) {
+  const tr = traitsOf(u); if (!tr.length) return;
+  const cols = tr.map(k => TRAITS[k].color), c = cols[Math.floor(time * 3 + u.id) % cols.length];
+  const pulse = 0.5 + 0.5 * Math.sin(time * 5 + u.id);
+  const g = ctx.createRadialGradient(X, base - r * 0.6, r * 0.3, X, base - r * 0.6, r * (1.7 + 0.25 * pulse + 0.2 * tr.length));
+  g.addColorStop(0, c + 'aa'); g.addColorStop(1, c + '00');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(X, base - r * 0.6, r * (1.9 + 0.2 * tr.length), 0, Math.PI * 2); ctx.fill();
+  if (u.moving) { // trail back toward the tile it left
+    const [ox, oy] = P(u.x, u.y), [px, py] = P(...unitPos(u));
+    for (let i = 1; i <= 5; i++) { const f = i / 6; ctx.globalAlpha = 0.55 * (1 - f); ctx.fillStyle = cols[i % cols.length];
+      ctx.beginPath(); ctx.arc(px + (ox - px) * f + Math.sin(u.id + i) * 3, py + (oy - py) * f - r * 0.4, r * 0.35 * (1 - f) + 1, 0, Math.PI * 2); ctx.fill(); }
+    ctx.globalAlpha = 1;
+  }
+}
+function drawMutantOver(u, X, base, r, h) {
+  const tr = traitsOf(u); if (!tr.length) return;
+  const cols = tr.map(k => TRAITS[k].color);
+  ctx.globalAlpha = 0.28 + (tr.length >= 2 ? 0.12 * Math.sin(time * 8 + u.id) : 0); // tint the body
+  ctx.fillStyle = cols[Math.floor(time * (tr.length >= 2 ? 6 : 0) + u.id) % cols.length];
+  ctx.beginPath(); ctx.ellipse(X, base - h * 0.45, r * 0.95, h * 0.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+  const n = 2 + tr.length * 2; // orbiting sparks
+  for (let i = 0; i < n; i++) { const a = time * (2 + tr.length) + i * Math.PI * 2 / n + u.id;
+    ctx.fillStyle = cols[i % cols.length]; ctx.beginPath(); ctx.arc(X + Math.cos(a) * r * 1.35, base - h * 0.5 + Math.sin(a) * r * 0.55, 1.6 + (tr.length >= 3 ? 0.8 : 0), 0, Math.PI * 2); ctx.fill(); }
+  if (tr.length >= 2) { ctx.lineWidth = 2; tr.forEach((k, i) => { ctx.strokeStyle = TRAITS[k].color; const a0 = time * 4 + i * Math.PI * 2 / tr.length;
+    ctx.beginPath(); ctx.ellipse(X, base - h * 0.45, r * 1.2, h * 0.62, 0, a0, a0 + Math.PI * 2 / tr.length - 0.3); ctx.stroke(); }); ctx.lineWidth = 1; }
+}
+// coins bursting up and falling (screen effect in the effects list)
+function drawFountain(e, ex, ey) {
+  const k = 1 - e.t / e.max;
+  ctx.globalAlpha = Math.min(1, e.t * 3);
+  for (let i = 0; i < e.n; i++) {
+    const s = Math.sin(e.seed * 12.9 + i * 78.2) * 43758.5, f = s - Math.floor(s), a = -Math.PI / 2 + (f - 0.5) * 2.2, v = 55 + 50 * ((i * 0.37 + f) % 1);
+    const x = ex + Math.cos(a) * v * k, y = ey - 10 + Math.sin(a) * v * k + 160 * k * k;
+    ctx.fillStyle = '#ffd24a'; ctx.strokeStyle = '#a07000';
+    ctx.beginPath(); ctx.ellipse(x, y, 3.2 * Math.abs(Math.cos(rt * 10 + i)) + 0.8, 3.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+// combo counter and banners (screen space, after the board)
+function drawJuice() {
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (combo.n >= 3 && combo.t > 0) {
+    const s = 1 + combo.pop * 2.2, size = Math.round(Math.min(54, 22 + combo.n * 1.3) * s), X = CW - 110, Y = 70;
+    ctx.globalAlpha = Math.min(1, combo.t * 2);
+    ctx.font = 'bold ' + size + 'px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
+    ctx.strokeStyle = '#000'; ctx.lineWidth = 5; ctx.fillStyle = combo.n >= 20 ? '#ff6bd6' : combo.n >= 10 ? '#ff8a3d' : '#ffe066';
+    ctx.strokeText('x' + combo.n + '!', X, Y); ctx.fillText('x' + combo.n + '!', X, Y);
+    ctx.font = 'bold 12px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.lineWidth = 3;
+    ctx.strokeText(L('콤보', 'COMBO'), X, Y + size * 0.6 + 4); ctx.fillStyle = '#fff'; ctx.fillText(L('콤보', 'COMBO'), X, Y + size * 0.6 + 4);
+    ctx.globalAlpha = 1;
+  }
+  banners.forEach((b, i) => {
+    const k = 1 - b.t / b.max, s = k < 0.12 ? 0.6 + 0.4 * k / 0.12 + 0.25 * Math.sin(k / 0.12 * Math.PI) : 1, Y = CH * 0.3 + i * (b.size + 14);
+    ctx.globalAlpha = Math.min(1, b.t * 2.5);
+    ctx.font = 'bold ' + Math.round(b.size * s) + 'px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
+    const w = ctx.measureText(b.text).width + 40;
+    ctx.fillStyle = 'rgba(10,8,20,0.7)'; ctx.fillRect(CW / 2 - w / 2, Y - b.size * 0.75, w, b.size * 1.5);
+    ctx.strokeStyle = '#000'; ctx.lineWidth = 5; ctx.fillStyle = b.color; ctx.strokeText(b.text, CW / 2, Y); ctx.fillText(b.text, CW / 2, Y);
+    ctx.lineWidth = 1; ctx.globalAlpha = 1;
+  });
+  ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
+}

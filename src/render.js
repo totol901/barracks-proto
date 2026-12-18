@@ -16,7 +16,8 @@ function unitPos(u) {
 // screen centre of a unit's sprite: standing on its tile's top (heroes are a 30 px block, slimes sit on their base)
 function unitScreen(u) {
   const [ux, uy] = unitPos(u), [X, Y] = P(ux, uy);
-  return [X, Y - (u.isHero ? 17 : slimeRadius(u.hp) * 0.75 + 2)];
+  const jx = u.horde ? ((u.id * 37) % 11 - 5) * 1.6 : 0, jy = u.horde ? ((u.id * 53) % 7 - 3) * 1.2 : 0; // v0.23: a wave horde spreads out on shared tiles
+  return [X + jx, Y + jy - (u.isHero ? 17 : slimeRadius(u.hp) * mutScale(u) * 0.75 + 2)];
 }
 
 // ---------------- isometric projection ----------------
@@ -165,6 +166,7 @@ function draw() {
     const [ex, ey] = e.x !== undefined ? P(e.x, e.y) : [0, 0];
     ctx.globalAlpha = Math.min(1, e.t * 4);
     if (e.slot) { drawSlot(e); ctx.globalAlpha = 1; continue; }
+    if (e.fountain) { drawFountain(e, ex, ey); continue; }
     if (e.dmgNum !== undefined) {
       const k = 1 - e.t / e.max;
       ctx.globalAlpha = Math.min(1, e.t * 3);
@@ -241,7 +243,8 @@ function draw() {
     ctx.strokeRect(press.px + 0.5, press.py + 0.5, mouseAt.px - press.px, mouseAt.py - press.py); ctx.setLineDash([]);
   }
   ctx.restore();
-  if (flashT > 0) { ctx.fillStyle = 'rgba(255,240,190,' + (flashT / 0.25 * 0.45) + ')'; ctx.fillRect(0, 0, CW, CH); }
+  if (flashT > 0) { ctx.fillStyle = 'rgba(255,240,190,' + Math.min(0.6, flashT / 0.25 * 0.45) + ')'; ctx.fillRect(0, 0, CW, CH); }
+  drawJuice(); // v0.23 combo counter and banners
   if (speed > 1 && !paused && !gameOver) {
     ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(CW - 44, 4, 40, 18);
     ctx.fillStyle = '#ffe066'; ctx.font = 'bold 12px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';

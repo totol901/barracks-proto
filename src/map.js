@@ -298,8 +298,8 @@ function updateHouses(dt) {
     if (!paySlime(h.side)) { h.spawnT = 0; h.broke = true; continue; }
     h.broke = false; spawnedN[h.side]++;
     h.spawnT += HOUSE_SPAWN_INTERVAL;
-    units.push(makeSlime({ id: nextId++, side: h.side, hp: HOUSE_SPAWN_POWER * HP_PER_POWER, x: h.x, y: h.y, moving: null, atkCd: 0,
-                 home: -1, house: h.id, mode: 'march', order: null }));
+    { const hu = makeSlime({ id: nextId++, side: h.side, hp: HOUSE_SPAWN_POWER * HP_PER_POWER, x: h.x, y: h.y, moving: null, atkCd: 0,
+                 home: -1, house: h.id, mode: 'march', order: null }); if (v17) quickMutate(hu); units.push(hu); } // v0.23: house slimes mutate too
     markBuilder(h, units[units.length - 1]);
     effects.push({ ring: true, x: h.x, y: h.y, side: h.side, t: 0.4 });
   }

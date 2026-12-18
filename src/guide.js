@@ -13,7 +13,7 @@ const HINT_IDS = ['buy', 'merge', 'slot', 'feed', 'bench', 'pick'];
 const HINT_TIME = 6, GOAL_ARROW_TIME = 10;
 
 // stage of a new run: practice shows everything, a map run follows save.unlock
-function stageFor(region) { return !unlockOn || region === null || region === undefined ? UNLOCK_ALL : Math.min(UNLOCK_ALL, save.unlock || 0); }
+function stageFor(region) { return UNLOCK_ALL; } // v0.23: no progressive unlock any more (everything open from the start; hints and the tutorial stay)
 
 // run-side effects of a low stage (called at the end of reset())
 function applyStage() {
@@ -24,14 +24,7 @@ function applyStage() {
     if (e) e.style.display = hide ? 'none' : '';
 }
 
-const NEW_FEAT = {
-  1: { title: L('새 기능: 솥 슬롯', 'New: cauldron slots'),
-       lines: [L('솥이 슬라임을 낼 때마다 3x3 판이 돌고, 줄이 맞으면 돌연변이 슬라임이 나옵니다.', 'Every slime a cauldron makes spins a 3x3 board; a line of three makes a mutant slime.'),
-               L('내 집을 클릭해 솥에 넣기: 그 집의 재료가 다음 10번 판에 자주 나옵니다.', 'Click your house to put it in the pot: its ingredient shows up more for the next 10 spins.')] },
-  2: { title: L('새 기능: 대기석', 'New: the bench'),
-       lines: [L('필드에 세울 수 있는 영웅 수는 땅마다 정해져 있습니다 (3명에서 왕도 7명). 넘친 영웅은 대기석 3칸에서 기다립니다.', 'Each land sets how many heroes fit on the field (3, up to 7 at the capital). Extra heroes wait on the 3-slot bench.'),
-               L('대기석의 영웅을 솥으로 끌어다 놓으면 출전합니다.', 'Drag a bench hero onto a cauldron to deploy it.')] },
-};
+const NEW_FEAT = {}; // v0.23: nothing is unlocked by winning lands any more
 const newFeatCard = s => NEW_FEAT[s] ? '<div class="cc" style="margin:8px 0;border-color:#ffd24a"><b style="color:#ffd24a;font-size:15px">\u2728 ' + NEW_FEAT[s].title + '</b>' +
   NEW_FEAT[s].lines.map(l => '<div style="margin-top:3px">' + l + '</div>').join('') + '</div>' : '';
 

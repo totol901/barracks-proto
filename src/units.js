@@ -61,12 +61,13 @@ function attack(u, t) {
     atkCd = heroAtk(u);
   } else {
     const hs = auraHeroes(u);
-    dmg = slimeHitPower(u) * DAMAGE_PER_POWER * auraMult(hs) * slimeDmgMul(u);
+    dmg = slimeHitPower(u) * DAMAGE_PER_POWER * auraMult(hs) * slimeDmgMul(u) * Math.pow(MUT_DMG, traitsOf(u).length);
   }
+  if (u.isHero) swingKills = 0;
   for (let i = 0; i < hits; i++) { dealDamage(u, t, dmg); if (u.isHero && u.char) onHitPassive(u, t, dmg); else if (!u.isHero) traitsOnHit(u, t); }
   u.atkCd = atkCd;
   effects.push({ x1: u.x, y1: u.y, x2: t.x, y2: t.y, side: u.side, t: 0.25, w: u.isHero ? hits * 2 : 1 });
-  if (v17 && u.isHero) { cleave(u, t, dmg); return; }
+  if (v17 && u.isHero) { cleave(u, t, dmg); swingDone(u, t); return; }
   const splash = u.isHero && HERO_TYPES[u.type].splash;
   if (splash) {
     for (const e of units) if (e !== t && e.side !== u.side && e.hp > 0 && cheb(e.x, e.y, t.x, t.y) <= splash)
@@ -332,7 +333,7 @@ function mergeUnits() {
   if (!MERGE_ENABLED) return;
   const byTile = new Map();
   for (const u of units) {
-    if (u.hp <= 0 || u.moving || u.isHero) continue;
+    if (u.hp <= 0 || u.moving || u.isHero || u.horde) continue; // v0.23: wave slimes stay a horde
     const key = u.side + ':' + u.x + ',' + u.y;
     const k = byTile.get(key);
     if (!k) { byTile.set(key, u); continue; }
@@ -394,7 +395,7 @@ function update(dt) {
   autoT -= dt;
   if (autoT <= 0) { autoT = AUTO_THINK; planAutoHeroes(PLAYER); if (enemyShop) planAutoHeroes(ENEMY); }
   for (const u of units) if (u.hp > 0) updateUnit(u, dt);
-  if (v17) updateTraits(dt);
+  if (v17) { updateTraits(dt); updateWaves(dt); juiceTick(dt); }
   for (const h of units) if (h.hp > 0 && hasPassive(h, 'heal')) // Sun Mage
     for (const f of units) if (f.side === h.side && f.hp > 0 && cheb(f.x, f.y, h.x, h.y) <= HEAL_RANGE) heal(f, passiveVal(h) * starMult(h) * dt);
   for (const b of barracks) if (b.alive && b.hp <= 0) { b.alive = false; b.hp = 0; }

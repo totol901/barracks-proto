@@ -3,7 +3,7 @@
 // Classic script: shares the global scope with the other src/ files; index.html loads them in order.
 
 // game version: bump this, add a CHANGELOG.md section, and tag the commit (see README, 버전)
-const GAME_VERSION = 'v0.22';
+const GAME_VERSION = 'v0.23';
 // self-test errors go to the page title so a headless run can read them
 if (location.hash.startsWith('#autotest')) window.addEventListener('error', e => { document.title = 'AUTOTEST FAIL ' + e.message + ' @line ' + e.lineno; });
 
@@ -112,7 +112,7 @@ const HERO_COST = 3;
 const REROLL_COST = 1;
 const SHOP_SIZE = 5;
 // ---- v0.21: heroes on the field are capped by the land's tier (no commander level); extras wait on a small bench ----
-const tierHeroCap = t => Math.min(7, 3 + Math.round((t - 1) * 2 / 3)); // tier 1: 3 .. tier 7 (the capital) and up: 7
+const tierHeroCap = t => Math.min(8, 5 + Math.round((t - 1) / 2)); // v0.23: tier 1: 5 .. tier 7 (the capital) and up: 8
 const HERO_BENCH_SIZE = 3;                         // bought heroes wait here when the field is full
 const heroCopies = h => Math.pow(3, h.star - 1);   // 1-star copies a hero is made of (sell price)
 // ---- territory (land grab): every tile is unowned, yours or the enemy's ----
