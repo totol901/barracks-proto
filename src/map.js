@@ -93,11 +93,11 @@ const canTill = (side, x, y, lotOk) => { const i = y * COLS + x; return owner[i]
 // house lot: own land on the side's lattice (same x and y parity as its first vat) that keeps HOUSE_SPACING from vats and houses
 const houseCount = side => houses.filter(h => h.side === side && h.hp > 0).length;
 const onLattice = (side, x, y) => { const v = barracks.find(b => b.startSide === side) || barracks.find(b => b.side === side); return !v || (((x - v.x) & 1) === 0 && ((y - v.y) & 1) === 0); };
-// v0.15: a lot is own land or neutral land within LOT_REACH tiles of own land, so villages grow outward
+// v0.15.3: a lot is any own or neutral land (no reach limit), so builders can found houses anywhere, even mid-fight
 const nearOwn = (side, x, y, r) => { for (let yy = Math.max(0, y - r); yy <= Math.min(ROWS - 1, y + r); yy++) for (let xx = Math.max(0, x - r); xx <= Math.min(COLS - 1, x + r); xx++) if (owner[yy * COLS + xx] === side) return true; return false; };
 function houseLot(side, x, y) {
   const i = y * COLS + x;
-  if (owner[i] !== side && (owner[i] !== -1 || !nearOwn(side, x, y, LOT_REACH))) return false;
+  if (owner[i] !== side && owner[i] !== -1) return false;
   if (!onLattice(side, x, y) || barracksAt(x, y) || houseAt(x, y)) return false;
   return !barracks.some(b => cheb(b.x, b.y, x, y) < HOUSE_SPACING) && !houses.some(h => h.hp > 0 && cheb(h.x, h.y, x, y) < HOUSE_SPACING);
 }
@@ -311,22 +311,24 @@ function markBuilder(src, u) {
   src.nextBuilderAt = time + BUILDER_EVERY; u.builder = true;
 }
 function builderStep(u, dt) {
-  if (units.some(e => e.side !== u.side && e.hp > 0 && cheb(e.x, e.y, u.x, u.y) <= 1)) { u.builder = false; return false; }
-  if (canBuild(u.side, u.x, u.y)) { workTile(u, 'house', dt); if (u.hp <= 0 || houseAt(u.x, u.y)) u.builder = false; return true; }
+  // v0.15.3: a builder only gives up when it is actually hit (its HP dropped since its last step), not when an enemy is near
+  if (u.bHp !== undefined && u.hp < u.bHp - 1e-6) { u.builder = false; u.bHp = undefined; return false; }
+  // any free lot on own or neutral land within BUILDER_REACH of own land (so the village steps outward); the one nearest the map centre wins (walking distance breaks ties a little),
+  // and lots in the middle of a fight (enemy units within 2 tiles) count as further away, so builders go around it
   let best = null, bd = Infinity;
-  // v0.15.2: any valid lot on the map (lots already sit on or next to own land); the one nearest the enemy's vats wins,
-  // so villages grow toward the middle; walking distance only breaks ties a little
-  const foes = barracks.filter(b => b.alive && b.side !== u.side);
+  const cx = (COLS - 1) / 2, cy = (ROWS - 1) / 2, foes = units.filter(e => e.side !== u.side && e.hp > 0);
   for (let y = 0; y < ROWS; y++)
     for (let x = 0; x < COLS; x++) {
-      if (!canBuild(u.side, x, y) || units.some(o => o !== u && o.hp > 0 && o.x === x && o.y === y)) continue;
-      const front = foes.length ? Math.min(...foes.map(b => Math.hypot(b.x - x, b.y - y))) : Math.hypot(x - COLS / 2, y - ROWS / 2);
-      const d = front + BUILDER_WALK_WEIGHT * cheb(x, y, u.x, u.y) - (buildP[y * COLS + x] > 0 ? 1 : 0);
+      if (!canBuild(u.side, x, y) || !nearOwn(u.side, x, y, BUILDER_REACH) || units.some(o => o !== u && o.hp > 0 && o.x === x && o.y === y)) continue;
+      let danger = 0; for (const e of foes) if (cheb(e.x, e.y, x, y) <= 2) danger++;
+      const d = Math.hypot(x - cx, y - cy) + BUILDER_WALK_WEIGHT * cheb(x, y, u.x, u.y) + BUILDER_DANGER * danger - (buildP[y * COLS + x] > 0 ? 1 : 0);
       if (d < bd) { bd = d; best = { x, y }; }
     }
   if (!best) { u.builder = false; return false; }
   u.work = 'house';
-  stepToward(u, best.x, best.y);
+  if (best.x === u.x && best.y === u.y) { workTile(u, 'house', dt); if (u.hp <= 0 || houseAt(u.x, u.y)) u.builder = false; }
+  else stepToward(u, best.x, best.y);
+  u.bHp = u.hp;
   return true;
 }
 function removeDeadHouses() {

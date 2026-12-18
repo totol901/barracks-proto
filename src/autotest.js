@@ -454,7 +454,7 @@ if (autotest) {
   own(PLAYER, 5, 3, 5, 3); // (5, 3) is a house lot: the first house is due, so even a small worker goes for it
   const iv = tslime(PLAYER, 1, 3, 1); iv.mode = 'march'; iv.order = null; iv.home = 0;
   const ivFind = findWork(iv); iv.x = 12; iv.y = 7; const mvFind = findWork(iv); iv.x = 1; iv.y = 3;
-  const idleOk = !!ivFind && !mvFind; // v0.15: neutral lots next to own land count, so the vat finds (3, 3) first; the middle of the map has none
+  const idleOk = !!ivFind && (!mvFind || cheb(mvFind.x, mvFind.y, 12, 7) <= WORK_SEEK_RADIUS); // v0.15.3: lots are valid on any neutral land, so a marching worker may find one, but only within WORK_SEEK_RADIUS
   // the real game starts in 개척 with the hint up (the self-test itself starts its old checks in 전투)
   startStance = DEFAULT_STANCE; reset(); const realStart = stance + '/' + (hintT > 0); draw(); updateHud();
   const btnHint = document.getElementById('stance').className;

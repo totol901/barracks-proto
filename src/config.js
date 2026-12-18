@@ -3,7 +3,7 @@
 // Classic script: shares the global scope with the other src/ files; index.html loads them in order.
 
 // game version: bump this, add a CHANGELOG.md section, and tag the commit (see README, 버전)
-const GAME_VERSION = 'v0.15.2';
+const GAME_VERSION = 'v0.15.4';
 // self-test errors go to the page title so a headless run can read them
 if (location.hash.startsWith('#autotest')) window.addEventListener('error', e => { document.title = 'AUTOTEST FAIL ' + e.message + ' @line ' + e.lineno; });
 
@@ -150,8 +150,9 @@ const HOUSE_SPACING = 2;            // a house keeps at least this distance (Che
 // House lots (Lord Monarch style): each side's houses go on a lattice one tile apart (every other tile in both directions,
 // lined up with its first vat), so houses stand two tiles apart with fields between them. Workers never till an open lot.
 const BUILDER_EVERY = 6;           // v0.14.2: every vat and house makes its next slime a builder this often (both sides)...
+const BUILDER_REACH = 3;           // v0.15.3: builders pick lots within this many tiles of own land (each house pushes the frontier on)
+const BUILDER_DANGER = 1.5;        // v0.15.3: a lot counts this many tiles further per enemy unit within 2 tiles of it
 const BUILDER_WALK_WEIGHT = 0.3;    // ...which walks to the free lot nearest the enemy vats (+ this x its walking distance) and builds there, ignoring push and worker share
-const LOT_REACH = 2;               // v0.15: a neutral lot this close (Chebyshev) to own land counts as a house lot
 const FIELD_SPROUT_SECS = 3;        // v0.14: a standing house sprouts a field on a free neighbour tile this often (workers no longer till)
 const HOUSE_DUE_BONUS = 5;          // findWork: the side's first house lot counts as this many tiles closer
 const OPENING_SPAWN = 0.3;
