@@ -76,7 +76,7 @@ function placeHero(side, c, star, b) {
 function deployHero(side, i, b) {
   const h = heroBench[side][i];
   if (!h || gameOver) return false;
-  if (fieldHeroes(side).length >= heroCap(side)) { if (side === PLAYER) notify('필드가 가득 찼습니다 (지휘 레벨 ' + heroCap(side) + ')'); return false; }
+  if (fieldHeroes(side).length >= heroCap(side)) { if (side === PLAYER) notify(L('필드가 가득 찼습니다 (지휘 레벨 ' + heroCap(side) + ')', 'Field is full (Command level ' + heroCap(side) + ')')); return false; }
   b = b && b.alive && b.side === side ? b : barracks.find(v => v.alive && v.side === side);
   const t = b && freeTileNear(b);
   if (!t) return false;
@@ -100,14 +100,14 @@ function sellHero(h) {
   returnItems(h.items, bi >= 0 ? hb.x : h.x, bi >= 0 ? hb.y : h.y); h.items = [];
   if (selected === h) selected = null;
   if (group) group = group.filter(g => g !== h);
-  notify(CHARS[h.char].name + ' 판매 +' + n * HERO_COST + '골드');
+  notify(L(CHARS[h.char].name + ' 판매 +' + n * HERO_COST + '골드', CHARS[h.char].name + ' sold +' + n * HERO_COST + ' gold'));
   return true;
 }
 // E / HUD button: XP_COST gold for XP_GAIN XP; each level lets one more hero onto the field
 function buyXp() {
   if (gameOver || gold < XP_COST || cmdLvl[PLAYER] >= CMD_MAX_LEVEL) return false;
   gold -= XP_COST; cmdXp += XP_GAIN;
-  while (cmdLvl[PLAYER] < CMD_MAX_LEVEL && cmdXp >= xpToNext(cmdLvl[PLAYER])) { cmdXp -= xpToNext(cmdLvl[PLAYER]); cmdLvl[PLAYER]++; notify('지휘 레벨 ' + cmdLvl[PLAYER] + '!'); }
+  while (cmdLvl[PLAYER] < CMD_MAX_LEVEL && cmdXp >= xpToNext(cmdLvl[PLAYER])) { cmdXp -= xpToNext(cmdLvl[PLAYER]); cmdLvl[PLAYER]++; notify(L('지휘 레벨 ', 'Command level ') + cmdLvl[PLAYER] + '!'); }
   if (cmdLvl[PLAYER] >= CMD_MAX_LEVEL) cmdXp = 0;
   return true;
 }
@@ -133,9 +133,9 @@ function mergeBench(side) {
 function buyHero(i) {
   if (gameOver || !shop[i] || gold < HERO_COST) return null;
   const c = charKey(shop[i]);
-  if (pool[PLAYER][c] !== undefined && pool[PLAYER][c] <= 0) { notify('남은 카드가 없습니다'); return null; } // (characters outside the deck only come from self-test shops)
+  if (pool[PLAYER][c] !== undefined && pool[PLAYER][c] <= 0) { notify(L('남은 카드가 없습니다', 'No cards left')); return null; } // (characters outside the deck only come from self-test shops)
   const h = placeHero(PLAYER, c, 1, heroSpawnBarracks());
-  if (!h) { notify('대기석이 가득 찼습니다'); return null; }
+  if (!h) { notify(L('대기석이 가득 찼습니다', 'Bench is full')); return null; }
   gold -= HERO_COST; if (pool[PLAYER][c] !== undefined) pool[PLAYER][c]--;
   shop[i] = null;
   resolveMerges();
@@ -153,7 +153,7 @@ function heroSpawnBarracks() {
 // A player hero in 자동 (mode 'auto') picks its own goal every AUTO_THINK seconds and fires its own skill.
 // Any manual order (click, group move) puts it in 수동 ('hold'); A or the roster button puts it back.
 function setHeroAuto(h) { h.mode = 'auto'; h.order = null; h.autoGoal = null; h.autoWhy = '대기'; h.post = h.post === undefined ? -1 : h.post; }
-const AUTO_WHY_TEXT = { '솥 지킴': '솥을 지키는 중', '집 지킴': '집을 지키는 중', '진격': '적 솥으로 진격하는 중', '호위': '진격하는 슬라임과 함께 가는 중', '합체': '합체하러 모이는 중', '대기': '맡은 솥 앞에서 대기' };
+const AUTO_WHY_TEXT = { '솥 지킴': L('솥을 지키는 중', 'Guarding the cauldron'), '집 지킴': L('집을 지키는 중', 'Guarding a house'), '진격': L('적 솥으로 진격하는 중', 'Pushing on the enemy cauldron'), '호위': L('진격하는 슬라임과 함께 가는 중', 'Escorting the slime push'), '합체': L('합체하러 모이는 중', 'Gathering to merge'), '대기': L('맡은 솥 앞에서 대기', 'Waiting by its cauldron') };
 
 function planAutoHeroes(side) {
   const heroes = units.filter(h => h.isHero && h.hp > 0 && h.side === side).sort((a, b) => a.id - b.id);

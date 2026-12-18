@@ -27,6 +27,7 @@ function sanitizeSave(s) {
   const m = s.map && typeof s.map === 'object' ? s.map : {};
   const ow = (Array.isArray(m.owned) ? m.owned : []).map(Number).filter((r, i, a) => Number.isInteger(r) && r > HOME_REGION && r < REGIONS.length && a.indexOf(r) === i);
   out.map = { owned: [HOME_REGION, ...ow.sort((a, b) => a - b)], intro: !!m.intro, ended: !!m.ended };
+  if (s.lang === 'en' || s.lang === 'ko') out.lang = s.lang; // v0.18 language choice (see src/i18n.js)
   return out;
 }
 function loadSave() {
@@ -94,7 +95,7 @@ const playerSpawnInterval = () => SPAWN_INTERVAL - upVal('spawn') * UPGRADES.spa
 const playerVatHp = () => BARRACKS_HP * (1 + upVal('vat') * UPGRADES.vat.per + regionBonus('vat'));
 const enemyVatHp = () => BARRACKS_HP * (ruleIs('wall') ? WALL_VAT_MULT : 1);
 const upgradeValue = (k, l) => k === 'power' ? 'HP ' + (SPAWN_POWER + l * UPGRADES.power.per) * HP_PER_POWER
-  : k === 'spawn' ? +(SPAWN_INTERVAL - l * UPGRADES.spawn.per).toFixed(1) + '초' : Math.round(BARRACKS_HP * (1 + l * UPGRADES.vat.per)) + ' HP';
+  : k === 'spawn' ? +(SPAWN_INTERVAL - l * UPGRADES.spawn.per).toFixed(1) + L('초', 's') : Math.round(BARRACKS_HP * (1 + l * UPGRADES.vat.per)) + ' HP';
 
 // rewards for a finished run: crystals from tier, survival time, enemy vat damage and the win, then 3 pulls
 function runRewards(win, progress, secs, tier) {

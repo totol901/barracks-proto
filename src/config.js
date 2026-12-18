@@ -3,7 +3,7 @@
 // Classic script: shares the global scope with the other src/ files; index.html loads them in order.
 
 // game version: bump this, add a CHANGELOG.md section, and tag the commit (see README, 버전)
-const GAME_VERSION = 'v0.17';
+const GAME_VERSION = 'v0.18';
 // self-test errors go to the page title so a headless run can read them
 if (location.hash.startsWith('#autotest')) window.addEventListener('error', e => { document.title = 'AUTOTEST FAIL ' + e.message + ' @line ' + e.lineno; });
 
@@ -34,26 +34,26 @@ const TERRAIN_COOLDOWN = 5.0;    // seconds between terrain edits (game time)
 // ---- heroes ----
 // hp/dmg are 1-star values; atk = seconds between attacks; move = seconds per flat tile (uphill adds UPHILL_DELAY per step)
 const HERO_TYPES = {
-  spear:  { name: '창병',   letter: '창', hp: 36, dmg: 2, range: 1, atk: 1.0, move: 0.7, skillCd: 12 },
-  archer: { name: '궁수',   letter: '궁', hp: 14, dmg: 2, range: 3, atk: 1.0, move: 0.6, skillCd: 10 },
-  mage:   { name: '마법사', letter: '마', hp: 14, dmg: 3, range: 2, atk: 2.5, move: 0.7, skillCd: 14, splash: 1 },
-  knight: { name: '기사',   letter: '기', hp: 22, dmg: 3, range: 1, atk: 1.0, move: 0.3, skillCd: 8 },
+  spear:  { name: L('창병', 'Spearman'), letter: L('창', 'S'), hp: 36, dmg: 2, range: 1, atk: 1.0, move: 0.7, skillCd: 12 },
+  archer: { name: L('궁수', 'Archer'),   letter: L('궁', 'A'), hp: 14, dmg: 2, range: 3, atk: 1.0, move: 0.6, skillCd: 10 },
+  mage:   { name: L('마법사', 'Mage'),   letter: L('마', 'M'), hp: 14, dmg: 3, range: 2, atk: 2.5, move: 0.7, skillCd: 14, splash: 1 },
+  knight: { name: L('기사', 'Knight'),   letter: L('기', 'K'), hp: 22, dmg: 3, range: 1, atk: 1.0, move: 0.3, skillCd: 8 },
 };
 // ---- characters: 3 variants per hero type, each with one passive. vals = passive strength at rank 0..3
 // (rank 1, 2, 3 unlock at breakthrough 1, 3, 5). Passive kinds are applied in attack / dealDamage / updateUnit.
 const CHARS = {
-  spear_fire:    { type: 'spear',  name: '화염 창병',    color: '#ff8a3d', kind: 'burn',  vals: [0.3, 0.4, 0.5, 0.7] },
-  spear_frost:   { type: 'spear',  name: '서리 창병',   color: '#8fd8ff', kind: 'slow',  vals: [0.3, 0.4, 0.5, 0.6] },
-  spear_stone:   { type: 'spear',  name: '바위 창병',   color: '#b9a27a', kind: 'armor', vals: [0.2, 0.27, 0.34, 0.42] },
-  archer_wind:   { type: 'archer', name: '바람 궁수',   color: '#9ff0c0', kind: 'pierce',vals: [0.5, 0.65, 0.8, 1.0] },
-  archer_shadow: { type: 'archer', name: '그림자 궁수', color: '#a48cff', kind: 'execute', vals: [0.5, 0.7, 0.9, 1.2] },
-  archer_storm:  { type: 'archer', name: '폭풍 궁수',  color: '#fff27a', kind: 'chain', vals: [0.5, 0.65, 0.8, 1.0] },
-  mage_blood:    { type: 'mage',   name: '선혈 마법사',    color: '#ff4f6d', kind: 'lifesteal', vals: [0.25, 0.35, 0.45, 0.6] },
-  mage_sun:      { type: 'mage',   name: '태양 마법사',      color: '#ffd86b', kind: 'heal',  vals: [1, 1.5, 2, 3] },
-  mage_void:     { type: 'mage',   name: '공허 마법사',     color: '#c07bff', kind: 'mark',  vals: [0.2, 0.25, 0.3, 0.4] },
-  knight_iron:   { type: 'knight', name: '강철 기사',   color: '#c9d2e0', kind: 'stun',  vals: [0.8, 1.0, 1.3, 1.6] },
-  knight_war:    { type: 'knight', name: '전쟁 기사',    color: '#ff9e5e', kind: 'rally', vals: [0.25, 0.35, 0.5, 0.7] },
-  knight_swift:  { type: 'knight', name: '질풍 기사',  color: '#7ef0ff', kind: 'haste', vals: [0.25, 0.35, 0.45, 0.6] },
+  spear_fire:    { type: 'spear',  name: L('화염 창병', 'Fire Spearman'),    color: '#ff8a3d', kind: 'burn',  vals: [0.3, 0.4, 0.5, 0.7] },
+  spear_frost:   { type: 'spear',  name: L('서리 창병', 'Frost Spearman'),   color: '#8fd8ff', kind: 'slow',  vals: [0.3, 0.4, 0.5, 0.6] },
+  spear_stone:   { type: 'spear',  name: L('바위 창병', 'Stone Spearman'),   color: '#b9a27a', kind: 'armor', vals: [0.2, 0.27, 0.34, 0.42] },
+  archer_wind:   { type: 'archer', name: L('바람 궁수', 'Wind Archer'),   color: '#9ff0c0', kind: 'pierce',vals: [0.5, 0.65, 0.8, 1.0] },
+  archer_shadow: { type: 'archer', name: L('그림자 궁수', 'Shadow Archer'), color: '#a48cff', kind: 'execute', vals: [0.5, 0.7, 0.9, 1.2] },
+  archer_storm:  { type: 'archer', name: L('폭풍 궁수', 'Storm Archer'),  color: '#fff27a', kind: 'chain', vals: [0.5, 0.65, 0.8, 1.0] },
+  mage_blood:    { type: 'mage',   name: L('선혈 마법사', 'Blood Mage'),    color: '#ff4f6d', kind: 'lifesteal', vals: [0.25, 0.35, 0.45, 0.6] },
+  mage_sun:      { type: 'mage',   name: L('태양 마법사', 'Sun Mage'),      color: '#ffd86b', kind: 'heal',  vals: [1, 1.5, 2, 3] },
+  mage_void:     { type: 'mage',   name: L('공허 마법사', 'Void Mage'),     color: '#c07bff', kind: 'mark',  vals: [0.2, 0.25, 0.3, 0.4] },
+  knight_iron:   { type: 'knight', name: L('강철 기사', 'Iron Knight'),   color: '#c9d2e0', kind: 'stun',  vals: [0.8, 1.0, 1.3, 1.6] },
+  knight_war:    { type: 'knight', name: L('전쟁 기사', 'War Knight'),    color: '#ff9e5e', kind: 'rally', vals: [0.25, 0.35, 0.5, 0.7] },
+  knight_swift:  { type: 'knight', name: L('질풍 기사', 'Gale Knight'),  color: '#7ef0ff', kind: 'haste', vals: [0.25, 0.35, 0.45, 0.6] },
 };
 const START_CHARS = ['spear_fire', 'archer_wind', 'mage_blood', 'knight_iron']; // owned at the start, one per type
 const BURN_TIME = 3, SLOW_TIME = 2, MARK_TIME = 3, STUN_EVERY = 4, HEAL_RANGE = 2, CHAIN_RANGE = 2, EXECUTE_BELOW = 0.5;
@@ -65,9 +65,9 @@ const BT_MAXED_REFUND = 50;                    // crystals for a pull of a chara
 const PULLS_PER_RUN = 3;
 const DECK_MIN_SLOTS = 4, DECK_MAX_SLOTS = 8;  // slots = owned characters, clamped to 4..8
 const UPGRADES = {
-  power: { name: '슬라임 HP',     max: 2, cost: [150, 400],      per: 1,   desc: '내 솥에서 나오는 새 슬라임의 HP' },
-  spawn: { name: '생산 속도',     max: 3, cost: [100, 250, 500], per: 0.3, desc: '솥 하나가 슬라임을 만드는 간격' },
-  vat:   { name: '솥 내구도',     max: 3, cost: [80, 200, 400],  per: 0.2, desc: '내 솥의 HP' },
+  power: { name: L('슬라임 HP', 'Slime HP'), max: 2, cost: [150, 400],      per: 1,   desc: L('내 솥에서 나오는 새 슬라임의 HP', 'HP of fresh slimes from your cauldrons') },
+  spawn: { name: L('생산 속도', 'Spawn speed'), max: 3, cost: [100, 250, 500], per: 0.3, desc: L('솥 하나가 슬라임을 만드는 간격', 'Time between slimes per cauldron') },
+  vat:   { name: L('솥 내구도', 'Cauldron toughness'), max: 3, cost: [80, 200, 400],  per: 0.2, desc: L('내 솥의 HP', 'HP of your cauldrons') },
 };
 const TIER_MAX = 10;
 // per tier t (1..10): enemy vats spawn faster, enemy heroes come more often and (from tier 5) with more stars
@@ -166,7 +166,8 @@ const WORK_SAFE_RADIUS = 1;         // nobody works with an enemy unit this clos
 // The player's W key only shifts the share: 자동 (default, same as the enemy) -> 개척 위주 -> 전투 위주.
 const WORK_SHARE = { auto: 0.5, farm: 0.85, fight: 0.25, off: 0, all: 1 }; // off / all: self-test only
 const STANCE_CYCLE = ['auto', 'farm', 'fight'];
-const STANCE_NAME = { auto: '자동', farm: '개척 위주', fight: '전투 위주', off: '일 안 함', all: '모두 일함' };
+const STANCE_NAME = L({ auto: '자동', farm: '개척 위주', fight: '전투 위주', off: '일 안 함', all: '모두 일함' },
+                      { auto: 'Auto', farm: 'Farm-heavy', fight: 'Fight-heavy', off: 'No work', all: 'All work' });
 const DEFAULT_STANCE = 'auto';      // every run starts here
 const ENEMY_STANCE = 'auto';        // the enemy AI always uses the default mix
 const WORK_EXPAND_RADIUS = 5;       // a worker with nothing to do walks up to this far to claim an unowned tile next to its land
@@ -240,7 +241,7 @@ const CHAR_KEYS = Object.keys(CHARS);
 // a plain type key ('spear') resolves to that type's first character
 const charKey = k => CHARS[k] ? k : CHAR_KEYS.find(c => CHARS[c].type === k);
 const pct = v => Math.round(v * 100) + '%';
-const PASSIVE_TEXT = {
+const PASSIVE_TEXT = L({
   burn: v => '공격이 ' + BURN_TIME + '초 동안 매초 피해의 ' + pct(v) + '만큼 태움',
   slow: v => '공격이 ' + SLOW_TIME + '초 동안 이동과 공격을 ' + pct(v) + ' 늦춤',
   armor: v => '받는 피해 ' + pct(v) + ' 감소',
@@ -253,29 +254,42 @@ const PASSIVE_TEXT = {
   stun: v => STUN_EVERY + '번째 공격마다 ' + v + '초 기절',
   rally: v => '오라 안의 슬라임 피해 +' + pct(v) + ' 추가',
   haste: v => '공격 속도 +' + pct(v) + ', 이동도 빨라짐',
-};
+}, {
+  burn: v => 'Hits burn for ' + pct(v) + ' of the damage every second for ' + BURN_TIME + ' s',
+  slow: v => 'Hits slow movement and attacks by ' + pct(v) + ' for ' + SLOW_TIME + ' s',
+  armor: v => 'Takes ' + pct(v) + ' less damage',
+  pierce: v => 'Arrows also hit the enemy on the tile behind for ' + pct(v),
+  execute: v => '+' + pct(v) + ' damage to targets below half HP',
+  chain: v => 'Hits bounce to 1 enemy within ' + CHAIN_RANGE + ' tiles for ' + pct(v),
+  lifesteal: v => 'Heals ' + pct(v) + ' of damage dealt',
+  heal: v => 'Heals allies within ' + HEAL_RANGE + ' tiles for ' + v + ' HP/s (x stars)',
+  mark: v => 'Struck enemies take +' + pct(v) + ' from everything for ' + MARK_TIME + ' s',
+  stun: v => 'Every ' + STUN_EVERY + 'th hit stuns for ' + v + ' s',
+  rally: v => 'Slimes in the aura deal +' + pct(v) + ' more damage',
+  haste: v => '+' + pct(v) + ' attack speed, and moves faster',
+});
 const passiveText = (c, rank) => PASSIVE_TEXT[CHARS[c].kind](CHARS[c].vals[rank]);
 
 
 // ---------------- item definitions ----------------
 const COMPONENTS = {
-  sword: { name: '검',     abbr: '검', color: '#ff7a59', desc: '피해 +' + SWORD_DMG * 100 + '%' },
-  bow:   { name: '활',     abbr: '활', color: '#7ddc6f', desc: '공격 속도 +' + BOW_SPEED * 100 + '%' },
-  staff: { name: '지팡이', abbr: '봉', color: '#c77dff', desc: '스킬 위력 +' + STAFF_POWER * 100 + '%, 스킬 쿨다운 -' + STAFF_CD * 100 + '%' },
-  plate: { name: '판금',   abbr: '갑', color: '#b0b8c8', desc: 'HP +' + PLATE_HP * 100 + '%' },
+  sword: { name: L('검', 'Sword'), abbr: L('검', 'Sw'), color: '#ff7a59', desc: L('피해 +', 'Damage +') + SWORD_DMG * 100 + '%' },
+  bow:   { name: L('활', 'Bow'), abbr: L('활', 'Bw'), color: '#7ddc6f', desc: L('공격 속도 +', 'Attack speed +') + BOW_SPEED * 100 + '%' },
+  staff: { name: L('지팡이', 'Staff'), abbr: L('봉', 'St'), color: '#c77dff', desc: L('스킬 위력 +' + STAFF_POWER * 100 + '%, 스킬 쿨다운 -' + STAFF_CD * 100 + '%', 'Skill power +' + STAFF_POWER * 100 + '%, skill cooldown -' + STAFF_CD * 100 + '%') },
+  plate: { name: L('판금', 'Plate'), abbr: L('갑', 'Pl'), color: '#b0b8c8', desc: 'HP +' + PLATE_HP * 100 + '%' },
 };
 const COMP_KEYS = Object.keys(COMPONENTS);
 const FINISHED = {
-  giant:  { parts: ['sword', 'sword'], name: '거인 학살자',     abbr: '거', desc: '영웅과 HP ' + GIANT_MIN_POWER * HP_PER_POWER + ' 이상 슬라임에게 피해 +' + GIANT_BONUS * 100 + '%' },
-  rapid:  { parts: ['sword', 'bow'],   name: '연격의 검',       abbr: '연', desc: RAPID_EVERY + '번째 공격마다 두 번 침' },
-  edge:   { parts: ['sword', 'staff'], name: '마검',            abbr: '마', desc: '스킬을 쓰면 영웅 옆의 적에게 ' + SPELL_EDGE_MULT + '배 피해 폭발' },
-  thorn:  { parts: ['sword', 'plate'], name: '가시 갑옷',       abbr: '가', desc: '붙어서 공격한 적에게 피해의 ' + THORN_REFLECT * 100 + '% 반사' },
-  long:   { parts: ['bow', 'bow'],     name: '장궁',            abbr: '장', desc: '사거리 +' + LONG_SHOT_RANGE },
-  quick:  { parts: ['bow', 'staff'],   name: '신속의 부적',     abbr: '신', desc: '스킬 쿨다운 절반' },
-  horn:   { parts: ['bow', 'plate'],   name: '집결의 뿔피리',   abbr: '뿔', desc: '오라 +' + RALLY_AURA_RANGE + '타일, 그 안의 슬라임 공격 속도 +' + RALLY_ATK_SPEED * 100 + '%' },
-  orb:    { parts: ['staff', 'staff'], name: '대마법사의 구슬', abbr: '구', desc: '스킬 효과 x' + ORB_MULT },
-  banner: { parts: ['staff', 'plate'], name: '병영 깃발',       abbr: '깃', desc: '이 영웅이 살아 있는 동안 가장 가까운 아군 솥의 새 슬라임 HP +' + BANNER_POWER * HP_PER_POWER },
-  bulwark:{ parts: ['plate', 'plate'], name: '철벽',            abbr: '철', desc: 'HP +' + BULWARK_HP * 100 + '% 추가, ' + BULWARK_RANGE + '타일 안의 슬라임은 받는 피해 ' + BULWARK_REDUCE * 100 + '% 감소' },
+  giant:  { parts: ['sword', 'sword'], name: L('거인 학살자', 'Giant Slayer'), abbr: L('거', 'GS'), desc: L('영웅과 HP ' + GIANT_MIN_POWER * HP_PER_POWER + ' 이상 슬라임에게 피해 +' + GIANT_BONUS * 100 + '%', '+' + GIANT_BONUS * 100 + '% damage to heroes and slimes with ' + GIANT_MIN_POWER * HP_PER_POWER + '+ HP') },
+  rapid:  { parts: ['sword', 'bow'],   name: L('연격의 검', 'Rapid Blade'), abbr: L('연', 'RB'), desc: L(RAPID_EVERY + '번째 공격마다 두 번 침', 'Every ' + RAPID_EVERY + 'rd hit strikes twice') },
+  edge:   { parts: ['sword', 'staff'], name: L('마검', 'Spell Edge'), abbr: L('마', 'SE'), desc: L('스킬을 쓰면 영웅 옆의 적에게 ' + SPELL_EDGE_MULT + '배 피해 폭발', 'Casting a skill bursts ' + SPELL_EDGE_MULT + 'x damage on adjacent enemies') },
+  thorn:  { parts: ['sword', 'plate'], name: L('가시 갑옷', 'Thorn Mail'), abbr: L('가', 'TM'), desc: L('붙어서 공격한 적에게 피해의 ' + THORN_REFLECT * 100 + '% 반사', 'Reflects ' + THORN_REFLECT * 100 + '% of damage to adjacent attackers') },
+  long:   { parts: ['bow', 'bow'],     name: L('장궁', 'Longbow'), abbr: L('장', 'LB'), desc: L('사거리 +', 'Range +') + LONG_SHOT_RANGE },
+  quick:  { parts: ['bow', 'staff'],   name: L('신속의 부적', 'Quick Charm'), abbr: L('신', 'QC'), desc: L('스킬 쿨다운 절반', 'Skill cooldown halved') },
+  horn:   { parts: ['bow', 'plate'],   name: L('집결의 뿔피리', 'Rally Horn'), abbr: L('뿔', 'RH'), desc: L('오라 +' + RALLY_AURA_RANGE + '타일, 그 안의 슬라임 공격 속도 +' + RALLY_ATK_SPEED * 100 + '%', 'Aura +' + RALLY_AURA_RANGE + ' tile, slimes in it attack ' + RALLY_ATK_SPEED * 100 + '% faster') },
+  orb:    { parts: ['staff', 'staff'], name: L('대마법사의 구슬', 'Archmage Orb'), abbr: L('구', 'AO'), desc: L('스킬 효과 x', 'Skill effect x') + ORB_MULT },
+  banner: { parts: ['staff', 'plate'], name: L('병영 깃발', 'Barracks Banner'), abbr: L('깃', 'BB'), desc: L('이 영웅이 살아 있는 동안 가장 가까운 아군 솥의 새 슬라임 HP +', 'While this hero lives, fresh slimes from the nearest friendly cauldron get HP +') + BANNER_POWER * HP_PER_POWER },
+  bulwark:{ parts: ['plate', 'plate'], name: L('철벽', 'Bulwark'), abbr: L('철', 'BW'), desc: L('HP +' + BULWARK_HP * 100 + '% 추가, ' + BULWARK_RANGE + '타일 안의 슬라임은 받는 피해 ' + BULWARK_REDUCE * 100 + '% 감소', 'Another +' + BULWARK_HP * 100 + '% HP; slimes within ' + BULWARK_RANGE + ' tiles take ' + BULWARK_REDUCE * 100 + '% less damage') },
 };
 const RECIPE = {};
 for (const [k, f] of Object.entries(FINISHED)) { RECIPE[f.parts[0] + '+' + f.parts[1]] = k; RECIPE[f.parts[1] + '+' + f.parts[0]] = k; }
@@ -287,57 +301,74 @@ const itemCount = (h, k) => h.items ? h.items.filter(i => i === k).length : 0;
 
 document.getElementById('r-dropc').textContent = Math.round(SOLDIER_DROP_CHANCE * 100);
 document.getElementById('r-drift').textContent = DROP_DRIFT_DELAY;
-document.getElementById('r-comps').innerHTML = '재료: ' + COMP_KEYS.map(k => '<b>' + COMPONENTS[k].name + '</b> ' + COMPONENTS[k].desc).join(', ') + '.';
+document.getElementById('r-comps').innerHTML = L('재료: ', 'Components: ') + COMP_KEYS.map(k => '<b>' + COMPONENTS[k].name + '</b> ' + COMPONENTS[k].desc).join(', ') + '.';
 document.getElementById('recipes').innerHTML = Object.values(FINISHED).map(f =>
   '<tr><td>' + f.parts.map(p => COMPONENTS[p].name).join(' + ') + '</td><td><b>' + f.name + '</b>: ' + f.desc + '</td></tr>').join('');
 
 // ==================== v0.16: conquest map and the story "배럭의 비밀" ====================
 // Special rules of a region's battle (simple multipliers, read through ruleIs() during the run).
 const RULES = {
-  drought: { name: '가뭄',      desc: '밭 수입 -50% (양쪽)' },
-  harvest: { name: '풍년',      desc: '밭이 2배 빨리 돋음 (양쪽)' },
-  arson:   { name: '화공 영주', desc: '적이 집을 치면 피해 2배' },
-  wall:    { name: '철벽',      desc: '적 솥 HP +50%' },
-  rich:    { name: '부자 영주', desc: '적이 골드 +15를 들고 시작' },
-  hills:   { name: '고지대',    desc: '언덕이 무작위로 더 솟음' },
+  drought: { name: L('가뭄', 'Drought'), desc: L('밭 수입 -50% (양쪽)', 'Field income -50% (both sides)') },
+  harvest: { name: L('풍년', 'Bumper Crop'), desc: L('밭이 2배 빨리 돋음 (양쪽)', 'Fields sprout twice as fast (both sides)') },
+  arson:   { name: L('화공 영주', 'Arsonist'), desc: L('적이 집을 치면 피해 2배', 'Enemy hits on houses deal double damage') },
+  wall:    { name: L('철벽', 'Iron Wall'), desc: L('적 솥 HP +50%', 'Enemy cauldron HP +50%') },
+  rich:    { name: L('부자 영주', 'Rich Lord'), desc: L('적이 골드 +15를 들고 시작', 'Enemy starts with +15 gold') },
+  hills:   { name: L('고지대', 'Highlands'), desc: L('언덕이 무작위로 더 솟음', 'Extra random hills rise up') },
 };
 const RICH_LORD_GOLD = 15, WALL_VAT_MULT = 1.5, ARSON_MULT = 2, DROUGHT_MULT = 0.5, HARVEST_MULT = 0.5;
 // Permanent bonuses while a region is yours. kind: gold (start gold), hp (new slime HP), card (+copies of every deck character), vat (vat HP share)
-const BONUS_TEXT = { gold: n => '시작 골드 +' + n, hp: n => '새 슬라임 HP +' + n, card: n => '덱 캐릭터마다 카드 +' + n + '장', vat: n => '내 솥 HP +' + Math.round(n * 100) + '%' };
+const BONUS_TEXT = L({ gold: n => '시작 골드 +' + n, hp: n => '새 슬라임 HP +' + n, card: n => '덱 캐릭터마다 카드 +' + n + '장', vat: n => '내 솥 HP +' + Math.round(n * 100) + '%' },
+                     { gold: n => 'Starting gold +' + n, hp: n => 'Fresh slime HP +' + n, card: n => '+' + n + ' card per deck character', vat: n => 'Cauldron HP +' + Math.round(n * 100) + '%' });
 // 9 regions: x, y on the map screen (px), adjacency in REGION_EDGES. Region 0 is home, region 8 is the usurper king's capital.
+// name / lord / letter / taunt are [Korean, English] pairs, resolved by L() below
 const REGIONS = [
-  { name: '광기의 솥 성', lord: '나 (미친 영주)', letter: '나', tier: 0, rule: null, bonus: null, x: 70, y: 200, taunt: '여기가 집이다. 솥은 늘 끓고 있다.' },
-  { name: '물렁 늪', lord: '늪지기 곰팡', letter: '곰', tier: 1, rule: 'harvest', bonus: { kind: 'gold', n: 2 }, x: 220, y: 95,
-    taunt: '우리 늪 사람들은 이미 반쯤 녹아 있어. 수고를 덜어 주지.' },
-  { name: '보리 언덕', lord: '농부왕 갈퀴', letter: '갈', tier: 2, rule: 'hills', bonus: { kind: 'hp', n: 1 }, x: 220, y: 305,
-    taunt: '내 백성은 보리를 먹고 자랐다. 네 솥에 넣기엔 너무 고소하지.' },
-  { name: '마른 강', lord: '가뭄귀족 바싹', letter: '바', tier: 3, rule: 'drought', bonus: { kind: 'card', n: 1 }, x: 390, y: 45,
-    taunt: '물이 없어도 괜찮다. 너는 사람으로 국을 끓이잖아.' },
-  { name: '잿불 마을', lord: '방화범 그을음', letter: '그', tier: 3, rule: 'arson', bonus: { kind: 'vat', n: 0.1 }, x: 390, y: 200,
-    taunt: '집에 불을 지르면 솥에 들어갈 놈도 없겠지? 키킥.' },
-  { name: '금고 항구', lord: '돈자루 백작', letter: '돈', tier: 4, rule: 'rich', bonus: { kind: 'gold', n: 3 }, x: 390, y: 355,
-    taunt: '내 농노들은 비싸다. 녹이려면 값부터 치러.' },
-  { name: '돌벽 요새', lord: '철벽 남작 바위', letter: '바', tier: 5, rule: 'wall', bonus: { kind: 'hp', n: 1 }, x: 570, y: 115,
-    taunt: '내 솥은 무쇠다. 네 슬라임은 국물도 못 남길 거다.' },
-  { name: '독버섯 숲', lord: '버섯마녀 포자', letter: '포', tier: 6, rule: 'harvest', bonus: { kind: 'card', n: 1 }, x: 570, y: 290,
-    taunt: '내 백성은 먹으면 환각이 와. 네 슬라임이 춤을 추게 될 거야.' },
-  { name: '왕도', lord: '찬탈왕 고름', letter: '왕', tier: 7, rule: 'wall', bonus: null, x: 750, y: 200, capital: true,
-    taunt: '솥은 원래 왕의 것이다. 네 백성까지 내가 끓여 주마.' },
+  { name: ['광기의 솥 성', 'Cauldron Keep'], lord: ['나 (미친 영주)', 'You (the Mad Lord)'], letter: ['나', 'Y'], tier: 0, rule: null, bonus: null, x: 70, y: 200,
+    taunt: ['여기가 집이다. 솥은 늘 끓고 있다.', 'Home sweet home. The pot is always on.'] },
+  { name: ['물렁 늪', 'Squelch Fen'], lord: ['늪지기 곰팡', 'Mildew the Fenkeeper'], letter: ['곰', 'M'], tier: 1, rule: 'harvest', bonus: { kind: 'gold', n: 2 }, x: 220, y: 95,
+    taunt: ['우리 늪 사람들은 이미 반쯤 녹아 있어. 수고를 덜어 주지.', 'My bog folk are already half melted. I\'ll save you the trouble.'] },
+  { name: ['보리 언덕', 'Barley Hills'], lord: ['농부왕 갈퀴', 'Rake the Farmer King'], letter: ['갈', 'R'], tier: 2, rule: 'hills', bonus: { kind: 'hp', n: 1 }, x: 220, y: 305,
+    taunt: ['내 백성은 보리를 먹고 자랐다. 네 솥에 넣기엔 너무 고소하지.', 'My people were raised on barley. Far too tasty for your pot.'] },
+  { name: ['마른 강', 'Dry River'], lord: ['가뭄귀족 바싹', 'Lord Parch'], letter: ['바', 'P'], tier: 3, rule: 'drought', bonus: { kind: 'card', n: 1 }, x: 390, y: 45,
+    taunt: ['물이 없어도 괜찮다. 너는 사람으로 국을 끓이잖아.', 'Who needs water? You make soup out of people.'] },
+  { name: ['잿불 마을', 'Embertown'], lord: ['방화범 그을음', 'Soot the Firebug'], letter: ['그', 'S'], tier: 3, rule: 'arson', bonus: { kind: 'vat', n: 0.1 }, x: 390, y: 200,
+    taunt: ['집에 불을 지르면 솥에 들어갈 놈도 없겠지? 키킥.', 'Torch the houses and there\'s nobody left for your pot. Heh heh.'] },
+  { name: ['금고 항구', 'Coffer Harbor'], lord: ['돈자루 백작', 'Count Moneybags'], letter: ['돈', 'C'], tier: 4, rule: 'rich', bonus: { kind: 'gold', n: 3 }, x: 390, y: 355,
+    taunt: ['내 농노들은 비싸다. 녹이려면 값부터 치러.', 'My serfs don\'t come cheap. Want to melt them? Pay up first.'] },
+  { name: ['돌벽 요새', 'Stonewall Fort'], lord: ['철벽 남작 바위', 'Baron Boulder'], letter: ['바', 'B'], tier: 5, rule: 'wall', bonus: { kind: 'hp', n: 1 }, x: 570, y: 115,
+    taunt: ['내 솥은 무쇠다. 네 슬라임은 국물도 못 남길 거다.', 'My cauldron is cast iron. Your slimes won\'t even leave a broth.'] },
+  { name: ['독버섯 숲', 'Toadstool Wood'], lord: ['버섯마녀 포자', 'Spora the Shroom Witch'], letter: ['포', 'W'], tier: 6, rule: 'harvest', bonus: { kind: 'card', n: 1 }, x: 570, y: 290,
+    taunt: ['내 백성은 먹으면 환각이 와. 네 슬라임이 춤을 추게 될 거야.', 'Eat my people and you\'ll see things. Your slimes will dance.'] },
+  { name: ['왕도', 'The Capital'], lord: ['찬탈왕 고름', 'Gorm the Usurper King'], letter: ['왕', 'K'], tier: 7, rule: 'wall', bonus: null, x: 750, y: 200, capital: true,
+    taunt: ['솥은 원래 왕의 것이다. 네 백성까지 내가 끓여 주마.', 'Every cauldron belongs to the crown. I\'ll boil your people too.'] },
 ];
+for (const g of REGIONS) for (const k of ['name', 'lord', 'letter', 'taunt']) g[k] = L(g[k][0], g[k][1]);
 const REGION_EDGES = [[0, 1], [0, 2], [1, 3], [1, 4], [2, 4], [2, 5], [3, 6], [4, 6], [4, 7], [5, 7], [6, 8], [7, 8]];
 const HOME_REGION = 0, CAPITAL_REGION = 8;
-const STORY_INTRO = [
+const STORY_INTRO = L([
   '이 땅 사람들은 배럭이 병사를 만드는 줄 안다.',
   '아니다. 배럭은 솥이다. 마을 사람을 넣고 푹 끓이면 말랑한 슬라임이 나온다.',
   '솥을 돌리는 건 당신, 미친 영주다. 집을 지을수록 마을 사람이 늘고, 마을 사람이 늘수록 솥이 바빠진다.',
   '이웃 영주들도 솥을 하나씩 끓이고 있다. 왕도의 찬탈왕 고름은 제일 큰 솥을 가졌다.',
   '모든 땅을 삼키고, 왕의 솥까지 당신의 국자로 저어라.',
-];
-const STORY_WIN = ['오늘 저녁은 이웃 마을이다. 간이 딱 맞았다.', '새 백성들이 환호한다. 아직 솥을 못 봐서 그렇다.', '영주의 성이 함락됐다. 영주는 솥에 들어가기 전에 유언을 남겼지만 아무도 듣지 않았다.'];
-const STORY_LOSE = ['솥이 식었다. 남은 마을 사람들은 잠깐 행복했다.', '패배. 오늘은 당신 백성이 남의 솥에 들어간다.', '솥이 엎어졌다. 국물은 다음에 다시 우려내자.'];
-const STORY_ENDING = [
+], [
+  'The folk of this land think the barracks makes soldiers.',
+  'It doesn\'t. The barracks is a cauldron. Drop in villagers, let them simmer, and out come squishy slimes.',
+  'You run the cauldron. You are the Mad Lord. More houses mean more villagers, and more villagers keep the pot busy.',
+  'The neighboring lords each have a cauldron of their own. Gorm the Usurper King, up in the capital, has the biggest.',
+  'Swallow every land, and stir the king\'s own pot with your ladle.',
+]);
+const STORY_WIN = L(['오늘 저녁은 이웃 마을이다. 간이 딱 맞았다.', '새 백성들이 환호한다. 아직 솥을 못 봐서 그렇다.', '영주의 성이 함락됐다. 영주는 솥에 들어가기 전에 유언을 남겼지만 아무도 듣지 않았다.'],
+  ['Tonight\'s dinner: the village next door. Seasoned to perfection.', 'Your new subjects cheer. They haven\'t seen the cauldron yet.', 'The castle has fallen. Its lord gave a moving last speech on his way into the pot. Nobody listened.']);
+const STORY_LOSE = L(['솥이 식었다. 남은 마을 사람들은 잠깐 행복했다.', '패배. 오늘은 당신 백성이 남의 솥에 들어간다.', '솥이 엎어졌다. 국물은 다음에 다시 우려내자.'],
+  ['The cauldron has gone cold. The villagers enjoyed a brief moment of happiness.', 'Defeat. Tonight your people go into someone else\'s pot.', 'The cauldron tipped over. We\'ll make stock another day.']);
+const STORY_ENDING = L([
   '찬탈왕 고름이 마지막 슬라임이 되어 솥 밖으로 기어 나왔다. 당신은 그를 다시 넣었다.',
   '이제 온 땅이 당신 것이다. 모든 집, 모든 마을 사람, 모든 솥.',
   '백성들은 당신을 왕이라 부른다. 아직은 솥이 몇 개인지 세지 않았다.',
   '끝. 아니, 솥은 계속 끓는다.',
-];
+], [
+  'Gorm the Usurper King crawled out of the cauldron as the very last slime. You put him back in.',
+  'The whole land is yours now. Every house, every villager, every cauldron.',
+  'Your people call you king. They haven\'t counted the cauldrons yet.',
+  'The end. No, wait. The cauldron keeps boiling.',
+]);

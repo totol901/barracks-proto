@@ -265,21 +265,144 @@
     </ul>
   </div>
 </div>
+<!-- v0.18 English HUD and legend: src/i18n.js swaps it into #hud when the language is English. Keep the ids in step with #hud above. -->
+<template id="hud-en">
+  <h1>Barracks Proto <span id="hudver" style="font-size:12px;color:#889;font-weight:normal"></span></h1>
+  <div class="stat"><span>Difficulty</span><b id="tierv">Tier 1</b></div>
+  <div id="deckrow" title="Your deck: only these characters show up in the shop"></div>
+  <button id="stance"></button>
+  <button id="retreat">Retreat (ends the run as a loss, keeps rewards)</button>
+  <div class="stat"><span>Time</span><b id="time">0:00</b></div>
+  <div class="stat"><span>State</span><b id="paused">Running</b></div>
+  <div class="stat"><span>Terrain lever</span><b id="cooldown">Ready</b></div>
+  <div class="stat"><span>My cauldrons</span><b id="pbar">2</b></div>
+  <div class="stat"><span>Enemy cauldrons</span><b id="ebar">2</b></div>
+  <div class="stat"><span>Territory (me / foe)</span><b><span id="tp" style="color:#7fb4ff">0%</span> / <span id="te" style="color:#ff8a8a">0%</span></b></div>
+  <div class="stat"><span>Income/s (me / foe)</span><b><span id="ip" style="color:#7fb4ff">0</span> / <span id="ie" style="color:#ff8a8a">0</span></b></div>
+  <div class="stat" title="Where your income per second comes from: base, land (all your tiles), fields, houses"><span>My income</span><b id="incb">-</b></div>
+  <div class="stat"><span>Fields / houses (me / foe)</span><b><span id="fp" style="color:#7fb4ff">0 / 0</span> &nbsp; <span id="fe" style="color:#ff8a8a">0 / 0</span></b></div>
+  <div class="stat"><span>Selected</span><b id="sel">-</b></div>
+  <div id="itemsel"></div>
+  <div id="msg"></div>
+  <div id="rosterbox">
+    <div class="head"><b>My heroes</b><span style="font-size:11px;color:#889"><kbd>Tab</kbd> cycle, click to select, click Auto/Man to switch</span></div>
+    <div id="roster"></div>
+  </div>
+  <div class="stat"><span>New heroes appear at</span><b id="herobar">top barracks</b></div>
+  <div class="stat" title="Every slime out of a cauldron or house costs gold (the enemy pays from its own gold). Short on gold, spawning waits."><span>Gold <span style="font-size:11px;color:#889">(<span id="r-scost"></span> per slime)</span></span><b id="gold">0</b></div>
+  <div id="cmdbox">
+    <div class="stat"><span>Command level</span><b id="cmdlv">3</b></div>
+    <div class="hpb" id="xpbar" title="XP: every level lets you field one more hero"><i></i></div>
+    <div class="stat"><span>Heroes on field</span><b id="fieldn">0/3</b></div>
+    <button id="buyxp"><kbd>E</kbd> XP +<span id="r-xpg"></span> (<span id="r-xpc"></span> gold)</button>
+  </div>
+  <div id="shop">
+    <div class="head"><b>Hero shop</b><span><span id="r-cost"></span> gold each</span></div>
+    <div id="cards"></div>
+    <button id="reroll"><kbd>D</kbd> Reroll (<span id="r-reroll"></span> gold)</button>
+  </div>
+  <div id="hbenchbox">
+    <div class="head"><b>Bench</b><span id="hbenchn">0/6</span></div>
+    <div id="hbench"></div>
+    <div style="font-size:11px;color:#889;margin-top:3px">Heroes wait here when the field is full. Drag one onto a cauldron to deploy (click: hero cauldron), <kbd>right-click</kbd> to sell.</div>
+    <button id="sellsel"><kbd>S</kbd> Sell selected hero</button>
+  </div>
+  <div id="benchbox">
+    <div class="head"><b>Item stash</b><span id="benchn">0/8</span></div>
+    <div id="bench"></div>
+    <div style="font-size:11px;color:#889;margin-top:3px">Drag components onto your heroes (works while paused). Click a slot to give it to the selected hero.</div>
+  </div>
+  <div id="ghost"></div>
+  <div id="tip"></div>
+  <div class="legend">
+    <b>Controls</b>
+    <ul>
+      <li>Click your slime or hero, then a tile: it goes there and holds. A hero you order becomes <b>manual</b>.</li>
+      <li><kbd>A</kbd> puts the selected hero (or every box-selected hero) back on <b>auto</b>. The Auto/Man tag in the list flips it too.</li>
+      <li>Drag on the ground: box-select your heroes. Then click a tile to move them together; each takes the nearest free tile.</li>
+      <li><kbd>Tab</kbd> next hero (<kbd>Shift</kbd>+<kbd>Tab</kbd> previous), or click a row in the list.</li>
+      <li>Drag a flag: that cauldron's rally point.</li>
+      <li><kbd>Right-click</kbd> raises a tile, <kbd>Shift</kbd>+<kbd>right-click</kbd> lowers it.</li>
+      <li><kbd>W</kbd> work/fight mix: Auto (default) &rarr; Farm-heavy &rarr; Fight-heavy. Slimes work and fight on their own either way.</li>
+      <li><kbd>Space</kbd> pause, <kbd>F</kbd> speed 1x / 2x, <kbd>Esc</kbd> deselect / cancel aim, <kbd>R</kbd> restart the same tier (no rewards). Retreat ends as a loss and pays rewards.</li>
+      <li><kbd>1</kbd>-<kbd>5</kbd> or click a card: buy a hero. <kbd>D</kbd> rerolls. Works while paused.</li>
+      <li>Command level = heroes you can field (starts at 3, max 8). <kbd>E</kbd> buys 4 XP for 4 gold. Extra heroes wait on the bench (6 slots); drag them onto a cauldron to deploy, sell them with <kbd>S</kbd> or a bench <kbd>right-click</kbd> for what you paid. Each character has 9 cards per run (+1 per breakthrough); sold heroes go back. One unit per tile (only same-side slimes meet, and merge).</li>
+      <li><kbd>Q</kbd> selected hero's skill. Mage and knight: press Q, then click a tile.</li>
+      <li>Unequip: <kbd>right-click</kbd> an item icon on the selected hero, or the &#8617; button above. It goes back to the stash.</li>
+      <li>Hover over anything to see its numbers. The tile under the mouse shows its height; a selected hero paints the tiles it could hit from there.</li>
+    </ul>
+    <b>Heroes</b>
+    <ul>
+      <li><b>S</b> Spearman: tank. Q: taunts enemies within <span id="r-taunt"></span> tiles for <span id="r-tauntt"></span> s.</li>
+      <li><b>A</b> Archer: range 3 (+height). Q: the next <span id="r-dbl"></span> shots hit twice.</li>
+      <li><b>M</b> Mage: slow, splashes around the target. Q: blast a tile.</li>
+      <li><b>K</b> Knight: fast. Q: <span id="r-dash"></span>-tile dash with knockback.</li>
+      <li>Heroes arrive on <b>auto</b> (bought or merged): they <b>push</b> with the front slimes toward the nearest enemy cauldron and fight whatever is in the way. If one of your cauldrons is truly threatened (enemy slime with 6+ HP, an enemy hero, a capture bar) or an enemy reaches your houses, they come back to defend. Heroes split the cauldrons between them, three alike gather to merge, and skills fire on their own when they would hit <span id="r-askill"></span>+ enemies (heroes and cauldrons count 2). Auto/Man shows under each hero and in the list.</li>
+      <li>Slimes within <span id="r-aura"></span> tiles of a hero deal +<span id="r-aurab"></span>% damage (the ring).</li>
+      <li>Every hero is a character (color band and letter): 3 per type, one passive each. Hover a card or hero to see it.</li>
+      <li>Three heroes of the same character and star next to the middle one merge into one with +1 star (max 3). Each star doubles HP and damage.</li>
+      <li>Every slime out of a cauldron or house costs <span id="r-scost2"></span> gold (both sides; the enemy uses its own gold). Short on gold, "No gold" shows over that cauldron or house and it waits.</li>
+      <li>Gold: +<span id="r-bgold"></span> every <span id="r-gold"></span> s, +1 more per <span id="r-tpg"></span> tiles of your land, more from fields and houses (see Farming), plus a third of a slain enemy slime's peak HP.</li>
+      <li>At tier 1 the enemy gets a random hero every <span id="r-ehero"></span> s (more often at higher tiers, with more stars from tier 5). It also buys shop heroes with its own gold (a bigger share of its income, more often, at higher tiers). Enemy heroes push with their slimes, defend threatened cauldrons and merge in threes, just like yours.</li>
+      <li>New heroes come out of the cauldron whose flag you dragged last (gold H).</li>
+    </ul>
+    <b>Between runs</b>
+    <ul>
+      <li>Every run, won or lost, pays crystals (more for higher tiers, longer survival, cauldron damage dealt and a win) and <span id="r-pulls"></span> pulls from all 12 characters.</li>
+      <li>New character: joins your collection (and your deck if there is room). Duplicate: breakthrough +1 (max 5). Breakthroughs 1, 3 and 5 power up the passive.</li>
+      <li>Hero levels 1-10 cost crystals: +<span id="r-lvl"></span>% HP and damage per level. A 2-star still beats a max-level 1-star by far.</li>
+      <li>Deck: the shop only offers deck characters. Slots = characters owned (4 to 8). Smaller deck, easier merges.</li>
+      <li>Upgrades: slime HP, spawn speed, cauldron HP. Beat a tier to unlock the next one (1-10).</li>
+    </ul>
+    <b>Items</b>
+    <ul>
+      <li>Drops: enemy heroes always, enemy slimes that peaked at 15+ HP <span id="r-dropc"></span>% of the time, enemy cauldrons once when they fall below half HP. Any unit walking over picks it up. Left alone for <span id="r-drift"></span> s, a drop drifts to your nearest cauldron and is collected there.</li>
+      <li>Heroes: 3 slots. A second component combines with the first into a finished item. Unequipped items return to the stash as they are.</li>
+      <li id="r-comps"></li>
+    </ul>
+    <table class="recipes" id="recipes"></table>
+    <b>Land grab (territory)</b>
+    <ul>
+      <li>Every tile is unowned, yours (blue glow) or the enemy's (red glow). Land has to be worked to count: only a cauldron's ground (3x3), house tiles and field tiles belong to a side; everything else is unowned. Walking or standing never flips land. Territory % and land income count this land.</li>
+      <li>Income: more land, more gold (the HUD shows both sides per second). The enemy's extra gold brings its next hero sooner.</li>
+      <li>A cauldron's ground is the 3x3 around it. When a cauldron changes sides, its ground goes with it.</li>
+      <li>While only enemy units stand on a cauldron's ground, a bar fills: after <span id="r-capt"></span> s the cauldron changes sides.</li>
+    </ul>
+    <b>Farming (fields and houses)</b>
+    <ul>
+      <li>Slimes move on their own. Half are workers (<kbd>W</kbd> or the button above sets the mix: Auto 50%, Farm-heavy 85%, Fight-heavy 25%); the rest push. Workers look for jobs within <span id="r-seek"></span> tiles, or go claim free land next to yours. Slimes resting on a cauldron, a house or a rally flag look further. With an enemy right next to them (<span id="r-safe"></span> tile) they drop the job and fight.</li>
+      <li>Fields: workers don't till. Each standing house sprouts a field every <span id="r-sprout"></span> s on a free bare tile among its 8 neighbors (yours or unowned), and that tile becomes yours (never on cauldrons, houses or house lots). A destroyed house stops sprouting; its fields stay.<span id="r-tillt" style="display:none"></span><span id="r-tillhp" style="display:none"></span> +1 gold every 2 s per <span id="r-tpg2"></span> land tiles and per <span id="r-fpg"></span> fields. Crops grow from sprouts to green to gold over time.</li>
+      <li>Houses: every other tile on a checkerboard is a house lot, if it's yours or unowned (hills too); workers never till a lot. Workers only build houses: a slime with <span id="r-hmin"></span>+ HP spends <span id="r-hcost"></span> HP to build on any lot. Every 6 s each cauldron and house sends its next slime out as a builder: it ignores the push and the worker mix, walks to the free lot within 3 tiles of your land that is closest to the middle of the map (steering around the thick of a fight, so villages creep toward the center) and pays HP to build (it only gives up when actually hit). The first house gets built right away even by a small worker; after that small workers clump with nearby workers first. +<span id="r-hgold"></span> gold every 2 s, a 3 HP slime every <span id="r-hspawn"></span> s. <span id="r-hhp"></span> HP (a new house starts at 25% and grows over 20 s, bar under it); enemies can wreck it. Houses can go up on lots with fields (the field turns into a house). No house cap (only free lots and builder timing limit it). Three houses close together make a village: +1 gold each.</li>
+      <li>Work costs HP, so slimes shrink. Resting on your field or house slowly heals them back up to their peak. At 0 HP they collapse from overwork (the job stays on the tile). Heroes don't work.</li>
+      <li>Enemies stepping on a field trample it back to unowned bare land. A wrecked house's tile turns unowned too. The enemy builds by the same rules (half workers) and grows fields around its houses.</li>
+    </ul>
+    <b>Rules</b>
+    <ul>
+      <li>A cauldron (barracks) makes a 3 HP slime every <span id="r-spawn"></span> s (before upgrades and tiers). Below 30% HP it flashes red.</li>
+      <li>A slime has one stat: HP. The number on its body is its HP; more HP, bigger body. Same-side slimes on one tile merge and add up their HP (no cap).</li>
+      <li>Range = 1, +1 per height level above the target.</li>
+      <li>A slime's hit = (average of current HP and peak HP) / <span id="r-hp"></span>. A slime that got beaten down hits a little softer.</li>
+      <li>Every step uphill takes <span id="r-up"></span> s longer.</li>
+      <li>Destroy or capture every enemy cauldron to win.</li>
+    </ul>
+  </div>
+</template>
 
-<script src="src/config.js?v=v0.17"></script>
-<script src="src/meta.js?v=v0.17"></script>
-<script src="src/state.js?v=v0.17"></script>
-<script src="src/map.js?v=v0.17"></script>
-<script src="src/heroes.js?v=v0.17"></script>
-<script src="src/items.js?v=v0.17"></script>
-<script src="src/units.js?v=v0.17"></script>
-<script src="src/slots.js?v=v0.17"></script>
-<script src="src/render.js?v=v0.17"></script>
-<script src="src/sprites.js?v=v0.17"></script>
-<script src="src/ui.js?v=v0.17"></script>
-<script src="src/input.js?v=v0.17"></script>
-<script src="src/menus.js?v=v0.17"></script>
-<script src="src/main.js?v=v0.17"></script>
-<script src="src/autotest.js?v=v0.17"></script>
+<script src="src/i18n.js?v=v0.18"></script>
+<script src="src/config.js?v=v0.18"></script>
+<script src="src/meta.js?v=v0.18"></script>
+<script src="src/state.js?v=v0.18"></script>
+<script src="src/map.js?v=v0.18"></script>
+<script src="src/heroes.js?v=v0.18"></script>
+<script src="src/items.js?v=v0.18"></script>
+<script src="src/units.js?v=v0.18"></script>
+<script src="src/slots.js?v=v0.18"></script>
+<script src="src/render.js?v=v0.18"></script>
+<script src="src/sprites.js?v=v0.18"></script>
+<script src="src/ui.js?v=v0.18"></script>
+<script src="src/input.js?v=v0.18"></script>
+<script src="src/menus.js?v=v0.18"></script>
+<script src="src/main.js?v=v0.18"></script>
+<script src="src/autotest.js?v=v0.18"></script>
 </body>
 </html>

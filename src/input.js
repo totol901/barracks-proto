@@ -22,7 +22,7 @@ function selectHero(h) { selected = h || null; group = null; aiming = null; }
 function heroesToAuto() {
   if (gameOver) return 0;
   const hs = (group || (selected && selected.isHero ? [selected] : [])).filter(h => h.isHero && h.side === PLAYER && h.hp > 0 && h.mode !== 'auto');
-  for (const h of hs) { setHeroAuto(h); effects.push({ text: '자동', x: h.x, y: h.y, t: 0.9, max: 0.9, color: '#9f9' }); }
+  for (const h of hs) { setHeroAuto(h); effects.push({ text: L('자동', 'Auto'), x: h.x, y: h.y, t: 0.9, max: 0.9, color: '#9f9' }); }
   if (hs.length) autoT = 0; // pick goals on the next tick, even while paused the mark changes now
   return hs.length;
 }
@@ -31,7 +31,7 @@ function toggleHeroAuto(h) {
   if (gameOver || !h || !h.isHero || h.side !== PLAYER || h.hp <= 0) return;
   if (h.mode === 'auto') { h.mode = 'hold'; h.order = { x: h.moving ? h.moving.x : h.x, y: h.moving ? h.moving.y : h.y }; }
   else { setHeroAuto(h); autoT = 0; }
-  effects.push({ text: h.mode === 'auto' ? '자동' : '수동', x: h.x, y: h.y, t: 0.9, max: 0.9, color: h.mode === 'auto' ? '#9f9' : '#dde' });
+  effects.push({ text: h.mode === 'auto' ? L('자동', 'Auto') : L('수동', 'Manual'), x: h.x, y: h.y, t: 0.9, max: 0.9, color: h.mode === 'auto' ? '#9f9' : '#dde' });
 }
 
 // Tab: next (or previous) living hero
@@ -177,7 +177,7 @@ window.addEventListener('mouseup', e => {
     if (e.target === canvas) {
       const t = eventTile(e);
       const b = barracks.filter(v => v.alive && v.side === PLAYER && cheb(v.x, v.y, t.x, t.y) <= 2).sort((a, c) => cheb(a.x, a.y, t.x, t.y) - cheb(c.x, c.y, t.x, t.y))[0];
-      if (b) deployHero(PLAYER, i, b); else notify('내 솥으로 끌어다 놓으세요');
+      if (b) deployHero(PLAYER, i, b); else notify(L('내 솥으로 끌어다 놓으세요', 'Drag it onto your cauldron'));
     } else if (Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y) < 5) deployHero(PLAYER, i, heroSpawnBarracks());
     return;
   }

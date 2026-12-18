@@ -15,7 +15,7 @@ function drawHover() {
   ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2;
   diamondPath(mx, my); ctx.stroke(); ctx.lineWidth = 1;
   const fi = my * COLS + mx;
-  const label = '높이 ' + hh + (houseAt(mx, my) ? ' \u00b7 집' : tileKind[fi] === FIELD ? ' \u00b7 밭' : '') + (h && !aiming ? '  사거리 ' + rangeAt(h, mx, my, mx, my) + (hh > 0 ? '+' : '') : '');
+  const label = L('높이 ', 'Height ') + hh + (houseAt(mx, my) ? L(' \u00b7 집', ' \u00b7 house') : tileKind[fi] === FIELD ? L(' \u00b7 밭', ' \u00b7 field') : '') + (h && !aiming ? L('  사거리 ', '  range ') + rangeAt(h, mx, my, mx, my) + (hh > 0 ? '+' : '') : '');
   ctx.font = 'bold 11px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
   const w = ctx.measureText(label).width + 6, [tx, ty] = P(mx, my, hh), lx = Math.max(0, Math.min(canvas.width - w, tx - w / 2)), ly = Math.max(0, ty + ISO_H / 2 + 3);
   ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(lx, ly, w, 14);
@@ -51,10 +51,10 @@ function updateHud() {
   const m = Math.floor(time / 60), s = Math.floor(time % 60);
   document.getElementById('time').textContent = m + ':' + String(s).padStart(2, '0');
   const p = document.getElementById('paused');
-  p.textContent = (gameOver ? (gameOver === 'win' ? '승리' : '패배') : paused ? '일시정지' : '진행 중') + ' \u00b7 ' + speed + '배';
+  p.textContent = (gameOver ? (gameOver === 'win' ? L('승리', 'Victory') : L('패배', 'Defeat')) : paused ? L('일시정지', 'Paused') : L('진행 중', 'Running')) + ' \u00b7 ' + L(speed + '배', 'x' + speed);
   p.className = paused || speed > 1 ? 'on' : '';
   const c = document.getElementById('cooldown');
-  c.textContent = terrainCd > 0 ? terrainCd.toFixed(1) + '초' : '준비됨';
+  c.textContent = terrainCd > 0 ? terrainCd.toFixed(1) + L('초', 's') : L('준비됨', 'Ready');
   c.className = terrainCd > 0 ? '' : 'ready';
   document.getElementById('pbar').textContent = barracks.filter(b => b.alive && b.side === PLAYER).length;
   document.getElementById('ebar').textContent = barracks.filter(b => b.alive && b.side === ENEMY).length;
@@ -63,29 +63,31 @@ function updateHud() {
   document.getElementById('ip').textContent = fmt(incomeOf(PLAYER) / GOLD_INTERVAL);
   document.getElementById('ie').textContent = fmt(incomeOf(ENEMY) / GOLD_INTERVAL);
   const ip = incomeParts(PLAYER), ps = v => fmt(v / GOLD_INTERVAL);
-  const ibt = '기본 ' + ps(ip.base) + ' \u00b7 땅 ' + ps(ip.land) + ' \u00b7 밭 ' + ps(ip.field) + ' \u00b7 집 ' + ps(ip.house);
+  const ibt = L('기본 ', 'base ') + ps(ip.base) + L(' \u00b7 땅 ', ' \u00b7 land ') + ps(ip.land) + L(' \u00b7 밭 ', ' \u00b7 field ') + ps(ip.field) + L(' \u00b7 집 ', ' \u00b7 house ') + ps(ip.house);
   const ib = document.getElementById('incb'); if (ib.textContent !== ibt) ib.textContent = ibt;
   const hn = s => houses.filter(h => h.side === s && h.hp > 0).length;
   document.getElementById('fp').textContent = fieldN[PLAYER] + ' / ' + hn(PLAYER);
   document.getElementById('fe').textContent = fieldN[ENEMY] + ' / ' + hn(ENEMY);
   const nxt = STANCE_CYCLE[(STANCE_CYCLE.indexOf(stance) + 1) % STANCE_CYCLE.length];
-  const sth = '<kbd>W</kbd> 일/전투 비율: ' + STANCE_NAME[stance] + ' <span class="sub">슬라임 ' + pct(WORK_SHARE[stance]) +
-    '가 스스로 집을 짓고 땅을 넓힘 (HP 소모, 밭은 집 둘레에 돋음), 나머지는 진격. 누르면 ' + (STANCE_NAME[nxt] || '자동') + '.</span>';
+  const sth = L('<kbd>W</kbd> 일/전투 비율: ' + STANCE_NAME[stance] + ' <span class="sub">슬라임 ' + pct(WORK_SHARE[stance]) +
+    '가 스스로 집을 짓고 땅을 넓힘 (HP 소모, 밭은 집 둘레에 돋음), 나머지는 진격. 누르면 ' + (STANCE_NAME[nxt] || '자동') + '.</span>',
+    '<kbd>W</kbd> Work/fight: ' + STANCE_NAME[stance] + ' <span class="sub">' + pct(WORK_SHARE[stance]) +
+    ' of slimes build houses and grab land (costs HP; fields sprout around houses), the rest push. Press for ' + (STANCE_NAME[nxt] || 'Auto') + '.</span>');
   if (stanceEl.innerHTML !== sth) { stanceEl.innerHTML = sth; }
   const scls = (stance === 'fight' ? 'fight' : 'farm') + (hintT > 0 ? ' hint' : '');
   if (stanceEl.className !== scls) stanceEl.className = scls;
   const sl = selected;
-  document.getElementById('sel').textContent = group ? '영웅 ' + group.length + '명 (타일 클릭)' : !sl ? '-' : sl.isHero
-    ? CHARS[sl.char].name + ' ' + '\u2605'.repeat(sl.star) + (sl.side === PLAYER ? (sl.mode === 'auto' ? ' [자동]' : ' [수동]') : '') + ', HP ' + Math.ceil(sl.hp) + ', Q ' +
-      (aiming === sl ? '조준 중' : sl.skillCd > 0 ? sl.skillCd.toFixed(1) + '초' : '준비됨')
-    : '슬라임, HP ' + Math.ceil(sl.hp) + ', ' + MODE_NAME[sl.mode];
+  document.getElementById('sel').textContent = group ? L('영웅 ' + group.length + '명 (타일 클릭)', group.length + ' heroes (click a tile)') : !sl ? '-' : sl.isHero
+    ? CHARS[sl.char].name + ' ' + '\u2605'.repeat(sl.star) + (sl.side === PLAYER ? (sl.mode === 'auto' ? L(' [자동]', ' [Auto]') : L(' [수동]', ' [Manual]')) : '') + ', HP ' + Math.ceil(sl.hp) + ', Q ' +
+      (aiming === sl ? L('조준 중', 'aiming') : sl.skillCd > 0 ? sl.skillCd.toFixed(1) + L('초', 's') : L('준비됨', 'Ready'))
+    : L('슬라임, HP ', 'Slime, HP ') + Math.ceil(sl.hp) + ', ' + MODE_NAME[sl.mode];
   // selected hero's items: icon, name, one-line effect, unequip button
   const isel = document.getElementById('itemsel');
   const ihtml = sl && sl.isHero && sl.side === PLAYER
-    ? '<div class="head"><span>' + CHARS[sl.char].name + ' 아이템</span><span>' + sl.items.length + '/' + HERO_ITEM_SLOTS + '칸</span></div>' +
+    ? '<div class="head"><span>' + CHARS[sl.char].name + L(' 아이템', ' items') + '</span><span>' + sl.items.length + '/' + HERO_ITEM_SLOTS + L('칸', ' slots') + '</span></div>' +
       (sl.items.length ? sl.items.map((k, i) => '<div class="it">' + miniIcon(k) + '<span><b style="color:' + (COMPONENTS[k] ? COMPONENTS[k].color : '#ffd24a') + '">' +
-        itemDef(k).name + '</b>: ' + itemDef(k).desc + '</span><button data-un="' + i + '" title="보관함으로 되돌리기 (영웅 위 아이콘 우클릭도 됨)">\u21a9</button></div>').join('')
-        : '<div style="color:#889">아이템 없음. 보관함에서 끌어다 놓으세요.</div>') : '';
+        itemDef(k).name + '</b>: ' + itemDef(k).desc + '</span><button data-un="' + i + '" title="' + L('보관함으로 되돌리기 (영웅 위 아이콘 우클릭도 됨)', 'Back to stash (or right-click the icon over the hero)') + '">\u21a9</button></div>').join('')
+        : '<div style="color:#889">' + L('아이템 없음. 보관함에서 끌어다 놓으세요.', 'No items. Drag one in from the stash.') + '</div>') : '';
   if (isel.innerHTML !== ihtml) isel.innerHTML = ihtml;
   const msgEl = document.getElementById('msg'), mtext = msgT > 0 ? msgText : '';
   if (msgEl.textContent !== mtext) msgEl.textContent = mtext;
@@ -93,19 +95,19 @@ function updateHud() {
   const roster = playerHeroes();
   const rhtml = roster.length ? roster.map(h => {
     const f = Math.max(0, h.hp / heroMaxHp(h)), col = f > 0.5 ? '#6f6' : f > 0.25 ? '#fc4' : '#f44';
-    const cd = aiming === h ? '조준' : h.skillCd > 0 ? Math.ceil(h.skillCd) + '초' : 'Q';
+    const cd = aiming === h ? L('조준', 'Aim') : h.skillCd > 0 ? Math.ceil(h.skillCd) + L('초', 's') : 'Q';
     const au = h.mode === 'auto';
     return '<div class="row' + (h === selected || (group && group.includes(h)) ? ' sel' : '') + '" data-id="' + h.id + '"><span class="am' + (au ? ' auto' : '') +
-      '" data-auto="' + h.id + '" title="' + (au ? '자동: ' + AUTO_WHY_TEXT[h.autoWhy || '대기'] + '. 누르면 수동 (지금 자리를 지킴)' : '수동: 명령받은 곳을 지킴. 누르면 자동 (A 키도 됨)') + '">' +
-      (au ? '자동' : '수동') + '</span><span><b style="color:' + CHARS[h.char].color + '">' + HERO_TYPES[h.type].letter +
+      '" data-auto="' + h.id + '" title="' + (au ? L('자동: ', 'Auto: ') + AUTO_WHY_TEXT[h.autoWhy || '대기'] + L('. 누르면 수동 (지금 자리를 지킴)', '. Click for Manual (holds this spot)') : L('수동: 명령받은 곳을 지킴. 누르면 자동 (A 키도 됨)', 'Manual: holds where ordered. Click for Auto (or A)')) + '">' +
+      (au ? L('자동', 'Auto') : L('수동', 'Man')) + '</span><span><b style="color:' + CHARS[h.char].color + '">' + HERO_TYPES[h.type].letter +
       '</b> ' + CHARS[h.char].name + ' <span class="st">' + '\u2605'.repeat(h.star) + '</span>' + (h.rlv > 1 ? ' <span style="color:#9cf" title="' + (h.cards || []).map(k => CARDS[k].name).join(', ') + '">Lv' + h.rlv + '</span>' : '') + '</span><span class="hpb"><i style="width:' +
       Math.round(f * 100) + '%;background:' + col + '"></i></span><span>' + h.items.map(miniIcon).join('') + '</span><span class="q' +
       (h.skillCd > 0 ? '' : ' ready') + '">' + cd + '</span></div>';
-  }).join('') : '<div class="none">아직 영웅이 없습니다. 아래 상점에서 사세요.</div>';
+  }).join('') : '<div class="none">' + L('아직 영웅이 없습니다. 아래 상점에서 사세요.', 'No heroes yet. Buy some in the shop below.') + '</div>';
   if (rosterEl.innerHTML !== rhtml) rosterEl.innerHTML = rhtml;
   updateTip();
   const hb = heroSpawnBarracks();
-  document.getElementById('herobar').textContent = !hb ? '-' : (hb.y < ROWS / 2 ? '위쪽' : '아래쪽') + ' 배럭' + (hb.x > COLS / 2 ? ' (점령)' : '');
+  document.getElementById('herobar').textContent = !hb ? '-' : L((hb.y < ROWS / 2 ? '위쪽' : '아래쪽') + ' 배럭' + (hb.x > COLS / 2 ? ' (점령)' : ''), (hb.y < ROWS / 2 ? 'Top' : 'Bottom') + ' barracks' + (hb.x > COLS / 2 ? ' (taken)' : ''));
   document.getElementById('benchn').textContent = bench.length + '/' + BENCH_SIZE;
   benchEls.forEach((el, i) => {
     const k = bench[i], key = k || '';
@@ -115,12 +117,12 @@ function updateHud() {
     el.className = 'slot' + (k ? ' full' + (isComponent(k) ? '' : ' fin') : '');
     el.textContent = d ? d.abbr : '';
     el.style.background = d ? itemBg(k) : '';
-    el.title = !d ? '' : d.name + ': ' + d.desc + (isComponent(k) ? '\n조합: ' + COMP_KEYS.map(c => '+' + COMPONENTS[c].name + ' = ' + FINISHED[RECIPE[k + '+' + c]].name).join(', ') : '');
+    el.title = !d ? '' : d.name + ': ' + d.desc + (isComponent(k) ? L('\n조합: ', '\nCombos: ') + COMP_KEYS.map(c => '+' + COMPONENTS[c].name + ' = ' + FINISHED[RECIPE[k + '+' + c]].name).join(', ') : '');
   });
   document.getElementById('gold').textContent = gold;
   // v0.13: commander level, XP bar, field heroes x/y, hero bench
   const lv = cmdLvl[PLAYER], maxed = lv >= CMD_MAX_LEVEL;
-  document.getElementById('cmdlv').textContent = lv + (maxed ? ' (최대)' : ' (경험치 ' + cmdXp + '/' + xpToNext(lv) + ')');
+  document.getElementById('cmdlv').textContent = lv + (maxed ? L(' (최대)', ' (max)') : L(' (경험치 ', ' (XP ') + cmdXp + '/' + xpToNext(lv) + ')');
   document.getElementById('xpbar').firstChild.style.width = (maxed ? 100 : Math.round(cmdXp / xpToNext(lv) * 100)) + '%';
   document.getElementById('fieldn').textContent = fieldHeroes(PLAYER).length + '/' + heroCap(PLAYER);
   document.getElementById('buyxp').disabled = maxed || gold < XP_COST || !!gameOver;
@@ -132,17 +134,17 @@ function updateHud() {
     el.dataset.k = key;
     el.className = 'hslot' + (h ? ' full' : '');
     el.innerHTML = h ? '<span style="color:' + CHARS[h.char].color + '">' + HERO_TYPES[h.type].letter + '</span><span class="st">' + '\u2605'.repeat(h.star) + '</span>' : '';
-    el.title = h ? CHARS[h.char].name + ' ' + '\u2605'.repeat(h.star) + '\n솥으로 끌어다 놓으면 출전, 클릭하면 새 영웅 등장 솥에서 출전, 우클릭은 판매 (+' + heroCopies(h) * HERO_COST + '골드)' : '';
+    el.title = h ? CHARS[h.char].name + ' ' + '\u2605'.repeat(h.star) + L('\n솥으로 끌어다 놓으면 출전, 클릭하면 새 영웅 등장 솥에서 출전, 우클릭은 판매 (+' + heroCopies(h) * HERO_COST + '골드)', '\nDrag onto a cauldron to deploy, click to deploy at the hero cauldron, right-click to sell (+' + heroCopies(h) * HERO_COST + ' gold)') : '';
   });
   cardEls.forEach((c, i) => {
     const t = shop[i] && charKey(shop[i]);
     c.className = 'card' + (!t ? ' empty' : gold < HERO_COST ? ' poor' : '');
     if (t) { c.children[0].textContent = HERO_TYPES[CHARS[t].type].letter; c.children[0].style.color = CHARS[t].color;
              c.children[1].textContent = CHARS[t].name.split(' ')[0] + ' \u2605'; c.children[1].title = CHARS[t].name; }
-    if (t) c.children[3].textContent = '남은 ' + (pool[PLAYER][t] || 0) + '장';
+    if (t) c.children[3].textContent = L('남은 ' + (pool[PLAYER][t] || 0) + '장', (pool[PLAYER][t] || 0) + ' left');
   });
   document.getElementById('reroll').disabled = gold < REROLL_COST || !!gameOver;
-  const rtx = confirmRetreat ? '한 번 더 누르면 후퇴' : '후퇴 (패배로 런 종료, 보상은 받음)';
+  const rtx = confirmRetreat ? L('한 번 더 누르면 후퇴', 'Press again to retreat') : L('후퇴 (패배로 런 종료, 보상은 받음)', 'Retreat (ends run as a loss, keeps rewards)');
   if (retreatEl.textContent !== rtx) retreatEl.textContent = rtx;
   retreatEl.disabled = !!gameOver;
 }
@@ -183,78 +185,85 @@ const miniIcon = k => '<span class="mini' + (isComponent(k) ? ' c' : ' f') + '" 
 let hoverCard = null;
 const tipEl = document.getElementById('tip');
 const fmt = v => (Math.round(v * 10) / 10).toString();
-const SKILL_TEXT = {
+const SKILL_TEXT = L({
   spear: h => '도발: ' + SPEAR_TAUNT_RADIUS + '타일 안의 적이 ' + fmt(SPEAR_TAUNT_TIME * skillPow(h)) + '초 동안 이 영웅을 공격',
   archer: h => '다음 ' + Math.round(ARCHER_DOUBLE_SHOTS * skillPow(h)) + '발이 두 번 맞힘',
   mage: h => '폭발: 최대 ' + MAGE_BLAST_RANGE + '타일 떨어진 3x3에 ' + fmt(MAGE_BLAST_DMG * starMult(h) * skillPow(h)) + ' 피해',
   knight: h => KNIGHT_DASH_TILES + '타일 돌진, 착지 지점 옆에 ' + fmt(heroDmg(h) * KNIGHT_DASH_DMG_MULT * skillPow(h)) + ' 피해, 넉백',
-};
-const sideName = s => s === PLAYER ? '내' : '적';
-const MODE_NAME = { hold: '자리 지킴', rally: '집결', march: '진격', auto: '자동' };
+}, {
+  spear: h => 'Taunt: enemies within ' + SPEAR_TAUNT_RADIUS + ' tiles attack this hero for ' + fmt(SPEAR_TAUNT_TIME * skillPow(h)) + ' s',
+  archer: h => 'Next ' + Math.round(ARCHER_DOUBLE_SHOTS * skillPow(h)) + ' shots hit twice',
+  mage: h => 'Blast: ' + fmt(MAGE_BLAST_DMG * starMult(h) * skillPow(h)) + ' damage to a 3x3 up to ' + MAGE_BLAST_RANGE + ' tiles away',
+  knight: h => 'Dash ' + KNIGHT_DASH_TILES + ' tiles, ' + fmt(heroDmg(h) * KNIGHT_DASH_DMG_MULT * skillPow(h)) + ' damage around the landing, knockback',
+});
+const sideName = s => s === PLAYER ? L('내', 'My') : L('적', 'Enemy');
+const MODE_NAME = L({ hold: '자리 지킴', rally: '집결', march: '진격', auto: '자동' }, { hold: 'Hold', rally: 'Rally', march: 'Push', auto: 'Auto' });
 function heroTip(h) {
   const d = HERO_TYPES[h.type], c = CHARS[h.char];
   return '<b>' + sideName(h.side) + ' ' + c.name + ' ' + '\u2605'.repeat(h.star) + '</b> Lv ' + h.lvl +
-    '\n<b style="color:' + c.color + '">패시브</b> (등급 ' + h.rank + '): ' + passiveText(h.char, h.rank) + '\nHP ' + Math.ceil(h.hp) + ' / ' + Math.ceil(heroMaxHp(h)) +
-    '\n피해 ' + fmt(heroDmg(h)) + ', ' + heroAtk(h).toFixed(2) + '초마다' +
-    '\n사거리 ' + baseRange(h) + ' (여기서 ' + rangeAt(h, h.x, h.y, h.x, h.y) + '+, 대상보다 높은 높이 1당 +1)' +
-    '\n이동 평지 1타일에 ' + fmt(heroMove(h)) + '초' +
-    '\nQ ' + (h.skillCd > 0 ? h.skillCd.toFixed(1) + '초 뒤' : '준비됨') + ' (쿨다운 ' + fmt(heroSkillCd(h)) + '초): ' + SKILL_TEXT[h.type](h) +
-    (h.items && h.items.length ? '\n아이템: ' + h.items.map(k => itemDef(k).name).join(', ') : '') +
-    (h.side !== PLAYER || !h.mode ? '' : h.mode === 'auto' ? '\n<b style="color:#9f9">자동</b>: ' + AUTO_WHY_TEXT[h.autoWhy || '대기'] + (barracks[h.post] ? ' (' + (barracks[h.post].y < ROWS / 2 ? '위쪽' : '아래쪽') + ' 솥 담당)' : '') + '. 스킬도 스스로 씀'
-      : '\n<b>수동</b>: 명령받은 곳을 지킴. <kbd>A</kbd>로 자동') + (v17 ? heroCardTip(h) : '');
+    '\n<b style="color:' + c.color + '">' + L('패시브', 'Passive') + '</b> (' + L('등급 ', 'rank ') + h.rank + '): ' + passiveText(h.char, h.rank) + '\nHP ' + Math.ceil(h.hp) + ' / ' + Math.ceil(heroMaxHp(h)) +
+    L('\n피해 ' + fmt(heroDmg(h)) + ', ' + heroAtk(h).toFixed(2) + '초마다', '\nDamage ' + fmt(heroDmg(h)) + ' every ' + heroAtk(h).toFixed(2) + ' s') +
+    L('\n사거리 ' + baseRange(h) + ' (여기서 ' + rangeAt(h, h.x, h.y, h.x, h.y) + '+, 대상보다 높은 높이 1당 +1)', '\nRange ' + baseRange(h) + ' (here ' + rangeAt(h, h.x, h.y, h.x, h.y) + '+; +1 per height above target)') +
+    L('\n이동 평지 1타일에 ' + fmt(heroMove(h)) + '초', '\nMove ' + fmt(heroMove(h)) + ' s per flat tile') +
+    '\nQ ' + (h.skillCd > 0 ? L(h.skillCd.toFixed(1) + '초 뒤', 'in ' + h.skillCd.toFixed(1) + ' s') : L('준비됨', 'Ready')) + L(' (쿨다운 ', ' (cooldown ') + fmt(heroSkillCd(h)) + L('초): ', ' s): ') + SKILL_TEXT[h.type](h) +
+    (h.items && h.items.length ? L('\n아이템: ', '\nItems: ') + h.items.map(k => itemDef(k).name).join(', ') : '') +
+    (h.side !== PLAYER || !h.mode ? '' : h.mode === 'auto' ? '\n<b style="color:#9f9">' + L('자동', 'Auto') + '</b>: ' + AUTO_WHY_TEXT[h.autoWhy || '대기'] + (barracks[h.post] ? L(' (' + (barracks[h.post].y < ROWS / 2 ? '위쪽' : '아래쪽') + ' 솥 담당)', ' (guards ' + (barracks[h.post].y < ROWS / 2 ? 'top' : 'bottom') + ' cauldron)') : '') + L('. 스킬도 스스로 씀', '. Casts skills on its own')
+      : L('\n<b>수동</b>: 명령받은 곳을 지킴. <kbd>A</kbd>로 자동', '\n<b>Manual</b>: holds where ordered. <kbd>A</kbd> for Auto')) + (v17 ? heroCardTip(h) : '');
 }
 function slimeTip(u) {
   const hs = auraHeroes(u), dmg = slimeHitPower(u) * DAMAGE_PER_POWER * auraMult(hs);
   const atk = hs.some(h => itemCount(h, 'horn')) ? ATTACK_INTERVAL / (1 + RALLY_ATK_SPEED) : ATTACK_INTERVAL;
-  return '<b>' + sideName(u.side) + ' 슬라임, HP ' + fmt(u.hp) + '</b>\n가장 컸을 때 HP ' + fmt(maxHpOf(u)) +
-    '\n합치면 HP가 더해지고 몸이 커집니다. 맞거나 일하면 작아집니다.' +
-    '\n피해 ' + fmt(dmg) + (hs.length ? ' (영웅 오라)' : '') + ', ' + atk.toFixed(2) + '초마다' +
-    '\n사거리 ' + BASE_RANGE + ' (대상보다 높은 높이 1당 +1)\n명령: ' + MODE_NAME[u.mode] +
-    (u.work ? '\n<b style="color:#b8e07a">' + (u.work === 'house' ? '집 짓는 중' : '밭 가는 중') + '</b>: HP가 줄어 몸이 작아집니다' : '') +
-    (u.builder ? '\n<b style="color:#ffe8a0">건설꾼</b>: 가까운 집터로 곧장 가서 HP를 들여 집을 짓습니다' : '') +
-    (u.clumping ? '\n<b style="color:#ffe8a0">모이는 중</b>: 근처 일꾼과 합쳐 집을 지으려 함' : '') +
-    (u.house ? '\n집에서 태어남' : '') + traitTip(u);
+  return '<b>' + sideName(u.side) + L(' 슬라임, HP ', ' slime, HP ') + fmt(u.hp) + '</b>' + L('\n가장 컸을 때 HP ', '\nPeak HP ') + fmt(maxHpOf(u)) +
+    L('\n합치면 HP가 더해지고 몸이 커집니다. 맞거나 일하면 작아집니다.', '\nMerging adds HP and grows the body. Hits and work shrink it.') +
+    L('\n피해 ', '\nDamage ') + fmt(dmg) + (hs.length ? L(' (영웅 오라)', ' (hero aura)') : '') + L(', ' + atk.toFixed(2) + '초마다', ' every ' + atk.toFixed(2) + ' s') +
+    L('\n사거리 ', '\nRange ') + BASE_RANGE + L(' (대상보다 높은 높이 1당 +1)\n명령: ', ' (+1 per height above target)\nOrder: ') + MODE_NAME[u.mode] +
+    (u.work ? '\n<b style="color:#b8e07a">' + (u.work === 'house' ? L('집 짓는 중', 'Building a house') : L('밭 가는 중', 'Tilling a field')) + '</b>' + L(': HP가 줄어 몸이 작아집니다', ': burning HP, shrinking') : '') +
+    (u.builder ? '\n<b style="color:#ffe8a0">' + L('건설꾼', 'Builder') + '</b>' + L(': 가까운 집터로 곧장 가서 HP를 들여 집을 짓습니다', ': heads for the nearest house lot and spends HP to build') : '') +
+    (u.clumping ? '\n<b style="color:#ffe8a0">' + L('모이는 중', 'Gathering') + '</b>' + L(': 근처 일꾼과 합쳐 집을 지으려 함', ': merging with nearby workers to build a house') : '') +
+    (u.house ? L('\n집에서 태어남', '\nBorn in a house') : '') + traitTip(u);
 }
 function houseTip(h) {
   const vil = inVillage(h), g = HOUSE_GOLD + (vil ? VILLAGE_GOLD : 0);
-  return '<b>' + sideName(h.side) + ' 집' + (vil ? ' (마을)' : '') + '</b>' + (h.sym ? '\n솥 재료: ' + SYMS[h.sym].icon + ' ' + SYMS[h.sym].name + (h.side === PLAYER ? ' <b style="color:#d9a0ff">(클릭: 솥에 넣기)</b>' : '') : '') + '\nHP ' + Math.ceil(h.hp) + ' / ' + h.maxHp +
-    '\n2초마다 +' + g + '골드' + (vil ? ' (마을 보너스 +' + VILLAGE_GOLD + ')' : ' (집 ' + (VILLAGE_MIN + 1) + '채가 ' + VILLAGE_RADIUS + '타일 안에 모이면 마을: +' + VILLAGE_GOLD + ')') +
-    '\n다음 슬라임 ' + (h.broke ? '골드 부족: 골드 ' + slimeCost + '이 모이면 바로' : Math.max(0, h.spawnT).toFixed(1) + '초 뒤') + ' (HP ' + HOUSE_SPAWN_POWER * HP_PER_POWER + ', ' + HOUSE_SPAWN_INTERVAL + '초마다, 하나에 ' + slimeCost + '골드)\n' + FIELD_SPROUT_SECS + '초마다 둘레 8칸의 빈 내 땅에 밭이 하나씩 돋아납니다.\n적이 공격해 부술 수 있습니다 (부서지면 밭이 더 돋지 않음).' +
-    (h.side === PLAYER ? '\n<i style="color:#d9a0ff">이 집 사람들은 언젠가 모두 솥에 들어갑니다. 본인들만 모릅니다.</i>' : '\n<i style="color:#d9a0ff">저 집 사람들은 적 영주의 솥 재료입니다.</i>');
+  return '<b>' + sideName(h.side) + L(' 집', ' house') + (vil ? L(' (마을)', ' (village)') : '') + '</b>' + (h.sym ? L('\n솥 재료: ', '\nCauldron fodder: ') + SYMS[h.sym].icon + ' ' + SYMS[h.sym].name + (h.side === PLAYER ? L(' <b style="color:#d9a0ff">(클릭: 솥에 넣기)</b>', ' <b style="color:#d9a0ff">(click: into the cauldron)</b>') : '') : '') + '\nHP ' + Math.ceil(h.hp) + ' / ' + h.maxHp +
+    L('\n2초마다 +' + g + '골드', '\n+' + g + ' gold every 2 s') + (vil ? L(' (마을 보너스 +' + VILLAGE_GOLD + ')', ' (village bonus +' + VILLAGE_GOLD + ')') : L(' (집 ' + (VILLAGE_MIN + 1) + '채가 ' + VILLAGE_RADIUS + '타일 안에 모이면 마을: +' + VILLAGE_GOLD + ')', ' (' + (VILLAGE_MIN + 1) + ' houses within ' + VILLAGE_RADIUS + ' tiles make a village: +' + VILLAGE_GOLD + ')')) +
+    L('\n다음 슬라임 ', '\nNext slime ') + (h.broke ? L('골드 부족: 골드 ' + slimeCost + '이 모이면 바로', 'No gold: as soon as you have ' + slimeCost) : L(Math.max(0, h.spawnT).toFixed(1) + '초 뒤', 'in ' + Math.max(0, h.spawnT).toFixed(1) + ' s')) + L(' (HP ' + HOUSE_SPAWN_POWER * HP_PER_POWER + ', ' + HOUSE_SPAWN_INTERVAL + '초마다, 하나에 ' + slimeCost + '골드)\n' + FIELD_SPROUT_SECS + '초마다 둘레 8칸의 빈 내 땅에 밭이 하나씩 돋아납니다.\n적이 공격해 부술 수 있습니다 (부서지면 밭이 더 돋지 않음).',
+      ' (HP ' + HOUSE_SPAWN_POWER * HP_PER_POWER + ', every ' + HOUSE_SPAWN_INTERVAL + ' s, ' + slimeCost + ' gold each)\nEvery ' + FIELD_SPROUT_SECS + ' s a field sprouts on an empty tile of yours among the 8 around it.\nEnemies can smash it (no more fields once it falls).') +
+    (h.side === PLAYER ? L('\n<i style="color:#d9a0ff">이 집 사람들은 언젠가 모두 솥에 들어갑니다. 본인들만 모릅니다.</i>', '\n<i style="color:#d9a0ff">Everyone in this house ends up in the cauldron someday. They just don\'t know it yet.</i>') : L('\n<i style="color:#d9a0ff">저 집 사람들은 적 영주의 솥 재료입니다.</i>', '\n<i style="color:#d9a0ff">The folks in that house are the enemy lord\'s cauldron stock.</i>'));
 }
 function tileTip(x, y) {
   const i = y * COLS + x, o = owner[i];
-  if (buildP[i] > 0) return '<b>집 짓는 중</b> ' + pct(buildP[i] / HOUSE_BUILD_TIME) + '\n일꾼이 쓰러져도 진행은 남습니다.';
+  if (buildP[i] > 0) return L('<b>집 짓는 중</b> ', '<b>House going up</b> ') + pct(buildP[i] / HOUSE_BUILD_TIME) + L('\n일꾼이 쓰러져도 진행은 남습니다.', '\nProgress stays even if the workers fall.');
   if (tileKind[i] === FIELD) {
     const stage = Math.min(3, Math.floor((time - fieldAt[i]) / CROP_GROW_STEP));
-    return '<b>' + sideName(o) + ' 밭</b> (' + ['씨앗', '새싹', '푸른 작물', '황금 작물'][stage] + ')\n밭 ' + FIELDS_PER_GOLD + '개마다 2초에 +1골드 (맨땅은 ' +
-      TERRITORY_TILES_PER_GOLD + '타일마다)\n' + (o === PLAYER ? '내 밭: ' + fieldN[PLAYER] + '개' : '적 밭: ' + fieldN[ENEMY] + '개') +
-      '\n집 둘레에 저절로 돋아납니다. 적 유닛이 밟으면 짓밟혀 주인 없는 맨땅이 됩니다.';
+    return '<b>' + sideName(o) + L(' 밭</b> (', ' field</b> (') + L(['씨앗', '새싹', '푸른 작물', '황금 작물'], ['seed', 'sprout', 'green crop', 'golden crop'])[stage] + L(')\n밭 ' + FIELDS_PER_GOLD + '개마다 2초에 +1골드 (맨땅은 ' +
+      TERRITORY_TILES_PER_GOLD + '타일마다)\n', ')\n+1 gold per 2 s for every ' + FIELDS_PER_GOLD + ' fields (bare land: every ' + TERRITORY_TILES_PER_GOLD + ' tiles)\n') + (o === PLAYER ? L('내 밭: ' + fieldN[PLAYER] + '개', 'My fields: ' + fieldN[PLAYER]) : L('적 밭: ' + fieldN[ENEMY] + '개', 'Enemy fields: ' + fieldN[ENEMY])) +
+      L('\n집 둘레에 저절로 돋아납니다. 적 유닛이 밟으면 짓밟혀 주인 없는 맨땅이 됩니다.', '\nSprouts around houses on its own. Enemy feet trample it back to unowned dirt.');
   }
-  if (tillP[i] > 0) return '<b>밭 가는 중</b> ' + pct(tillP[i] / TILL_TIME) + '\n일꾼이 쓰러져도 진행은 남습니다.';
-  if (o >= 0 && houseLot(o, x, y)) return '<b>' + sideName(o) + ' 집터</b>\n집 자리로 비워 둡니다 (한 칸 띄운 바둑판, 밭이 돋지 않음).\n일꾼이 HP를 들여 집을 짓습니다.';
+  if (tillP[i] > 0) return L('<b>밭 가는 중</b> ', '<b>Tilling</b> ') + pct(tillP[i] / TILL_TIME) + L('\n일꾼이 쓰러져도 진행은 남습니다.', '\nProgress stays even if the workers fall.');
+  if (o >= 0 && houseLot(o, x, y)) return '<b>' + sideName(o) + L(' 집터</b>\n집 자리로 비워 둡니다 (한 칸 띄운 바둑판, 밭이 돋지 않음).\n일꾼이 HP를 들여 집을 짓습니다.', ' house lot</b>\nKept clear for a house (checkerboard with gaps; no fields).\nWorkers spend HP to build here.');
   return '';
 }
 function vatTip(b) {
-  if (!b.alive) return '<b>' + sideName(b.side) + ' 솥</b>\n파괴됨';
-  return '<b>' + sideName(b.side) + ' 슬라임 솥</b>\nHP ' + Math.ceil(b.hp) + ' / ' + Math.round(b.maxHp) +
-    '\n다음 슬라임 ' + (b.broke ? '골드 부족: 골드 ' + slimeCost + '이 모이면 바로' : Math.max(0, b.spawnT).toFixed(1) + '초 뒤') + ', HP ' + fmt((b.power + bannerBonus(b)) * HP_PER_POWER) + ' (' + +b.interval.toFixed(2) + '초마다, 하나에 ' + slimeCost + '골드)' +
-    '\n솥의 땅: ' + pct(groundShare(b)) + (b.blocked ? ' - 막힘: 생산 대신 땅을 한 칸씩 되찾음' : '') +
-    (b.capT > 0 ? '\n점령당하는 중: ' + b.capT.toFixed(1) + ' / ' + VAT_CAPTURE_TIME + '초' : '') +
-    (b === heroSpawnBarracks() ? '\n새 영웅이 여기서 나옵니다' : '') +
-    (v17 ? '\n<b style="color:#d9a0ff">솥 슬롯</b>: 슬라임마다 3x3을 돌려 줄이 맞으면 변이' + (b.bias ? '\n다음 ' + b.bias.n + '번: ' + SYMS[b.bias.sym].icon + ' ' + SYMS[b.bias.sym].name + ' 쪽으로 기욺' : '') : '');
+  if (!b.alive) return '<b>' + sideName(b.side) + L(' 솥</b>\n파괴됨', ' cauldron</b>\nDestroyed');
+  return '<b>' + sideName(b.side) + L(' 슬라임 솥</b>', ' slime cauldron</b>') + '\nHP ' + Math.ceil(b.hp) + ' / ' + Math.round(b.maxHp) +
+    L('\n다음 슬라임 ', '\nNext slime ') + (b.broke ? L('골드 부족: 골드 ' + slimeCost + '이 모이면 바로', 'No gold: as soon as you have ' + slimeCost) : L(Math.max(0, b.spawnT).toFixed(1) + '초 뒤', 'in ' + Math.max(0, b.spawnT).toFixed(1) + ' s')) + ', HP ' + fmt((b.power + bannerBonus(b)) * HP_PER_POWER) + L(' (' + +b.interval.toFixed(2) + '초마다, 하나에 ' + slimeCost + '골드)', ' (every ' + +b.interval.toFixed(2) + ' s, ' + slimeCost + ' gold each)') +
+    L('\n솥의 땅: ', '\nCauldron land: ') + pct(groundShare(b)) + (b.blocked ? L(' - 막힘: 생산 대신 땅을 한 칸씩 되찾음', ' - blocked: reclaims land tile by tile instead') : '') +
+    (b.capT > 0 ? L('\n점령당하는 중: ', '\nBeing captured: ') + b.capT.toFixed(1) + ' / ' + VAT_CAPTURE_TIME + L('초', ' s') : '') +
+    (b === heroSpawnBarracks() ? L('\n새 영웅이 여기서 나옵니다', '\nNew heroes come out here') : '') +
+    (v17 ? L('\n<b style="color:#d9a0ff">솥 슬롯</b>: 슬라임마다 3x3을 돌려 줄이 맞으면 변이', '\n<b style="color:#d9a0ff">Cauldron slots</b>: each slime spins a 3x3; a line mutates it') + (b.bias ? L('\n다음 ' + b.bias.n + '번: ' + SYMS[b.bias.sym].icon + ' ' + SYMS[b.bias.sym].name + ' 쪽으로 기욺', '\nNext ' + b.bias.n + ' spins lean ' + SYMS[b.bias.sym].icon + ' ' + SYMS[b.bias.sym].name) : '') : '');
 }
 function dropTip(d) {
   const def = itemDef(d.item), left = DROP_DRIFT_DELAY - d.age;
-  return '<b>' + def.name + ' 드롭</b>\n' + def.desc + '\n유닛이 지나가면 줍습니다.' +
-    (d.home ? '\n내 솥에서 기다리는 중 (보관함 가득 참)' : left > 0 ? '\n' + left.toFixed(1) + '초 뒤 내 솥으로 흘러감' : '\n내 솥으로 흘러가는 중');
+  return '<b>' + def.name + L(' 드롭</b>\n', ' drop</b>\n') + def.desc + L('\n유닛이 지나가면 줍습니다.', '\nAny unit walking over picks it up.') +
+    (d.home ? L('\n내 솥에서 기다리는 중 (보관함 가득 참)', '\nWaiting at my cauldron (stash full)') : left > 0 ? L('\n' + left.toFixed(1) + '초 뒤 내 솥으로 흘러감', '\nDrifts to my cauldron in ' + left.toFixed(1) + ' s') : L('\n내 솥으로 흘러가는 중', '\nDrifting to my cauldron'));
 }
 function cardTip(c) {
   c = charKey(c);
   const ch = CHARS[c], d = HERO_TYPES[ch.type], h = { isHero: true, char: c, type: ch.type, star: 1, items: [], lvl: charLvl(c), rank: btRank(charBt(c)) };
-  return '<b>' + ch.name + ' \u2605</b> Lv ' + h.lvl + ' (' + HERO_COST + '골드)\n<b style="color:' + ch.color + '">패시브</b> (등급 ' + h.rank + '): ' +
-    passiveText(c, h.rank) + '\nHP ' + fmt(heroMaxHp(h)) + ', 피해 ' + fmt(heroDmg(h)) + ', ' + fmt(heroAtk(h)) + '초마다\n사거리 ' + d.range +
-    ', 이동 타일당 ' + fmt(heroMove(h)) + '초\nQ (쿨다운 ' + d.skillCd + '초): ' + SKILL_TEXT[ch.type](h) + '\n같은 캐릭터 3명이 합체합니다.';
+  return '<b>' + ch.name + ' \u2605</b> Lv ' + h.lvl + ' (' + HERO_COST + L('골드)', ' gold)') + '\n<b style="color:' + ch.color + '">' + L('패시브', 'Passive') + '</b> (' + L('등급 ', 'rank ') + h.rank + '): ' +
+    passiveText(c, h.rank) + '\nHP ' + fmt(heroMaxHp(h)) + L(', 피해 ' + fmt(heroDmg(h)) + ', ' + fmt(heroAtk(h)) + '초마다\n사거리 ' + d.range +
+    ', 이동 타일당 ' + fmt(heroMove(h)) + '초\nQ (쿨다운 ' + d.skillCd + '초): ', ', damage ' + fmt(heroDmg(h)) + ' every ' + fmt(heroAtk(h)) + ' s\nRange ' + d.range +
+    ', move ' + fmt(heroMove(h)) + ' s/tile\nQ (cooldown ' + d.skillCd + ' s): ') + SKILL_TEXT[ch.type](h) + L('\n같은 캐릭터 3명이 합체합니다.', '\n3 of the same hero merge into one.');
 }
 // what is under a canvas point: hero > slime > vat > drop
 function hoverTarget(px, py) {

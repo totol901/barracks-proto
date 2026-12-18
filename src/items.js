@@ -40,7 +40,7 @@ function notify(text, u) {
 // HP: the hero loses the max HP the item gave (never dropping below 1 from this), so equip/unequip is neutral.
 function unequipItem(h, i) {
   if (!h || !h.isHero || h.side !== PLAYER || h.hp <= 0 || gameOver || i < 0 || i >= h.items.length) return null;
-  if (bench.length >= BENCH_SIZE) { notify('보관함이 가득 찼습니다', h); return null; }
+  if (bench.length >= BENCH_SIZE) { notify(L('보관함이 가득 찼습니다', 'Stash is full'), h); return null; }
   const max0 = heroMaxHp(h);
   const [k] = h.items.splice(i, 1);
   bench.push(k);

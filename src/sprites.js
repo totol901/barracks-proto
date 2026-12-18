@@ -256,8 +256,8 @@ function drawVersion() {
 // "골드 부족": this vat or house is waiting for gold to pay its next slime
 function brokeTag(X, Y) {
   ctx.font = 'bold 9px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const w = ctx.measureText('골드 부족').width + 6;
+  const w = ctx.measureText(L('골드 부족', 'No gold')).width + 6;
   ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(X - w / 2, Y - 6, w, 12);
-  ctx.fillStyle = '#ffcc44'; ctx.fillText('골드 부족', X, Y + 0.5);
+  ctx.fillStyle = '#ffcc44'; ctx.fillText(L('골드 부족', 'No gold'), X, Y + 0.5);
   ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
 }

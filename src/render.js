@@ -235,7 +235,7 @@ function draw() {
       }
       ctx.lineWidth = 1;
       ctx.fillStyle = '#ffd24a'; ctx.font = 'bold 18px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(e.lvText || '\u2605'.repeat(e.star) + ' 합체', Math.max(60, Math.min(canvas.width - 60, ex)), Math.max(12, ey - TILE * (0.9 + k * 0.6)));
+      ctx.fillText(e.lvText || '\u2605'.repeat(e.star) + L(' 합체', ' Merge'), Math.max(60, Math.min(canvas.width - 60, ex)), Math.max(12, ey - TILE * (0.9 + k * 0.6)));
       ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
     } else if (e.blast) {
       ctx.globalAlpha = Math.min(0.6, e.t * 2);
@@ -261,7 +261,7 @@ function draw() {
   ctx.restore();
   if (flashT > 0) { ctx.fillStyle = 'rgba(255,240,190,' + (flashT / 0.25 * 0.45) + ')'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
   if (!gameOver) {
-    const btxt = STANCE_NAME[stance] + ' \u00b7 일꾼 ' + pct(WORK_SHARE[stance]);
+    const btxt = STANCE_NAME[stance] + L(' \u00b7 일꾼 ', ' \u00b7 workers ') + pct(WORK_SHARE[stance]);
     ctx.font = 'bold 12px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     const w = ctx.measureText(btxt).width + 26;
     ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(4, 4, w, 18);
@@ -270,8 +270,8 @@ function draw() {
   }
   if (hintT > 0 && !gameOver) { // start-of-run hint: what 개척 does and that W switches it
     const a = Math.min(1, hintT / 1.5);
-    const l1 = '슬라임이 스스로 집을 짓고 (집 둘레에 밭이 돋음), 땅을 넓히고, 싸웁니다 (일은 HP를 씀)';
-    const l2 = 'W 키 또는 오른쪽 위 버튼: 자동 \u2192 개척 위주 \u2192 전투 위주';
+    const l1 = L('슬라임이 스스로 집을 짓고 (집 둘레에 밭이 돋음), 땅을 넓히고, 싸웁니다 (일은 HP를 씀)', 'Slimes build houses on their own (fields sprout around them), grab land, and fight (work costs HP)');
+    const l2 = L('W 키 또는 오른쪽 위 버튼: 자동 \u2192 개척 위주 \u2192 전투 위주', 'W key or top-right button: Auto \u2192 Farm-heavy \u2192 Fight-heavy');
     ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.font = 'bold 15px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
     const w = Math.max(ctx.measureText(l1).width, ctx.measureText(l2).width) + 28, y0 = canvas.height - 62;
@@ -284,16 +284,16 @@ function draw() {
   if (speed > 1 && !paused && !gameOver) {
     ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(canvas.width - 44, 4, 40, 18);
     ctx.fillStyle = '#ffe066'; ctx.font = 'bold 12px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(speed + '배 \u25B6\u25B6', canvas.width - 24, 13); ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
+    ctx.fillText(speed + L('배 \u25B6\u25B6', 'x \u25B6\u25B6'), canvas.width - 24, 13); ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
   }
   if (paused || gameOver) {
     ctx.fillStyle = 'rgba(0,0,0,0.45)';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = '#fff'; ctx.font = 'bold 32px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const msg = gameOver === 'win' ? '승리' : gameOver === 'lose' ? '패배' : '일시정지';
+    const msg = gameOver === 'win' ? L('승리', 'Victory') : gameOver === 'lose' ? L('패배', 'Defeat') : L('일시정지', 'Paused');
     ctx.fillText(msg, canvas.width / 2, canvas.height / 2 - 10);
     ctx.font = '14px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
-    ctx.fillText(gameOver ? '곧 보상 화면 (R로 건너뛰기)' : 'Space로 계속 (명령은 그대로 됩니다)', canvas.width / 2, canvas.height / 2 + 22);
+    ctx.fillText(gameOver ? L('곧 보상 화면 (R로 건너뛰기)', 'Rewards coming (R to skip)') : L('Space로 계속 (명령은 그대로 됩니다)', 'Space to resume (orders still work)'), canvas.width / 2, canvas.height / 2 + 22);
   }
 }
 
@@ -342,7 +342,7 @@ function drawHero(u) {
     const au = u.mode === 'auto';
     ctx.font = 'bold 8px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillStyle = au ? 'rgba(20,60,30,0.85)' : 'rgba(40,40,50,0.85)'; ctx.fillRect(X - 10, Y + s + 7, 20, 10);
-    ctx.fillStyle = au ? '#9f9' : '#dde'; ctx.fillText(au ? '자동' : '수동', X, Y + s + 12.5);
+    ctx.fillStyle = au ? '#9f9' : '#dde'; ctx.fillText(au ? L('자동', 'Auto') : L('수동', 'Manual'), X, Y + s + 12.5);
     ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
   }
 }

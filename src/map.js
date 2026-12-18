@@ -26,7 +26,7 @@ function captureTile(x, y, side) {
   if (tileKind[i] === FIELD) {
     tileKind[i] = PLAIN;
     effects.push({ burst: true, x, y, t: 0.5, max: 0.5, color: '#8a6a3a', colors: ['#8a6a3a', '#6fae3f', '#5a4020'], n: 8 });
-    effects.push({ text: '짓밟힘', x, y, t: 0.8, max: 0.8, color: '#d9b77a', small: true });
+    effects.push({ text: L('짓밟힘', 'Trampled'), x, y, t: 0.8, max: 0.8, color: '#d9b77a', small: true });
   }
   tillP[i] = 0; buildP[i] = 0;
   owner[i] = side; capAt[i] = time;
@@ -38,7 +38,7 @@ function trampleField(x, y) {
   const i = y * COLS + x;
   tileKind[i] = PLAIN; owner[i] = -1; capAt[i] = time; tillP[i] = 0; buildP[i] = 0;
   effects.push({ burst: true, x, y, t: 0.5, max: 0.5, color: '#8a6a3a', colors: ['#8a6a3a', '#6fae3f', '#5a4020'], n: 8 });
-  effects.push({ text: '짓밟힘', x, y, t: 0.8, max: 0.8, color: '#d9b77a', small: true });
+  effects.push({ text: L('짓밟힘', 'Trampled'), x, y, t: 0.8, max: 0.8, color: '#d9b77a', small: true });
 }
 function updateTerritory(dt) {
   for (const u of units) if (u.hp > 0) { const i = u.y * COLS + u.x; if (tileKind[i] === FIELD && owner[i] >= 0 && owner[i] !== u.side) trampleField(u.x, u.y); }
@@ -74,9 +74,9 @@ function flipVat(b, side) {
   forGround(b, VAT_GROUND_RADIUS, (x, y) => captureTile(x, y, side));
   for (const u of units) if (u.home === b.id && u.mode === 'rally') u.mode = 'march';
   effects.push({ burst: true, x: b.x, y: b.y, t: 0.7, max: 0.7, color: SIDE_COLOR[side], n: 14 });
-  effects.push({ text: mine ? '솥 점령!' : '솥 빼앗김', x: b.x, y: b.y, t: 1.6, max: 1.6, color: mine ? '#9cf' : '#f99' });
+  effects.push({ text: mine ? L('솥 점령!', 'Cauldron taken!') : L('솥 빼앗김', 'Cauldron lost'), x: b.x, y: b.y, t: 1.6, max: 1.6, color: mine ? '#9cf' : '#f99' });
   shake(0.3, mine ? 4 : 3);
-  if (!mine && !autotest) notify('내 솥을 빼앗겼습니다!');
+  if (!mine && !autotest) notify(L('내 솥을 빼앗겼습니다!', 'They took your cauldron!'));
 }
 
 // ---------------- farming and building (개척) ----------------
@@ -208,7 +208,7 @@ function workTile(u, k, dt) {
     if (tillP[i] >= TILL_TIME - 1e-6) {
       tillP[i] = 0; buildP[i] = 0; tileKind[i] = FIELD; fieldAt[i] = time; countTerritory();
       effects.push({ burst: true, x, y, t: 0.55, max: 0.55, color: '#c9a25e', colors: ['#8a6a3a', '#7fd04a', '#c9a25e'], n: 10 });
-      effects.push({ text: '밭!', x, y, t: 0.9, max: 0.9, color: '#b8e07a', small: true });
+      effects.push({ text: L('밭!', 'Field!'), x, y, t: 0.9, max: 0.9, color: '#b8e07a', small: true });
     }
   } else {
     const st = instantStep(u, buildP[i], HOUSE_BUILD_TIME, HOUSE_HP_RATE); if (st !== null) dt = st;
@@ -224,7 +224,7 @@ function payWork(u, c) {
   u.hp -= c; u.workPaid = (u.workPaid || 0) + c;
   if (u.hp <= 1e-6) {
     u.hp = 0; u.overworked = true;
-    effects.push({ text: '과로로 쓰러짐', x: u.x, y: u.y, t: 1.1, max: 1.1, color: '#ff9a8a', small: true });
+    effects.push({ text: L('과로로 쓰러짐', 'Worked to death'), x: u.x, y: u.y, t: 1.1, max: 1.1, color: '#ff9a8a', small: true });
     effects.push({ burst: true, x: u.x, y: u.y, t: 0.5, max: 0.5, color: SIDE_COLOR[u.side], n: 6 });
     return;
   }
@@ -237,7 +237,7 @@ function makeHouse(side, x, y) {
   if (v17) h.sym = SYM_KEYS[Math.floor(Math.random() * SYM_KEYS.length)]; // v0.17: what this village adds to the 솥
   houses.push(h);
   effects.push({ burst: true, x, y, t: 0.8, max: 0.8, color: '#ffd24a', colors: ['#ffd24a', SIDE_COLOR[side], '#e8d6a8'], n: 16 });
-  effects.push({ text: inVillage(h) ? '마을!' : '집!', x, y, t: 1.3, max: 1.3, color: '#ffe8a0' });
+  effects.push({ text: inVillage(h) ? L('마을!', 'Village!') : L('집!', 'House!'), x, y, t: 1.3, max: 1.3, color: '#ffe8a0' });
   if (side === PLAYER) shake(0.15, 2);
   countTerritory();
   return h;
@@ -284,7 +284,7 @@ function sproutField(h) {
   const [x, y] = cand[Math.floor(Math.random() * cand.length)], i = y * COLS + x;
   tileKind[i] = FIELD; fieldAt[i] = time; tillP[i] = 0; buildP[i] = 0; owner[i] = h.side; capAt[i] = time; countTerritory();
   effects.push({ burst: true, x, y, t: 0.45, max: 0.45, color: '#7fd04a', colors: ['#8a6a3a', '#7fd04a', '#c9a25e'], n: 8 });
-  effects.push({ text: '밭!', x, y, t: 0.7, max: 0.7, color: '#b8e07a', small: true, rise: 0.3 });
+  effects.push({ text: L('밭!', 'Field!'), x, y, t: 0.7, max: 0.7, color: '#b8e07a', small: true, rise: 0.3 });
   return true;
 }
 function updateHouses(dt) {
@@ -336,7 +336,7 @@ function removeDeadHouses() {
   if (!houses.some(h => h.hp <= 0)) return;
   for (const h of houses) if (h.hp <= 0) {
     effects.push({ burst: true, x: h.x, y: h.y, t: 0.7, max: 0.7, color: '#9a8a70', colors: ['#9a8a70', SIDE_COLOR[h.side], '#555'], n: 14 });
-    effects.push({ text: h.side === PLAYER ? '집 무너짐' : '적 집 부숨', x: h.x, y: h.y, t: 1.2, max: 1.2, color: h.side === PLAYER ? '#f99' : '#9cf' });
+    effects.push({ text: h.side === PLAYER ? L('집 무너짐', 'House fell') : L('적 집 부숨', 'House razed'), x: h.x, y: h.y, t: 1.2, max: 1.2, color: h.side === PLAYER ? '#f99' : '#9cf' });
     if (h.side === PLAYER) shake(0.2, 3);
   }
   for (const h of houses) if (h.hp <= 0 && !barracksAt(h.x, h.y)) { owner[h.y * COLS + h.x] = -1; capAt[h.y * COLS + h.x] = time; } // v0.15: the tile turns neutral
@@ -356,7 +356,7 @@ function goldTickFx(s, p) {
 function setStance(s) {
   hintT = 0;
   stance = s === undefined ? STANCE_CYCLE[(STANCE_CYCLE.indexOf(stance) + 1) % STANCE_CYCLE.length] : s;
-  if (!autotest) notify(STANCE_NAME[stance] + ': 슬라임 ' + pct(WORK_SHARE[stance]) + '가 일꾼 (집 짓기, 땅 넓히기), 나머지는 진격');
+  if (!autotest) notify(L(STANCE_NAME[stance] + ': 슬라임 ' + pct(WORK_SHARE[stance]) + '가 일꾼 (집 짓기, 땅 넓히기), 나머지는 진격', STANCE_NAME[stance] + ': ' + pct(WORK_SHARE[stance]) + ' of slimes work (build houses, grab land), the rest push'));
   return stance;
 }
 

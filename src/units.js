@@ -52,7 +52,7 @@ function onHitPassive(u, t, dmg) {
   else if (c.kind === 'slow' && unit) { t.slowAmt = Math.max(t.slowT > 0 ? t.slowAmt : 0, v); t.slowT = SLOW_TIME; }
   else if (c.kind === 'mark' && unit) { t.markT = MARK_TIME; t.markAmt = v; }
   else if (c.kind === 'stun' && unit && u.hits % STUN_EVERY === 0) { t.stunT = Math.max(t.stunT || 0, v); t.moving = null;
-    effects.push({ text: '기절', x: t.x, y: t.y, t: 0.7, max: 0.7, color: '#ffe066' }); }
+    effects.push({ text: L('기절', 'Stunned'), x: t.x, y: t.y, t: 0.7, max: 0.7, color: '#ffe066' }); }
   else if (c.kind === 'lifesteal') heal(u, dmg * v);
   else if (c.kind === 'pierce') {
     const dx = Math.sign(t.x - u.x), dy = Math.sign(t.y - u.y);

@@ -8,22 +8,22 @@
 // Classic script: shares the global scope with the other src/ files; index.html loads them in order.
 
 const SYMS = {
-  villager: { name: '마을 사람', icon: '🧑', trait: 'grudge' },
-  crop:     { name: '작물',     icon: '🌾', trait: 'giant' },
-  bone:     { name: '뼈',       icon: '🦴', trait: 'split' },
-  ember:    { name: '불씨',     icon: '🔥', trait: 'fire' },
-  ice:      { name: '얼음',     icon: '❄️', trait: 'ice' },
-  coin:     { name: '금화',     icon: '💰', trait: 'gold' },
+  villager: { name: L('마을 사람', 'Villager'), icon: '🧑', trait: 'grudge' },
+  crop:     { name: L('작물', 'Crop'),   icon: '🌾', trait: 'giant' },
+  bone:     { name: L('뼈', 'Bone'),   icon: '🦴', trait: 'split' },
+  ember:    { name: L('불씨', 'Ember'),   icon: '🔥', trait: 'fire' },
+  ice:      { name: L('얼음', 'Ice'), icon: '❄️', trait: 'ice' },
+  coin:     { name: L('금화', 'Coin'),   icon: '💰', trait: 'gold' },
 };
 const SYM_KEYS = Object.keys(SYMS);
 const TRAITS = {
-  grudge: { name: '원한', color: '#ff6b8a', icon: '😠', desc: '피해 +50%' },
-  giant:  { name: '거대', color: '#8fdc5a', icon: '🌾', desc: 'HP +60%' },
-  split:  { name: '분열', color: '#e8e0c8', icon: '🦴', desc: '죽으면 작은 슬라임 둘로 갈라짐' },
-  fire:   { name: '불',   color: '#ff8a3d', icon: '🔥', desc: '1초마다 둘레 1칸의 적을 태움' },
-  ice:    { name: '얼음', color: '#8fd8ff', icon: '❄️', desc: '때린 적을 2초 동안 40% 느리게' },
-  gold:   { name: '황금', color: '#ffd24a', icon: '💰', desc: '죽거나 합체하면 골드 +3' },
-  jackpot:{ name: '잭팟', color: '#ffe680', icon: '👑', desc: 'HP 3배' },
+  grudge: { name: L('원한', 'Grudge'), color: '#ff6b8a', icon: '😠', desc: L('피해 +50%', 'Damage +50%') },
+  giant:  { name: L('거대', 'Giant'), color: '#8fdc5a', icon: '🌾', desc: 'HP +60%' },
+  split:  { name: L('분열', 'Split'), color: '#e8e0c8', icon: '🦴', desc: L('죽으면 작은 슬라임 둘로 갈라짐', 'Splits into two small slimes on death') },
+  fire:   { name: L('불', 'Fire'), color: '#ff8a3d', icon: '🔥', desc: L('1초마다 둘레 1칸의 적을 태움', 'Burns adjacent enemies every 1s') },
+  ice:    { name: L('얼음', 'Ice'), color: '#8fd8ff', icon: '❄️', desc: L('때린 적을 2초 동안 40% 느리게', 'Hits slow enemies 40% for 2s') },
+  gold:   { name: L('황금', 'Golden'), color: '#ffd24a', icon: '💰', desc: L('죽거나 합체하면 골드 +3', '+3 gold on death or merge') },
+  jackpot:{ name: L('잭팟', 'Jackpot'), color: '#ffe680', icon: '👑', desc: L('HP 3배', 'HP x3') },
 };
 const SLOT_LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
 const SLOT_ROLL = 0.6, SLOT_SHOW = 1.5;     // seconds the board rolls, then how long it stays up with the result
@@ -72,7 +72,7 @@ function slotSpawn(b, u) {
   if (hasTrait(u, 'jackpot')) hpMul *= 3;
   u.hp *= hpMul; u.peak = u.hp;
   const tr = traitsOf(u);
-  const label = jackpot ? '잭팟!' : tr.length ? tr.map(k => TRAITS[k].name).join('+') + ' 슬라임' : '';
+  const label = jackpot ? L('잭팟!', 'JACKPOT!') : tr.length ? tr.map(k => TRAITS[k].name).join('+') + L(' 슬라임', ' slime') : '';
   effects.push({ slot: true, x: b.x, y: b.y, grid, lines, label, jackpot, side: b.side, t: SLOT_ROLL + SLOT_SHOW, max: SLOT_ROLL + SLOT_SHOW, seed: u.id });
   if (jackpot) { effects.push({ burst: true, x: b.x, y: b.y, t: 0.9, max: 0.9, color: '#ffe680', colors: ['#ffe680', '#ff8a3d', '#fff'], n: 20 }); if (b.side === PLAYER) shake(0.25, 4); }
 }
@@ -92,12 +92,12 @@ function feedHouse(h) {
   if (v.bias && v.bias.sym === h.sym) v.bias.n += SLOT_FEED_SPINS; else v.bias = { sym: h.sym, n: SLOT_FEED_SPINS };
   effects.push({ x1: h.x, y1: h.y, x2: v.x, y2: v.y, side: PLAYER, t: 0.7, w: 4, color: '#b07aff' });
   effects.push({ burst: true, x: h.x, y: h.y, t: 0.8, max: 0.8, color: '#b07aff', colors: ['#b07aff', '#ffd24a', '#e8d6a8'], n: 16 });
-  effects.push({ text: '솥으로! ' + SYMS[h.sym].icon + ' x' + v.bias.n, x: v.x, y: v.y, t: 1.6, max: 1.6, color: '#d9a0ff' });
+  effects.push({ text: L('솥으로! ', 'Into the pot! ') + SYMS[h.sym].icon + ' x' + v.bias.n, x: v.x, y: v.y, t: 1.6, max: 1.6, color: '#d9a0ff' });
   // card: heroes with 솥 잔치 (and heroes within 2 tiles of them) heal 40%
   for (const c of units) if (c.isHero && c.side === PLAYER && c.hp > 0 && cardN(c, 'feedheal'))
     for (const f of units) if (f.isHero && f.side === PLAYER && f.hp > 0 && cheb(f.x, f.y, c.x, c.y) <= 2) { heal(f, heroMaxHp(f) * 0.4); effects.push({ text: '+HP', x: f.x, y: f.y, t: 0.8, max: 0.8, color: '#9f9', small: true }); }
   shake(0.2, 3);
-  notify('집 하나를 솥에 넣었습니다. 다음 ' + v.bias.n + '번은 ' + SYMS[h.sym].name + ' 쪽으로');
+  notify(L('집 하나를 솥에 넣었습니다. 다음 ' + v.bias.n + '번은 ' + SYMS[h.sym].name + ' 쪽으로', 'A house went into the pot. Next ' + v.bias.n + ' spins lean ' + SYMS[h.sym].name));
   return true;
 }
 
@@ -136,7 +136,7 @@ function onSlimeDeath(src, t) {
     const hp = Math.max(1, Math.max(t.peak || 0, 1) * 0.4);
     const spots = [[0, 0], ...DIRS].map(([dx, dy]) => [t.x + dx, t.y + dy]).filter(([x, y]) => inBounds(x, y) && !barracksAt(x, y) && !tileTaken({ side: t.side }, x, y)).slice(0, 2);
     for (const [x, y] of spots) units.push(makeSlime({ id: nextId++, side: t.side, hp, x, y, moving: null, atkCd: 0.5, home: t.home, mode: 'march', order: null, child: true, traits: traitsOf(t).filter(k => k !== 'split' && k !== 'jackpot') }));
-    if (spots.length) effects.push({ text: '분열!', x: t.x, y: t.y, t: 0.8, max: 0.8, color: '#e8e0c8', small: true });
+    if (spots.length) effects.push({ text: L('분열!', 'Split!'), x: t.x, y: t.y, t: 0.8, max: 0.8, color: '#e8e0c8', small: true });
   }
   if (src && src.isHero && src.hp > 0) heroKill(src, t);
 }
@@ -153,18 +153,18 @@ function cleave(u, t, dmg) {
 
 // ---------------- 3) level-up cards ----------------
 const CARDS = {
-  aoe:      { name: '휘두르기 범위 +50%', rare: false },
-  atk:      { name: '공격 속도 +30%', rare: false },
-  dmg:      { name: '공격력 +25%', rare: false },
-  hp:       { name: '최대 HP +30%', rare: false },
-  move:     { name: '이동 속도 +25%', rare: false },
-  killgold: { name: '처치 골드 +1', rare: false },
-  cd:       { name: '스킬 쿨다운 -30%', rare: false },
-  leech:    { name: '흡혈: 준 피해의 10% 회복', rare: false },
-  feedheal: { name: '솥 잔치: 솥에 넣기 때 이 영웅과 둘레 영웅 HP 40% 회복', rare: false },
-  raise:    { name: '처치한 슬라임 20% 확률로 내 편 부활', rare: true },
-  boom:     { name: '처치 폭발: 쓰러진 적 둘레에 피해 50%', rare: true },
-  range:    { name: '사거리 +1', rare: true },
+  aoe:      { name: L('휘두르기 범위 +50%', 'Swing area +50%'), rare: false },
+  atk:      { name: L('공격 속도 +30%', 'Attack speed +30%'), rare: false },
+  dmg:      { name: L('공격력 +25%', 'Damage +25%'), rare: false },
+  hp:       { name: L('최대 HP +30%', 'Max HP +30%'), rare: false },
+  move:     { name: L('이동 속도 +25%', 'Move speed +25%'), rare: false },
+  killgold: { name: L('처치 골드 +1', 'Kill gold +1'), rare: false },
+  cd:       { name: L('스킬 쿨다운 -30%', 'Skill cooldown -30%'), rare: false },
+  leech:    { name: L('흡혈: 준 피해의 10% 회복', 'Lifesteal: heal 10% of damage dealt'), rare: false },
+  feedheal: { name: L('솥 잔치: 솥에 넣기 때 이 영웅과 둘레 영웅 HP 40% 회복', 'Cauldron Feast: Melt it down heals this hero and nearby heroes 40% HP'), rare: false },
+  raise:    { name: L('처치한 슬라임 20% 확률로 내 편 부활', 'Slain slimes have a 20% chance to rise on your side'), rare: true },
+  boom:     { name: L('처치 폭발: 쓰러진 적 둘레에 피해 50%', 'Kill blast: 50% damage around fallen foes'), rare: true },
+  range:    { name: L('사거리 +1', 'Range +1'), rare: true },
 };
 const CARD_KEYS = Object.keys(CARDS);
 const cardN = (h, k) => h.cards ? h.cards.reduce((n, c) => n + (c === k), 0) : 0;
@@ -175,7 +175,7 @@ function heroKill(h, t) {
   if (kg) payGold(h.side, kg, t.x, t.y);
   if (cardN(h, 'raise') && !t.isHero && Math.random() < 0.2 * cardN(h, 'raise') && !tileTaken({ side: h.side }, t.x, t.y)) {
     units.push(makeSlime({ id: nextId++, side: h.side, hp: Math.max(3, (t.peak || 3) * 0.8), x: t.x, y: t.y, moving: null, atkCd: 0.5, home: -1, mode: 'march', order: null, traits: traitsOf(t).filter(k => k !== 'jackpot') }));
-    effects.push({ text: '부활!', x: t.x, y: t.y, t: 0.9, max: 0.9, color: '#b07aff', small: true });
+    effects.push({ text: L('부활!', 'Risen!'), x: t.x, y: t.y, t: 0.9, max: 0.9, color: '#b07aff', small: true });
   }
   if (cardN(h, 'boom')) {
     const d = heroDmg(h) * 0.5 * cardN(h, 'boom');
@@ -185,7 +185,7 @@ function heroKill(h, t) {
   h.rlv = h.rlv || 1; h.xp = (h.xp || 0) + (t.isHero ? 5 : 1);
   while (h.xp >= xpNeed(h.rlv)) {
     h.xp -= xpNeed(h.rlv); h.rlv++;
-    effects.push({ heroMerge: true, x: h.x, y: h.y, star: 0, t: 0.9, max: 0.9, lvText: '레벨 ' + h.rlv });
+    effects.push({ heroMerge: true, x: h.x, y: h.y, star: 0, t: 0.9, max: 0.9, lvText: L('레벨 ', 'Level ') + h.rlv });
     if (h.side === PLAYER) lvQueue.push({ h, opts: drawCards() }); else takeCard(h, drawCards()[0]);
   }
 }
@@ -213,8 +213,8 @@ function openNextPick() {
   if (lvPick || !lvQueue.length || gameOver) return;
   lvPick = lvQueue.shift(); lvPick.at = rt;
   const h = lvPick.h, c = CHARS[h.char];
-  lvEl.innerHTML = '<div class="lvh"><b style="color:' + c.color + '">' + c.name + '</b> 레벨 ' + h.rlv + '! 하나를 고르세요 <span class="lvk">(1, 2, 3 키 또는 클릭)</span></div><div class="lvc">' +
-    lvPick.opts.map((k, i) => '<div class="lvcard' + (CARDS[k].rare ? ' rare' : '') + '" data-i="' + i + '"><span class="n">' + (i + 1) + '</span>' + CARDS[k].name + (CARDS[k].rare ? '<span class="r">희귀</span>' : '') + '</div>').join('') +
+  lvEl.innerHTML = '<div class="lvh"><b style="color:' + c.color + '">' + c.name + L('</b> 레벨 ' + h.rlv + '! 하나를 고르세요 <span class="lvk">(1, 2, 3 키 또는 클릭)</span></div><div class="lvc">', '</b> Level ' + h.rlv + '! Pick one <span class="lvk">(keys 1, 2, 3 or click)</span></div><div class="lvc">') +
+    lvPick.opts.map((k, i) => '<div class="lvcard' + (CARDS[k].rare ? ' rare' : '') + '" data-i="' + i + '"><span class="n">' + (i + 1) + '</span>' + CARDS[k].name + (CARDS[k].rare ? L('<span class="r">희귀</span>', '<span class="r">Rare</span>') : '') + '</div>').join('') +
     '</div><div class="lvt"></div>';
   const r = canvas.getBoundingClientRect();
   lvEl.style.left = (r.left + r.width / 2 - 230) + 'px'; lvEl.style.top = (r.top + r.height * 0.3) + 'px';
@@ -233,7 +233,7 @@ function tickPick() {
   if (!lvPick) { openNextPick(); return; }
   if (gameOver || metaScreen) { lvPick = null; lvQueue = []; lvEl.style.display = 'none'; return; }
   const left = LV_AUTO_PICK - (rt - lvPick.at), tEl = lvEl.querySelector('.lvt');
-  if (tEl) tEl.textContent = lvNoAuto ? '' : Math.ceil(Math.max(0, left)) + '초 뒤 자동 선택';
+  if (tEl) tEl.textContent = lvNoAuto ? '' : L(Math.ceil(Math.max(0, left)) + '초 뒤 자동 선택', 'Auto-pick in ' + Math.ceil(Math.max(0, left)) + 's');
   if (!lvNoAuto && left <= 0) choosePick(Math.floor(Math.random() * 3));
 }
 lvEl.addEventListener('mousedown', e => { const c = e.target.closest('.lvcard'); if (c) { e.preventDefault(); choosePick(+c.dataset.i); } });
@@ -246,7 +246,8 @@ let hmHouse = null;
 function openHouseMenu(h) {
   hmHouse = h;
   const s = SYMS[h.sym];
-  hmEl.innerHTML = '<div><b>내 집</b> 재료: ' + s.icon + ' ' + s.name + '</div><button>솥에 넣기</button><div class="hs">집과 밭이 사라지고, 가장 가까운 솥의 다음 ' + SLOT_FEED_SPINS + '번 돌림이 ' + s.icon + ' ' + s.name + ' 쪽으로 기웁니다 (' + TRAITS[s.trait].name + ' 슬라임).</div>';
+  hmEl.innerHTML = L('<div><b>내 집</b> 재료: ' + s.icon + ' ' + s.name + '</div><button>솥에 넣기</button><div class="hs">집과 밭이 사라지고, 가장 가까운 솥의 다음 ' + SLOT_FEED_SPINS + '번 돌림이 ' + s.icon + ' ' + s.name + ' 쪽으로 기웁니다 (' + TRAITS[s.trait].name + ' 슬라임).</div>',
+    '<div><b>My house</b> Made of: ' + s.icon + ' ' + s.name + '</div><button>Melt it down</button><div class="hs">House and fields vanish; the nearest cauldron\'s next ' + SLOT_FEED_SPINS + ' spins lean ' + s.icon + ' ' + s.name + ' (' + TRAITS[s.trait].name + ' slime).</div>');
   const p = mouseClient || { x: 300, y: 300 };
   hmEl.style.left = (p.x + 10) + 'px'; hmEl.style.top = (p.y + 10) + 'px'; hmEl.style.display = 'block';
 }
@@ -294,5 +295,5 @@ function drawTraits(u, X, base, top) {
   ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
 }
 const traitTip = u => traitsOf(u).length || u.roll ? '\n' + traitsOf(u).map(k => '<b style="color:' + TRAITS[k].color + '">' + TRAITS[k].icon + ' ' + TRAITS[k].name + '</b>: ' + TRAITS[k].desc).join('\n') +
-  (u.roll ? (traitsOf(u).length ? '\n' : '') + '솥 운: ' + { hp: 'HP', dmg: '피해', spd: '속도' }[u.roll.k] + ' ' + (u.roll.v >= 0 ? '+' : '') + Math.round(u.roll.v * 100) + '%' : '') : '';
-const heroCardTip = h => '\n레벨 ' + (h.rlv || 1) + ' (처치 ' + (h.xp || 0) + ' / ' + xpNeed(h.rlv || 1) + ')' + (h.cards && h.cards.length ? '\n<b style="color:#ffe680">카드</b>: ' + h.cards.map(k => CARDS[k].name).join(', ') : '');
+  (u.roll ? (traitsOf(u).length ? '\n' : '') + L('솥 운: ', 'Pot luck: ') + L({ hp: 'HP', dmg: '피해', spd: '속도' }, { hp: 'HP', dmg: 'Damage', spd: 'Speed' })[u.roll.k] + ' ' + (u.roll.v >= 0 ? '+' : '') + Math.round(u.roll.v * 100) + '%' : '') : '';
+const heroCardTip = h => L('\n레벨 ', '\nLevel ') + (h.rlv || 1) + L(' (처치 ', ' (kills ') + (h.xp || 0) + ' / ' + xpNeed(h.rlv || 1) + ')' + (h.cards && h.cards.length ? L('\n<b style="color:#ffe680">카드</b>: ', '\n<b style="color:#ffe680">Cards</b>: ') + h.cards.map(k => CARDS[k].name).join(', ') : '');
