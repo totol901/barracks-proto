@@ -87,7 +87,7 @@ const HINTS = {
   pick:  { when: () => !!lvPick, text: () => L('카드 하나를 고르세요', 'Pick one card'), el: () => lvEl, done: () => !lvPick, below: true },
 };
 function tickGuide(dt) {
-  const live = !metaScreen && !gameOver && barracks && !autotest;
+  const live = !metaScreen && !gameOver && barracks && !autotest && !tut;
   if (hint) {
     const H = HINTS[hint.id];
     hint.t -= dt;

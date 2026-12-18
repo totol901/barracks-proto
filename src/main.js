@@ -9,12 +9,13 @@ function frame(now) {
   last = now;
   rt += dt; shakeT = Math.max(0, shakeT - dt); flashT = Math.max(0, flashT - dt); msgT = Math.max(0, msgT - dt);
   tickPick();
-  for (let i = 0; i < speed; i++) if (!paused && !gameOver && !metaScreen && !lvPick) update(dt); // 2x = two normal steps per frame; a level-up pick holds the battle
+  for (let i = 0; i < speed; i++) if (!paused && !gameOver && !metaScreen && !lvPick && !(tut && tut.hold)) update(dt); // 2x = two normal steps per frame; a level-up pick holds the battle
   if (gameOver && resultAt !== null && rt >= resultAt && !metaScreen) { resultAt = null; showMeta('result'); }
   draw();
   drawGoal();
   drawVersion();
   tickGuide(dt);
+  tickTutorial(dt);
   updateHud();
   requestAnimationFrame(frame);
 }

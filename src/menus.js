@@ -47,6 +47,7 @@ function renderMeta() {
           'Slime cauldrons, heroes, merges and a land grab. Swallow your neighbors\' lands one by one, then put the Usurper King in the pot. Every run pays crystals and ' + PULLS_PER_RUN + ' hero pulls.') + '</div>' + top +
       '<div style="margin:0 0 6px">' + langBtn('ko', '한국어') + langBtn('en', 'English') + '</div>' +
       '<button class="mb big" data-act="play">\u25B6 ' + L('정복 지도', 'Conquest map') + ' <span class="note">(' + L('땅 ', 'lands ') + save.map.owned.length + '/' + REGIONS.length + ')</span></button>' +
+      '<button class="mb big" data-act="tutorial">' + L('튜토리얼', 'Tutorial') + ' <span class="note">(' + L('2분, 집사가 안내', '2 minutes, the butler shows you around') + (save.tutorial ? ' \u2714' : '') + ')</span></button>' +
       '<button class="mb big" data-act="tiers">' + L('연습 전투', 'Practice battle') + ' <span class="note">(' + L('티어 선택, ' + tiersOpen + ' 열림', 'pick a tier, ' + tiersOpen + ' open') + ')</span></button>' +
       '<button class="mb big" data-act="intro">' + L('이야기: 배럭의 비밀', 'Story: Secret of the Barracks') + '</button>' +
       '<button class="mb big" data-act="collection">' + L('컬렉션', 'Collection') + ' <span class="note">(' + L('캐릭터 ', 'characters ') + ownedCount() + '/' + CHAR_KEYS.length + ')</span></button>' +
@@ -60,6 +61,8 @@ function renderMeta() {
         save.deck.map(c => '<b style="color:' + CHARS[c].color + '">' + CHARS[c].name + '</b>').join(', ') + '.</div>' + top + '<div class="grid5">' +
       Array.from({ length: TIER_MAX }, (_, i) => i + 1).map(t => '<button class="mb tierb" data-act="tier" data-arg="' + t + '"' + (t > save.maxTier ? ' disabled' : '') +
         '><b>' + L('티어 ', 'Tier ') + t + '</b>' + (save.cleared.includes(t) ? ' \u2714' : t > save.maxTier ? ' \uD83D\uDD12' : '') + '<br>' + tierInfo(t) + '</button>').join('') + '</div>' + back;
+  } else if (metaScreen === 'tutoffer') { h = tutOfferHtml();
+  } else if (metaScreen === 'tutdone') { h = tutDoneHtml();
   } else if (metaScreen === 'intro') {
     h = '<h2>' + L('배럭의 비밀', 'Secret of the Barracks') + '</h2>' + STORY_INTRO.map((l, i) => '<p style="font-size:' + (i ? 14 : 16) + 'px;line-height:1.6;margin:8px 0">' + l + '</p>').join('') +
       '<div style="margin-top:16px"><button class="mb big" data-act="map">\u25B6 ' + L('솥에 불 지피기', 'Light the cauldron') + '</button></div>';
@@ -177,6 +180,9 @@ function startRun(t, region) {
 function metaAction(act, arg) {
   if (act === 'menu' || act === 'tiers' || act === 'collection' || act === 'deck' || act === 'upgrades') { if (act !== 'menu') confirmReset = false; showMeta(act); return; }
   if (act === 'tier') { startRun(+arg); return; }
+  if (act === 'tutorial') { startTutorial(); return; }
+  if (act === 'tutskip') { save.tutorial = true; writeSave(); metaAction('play'); return; }
+  if (act === 'play' && !save.tutorial) { showMeta('tutoffer'); return; }
   if (act === 'play') { if (save.map.intro) metaAction('map'); else showMeta('intro'); return; }
   if (act === 'intro' || act === 'ending') { showMeta(act); return; }
   if (act === 'map') {

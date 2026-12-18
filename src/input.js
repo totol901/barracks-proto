@@ -116,6 +116,7 @@ function tryUnequipAt(px, py) {
 // a plain left click on tile (x, y), after the mouse came up without dragging
 function clickTile(x, y) {
   if (gameOver) return;
+  if (tutClick(x, y)) return;
   const u = playerUnitAt(x, y);
   if (group) {
     if (u && group.includes(u)) { group = null; selected = null; return; }

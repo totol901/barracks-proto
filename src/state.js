@@ -80,6 +80,7 @@ function reset() {
   rollShop();
   lvQueue = []; if (lvPick) { lvPick = null; lvEl.style.display = 'none'; }
   applyStage(); // v0.19 progressive unlock (src/guide.js)
+  if (tut) tutSetup(); // v0.20 tutorial map (src/tutorial.js)
 }
 
 const inBounds = (x, y) => x >= 0 && y >= 0 && x < COLS && y < ROWS;

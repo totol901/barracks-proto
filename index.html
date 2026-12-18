@@ -97,6 +97,12 @@
   #guidehint { position: fixed; display: none; z-index: 15; pointer-events: none; max-width: 230px; background: #ffd24a; color: #1b1d22; font: bold 13px/1.35 "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
                 padding: 6px 10px; border-radius: 6px; box-shadow: 0 0 12px rgba(255,210,74,0.8); animation: hintBob 1s ease-in-out infinite; }
   @keyframes hintBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+  #tutbox { position: fixed; display: none; z-index: 16; max-width: 420px; background: rgba(24,16,34,0.95); color: #eee; border: 2px solid #d9a0ff; border-radius: 8px; padding: 8px 12px;
+            font: 14px/1.45 "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; box-shadow: 0 0 14px rgba(217,160,255,0.5); }
+  #tutbox .who { font-weight: bold; color: #d9a0ff; margin-bottom: 3px; } #tutbox .n { color: #889; font-weight: normal; font-size: 11px; }
+  #tutbox button { margin-top: 6px; font-size: 11px; }
+  #tutframe { position: fixed; display: none; z-index: 14; pointer-events: none; border: 3px solid #ffd24a; border-radius: 8px; animation: tutPulse 0.9s ease-in-out infinite; }
+  @keyframes tutPulse { 0%, 100% { box-shadow: 0 0 4px 1px rgba(255,210,74,0.5); opacity: 0.75; } 50% { box-shadow: 0 0 18px 6px rgba(255,210,74,0.95); opacity: 1; } }
   #shop.glow #cards .card:not(.empty) { animation: stancePulse 1s ease-in-out infinite; }
   #incb { font-size: 11px; color: #ccd; }
   /* meta screens (menus before and after a run) */
@@ -392,22 +398,23 @@
   </div>
 </template>
 
-<script src="src/i18n.js?v=v0.19"></script>
-<script src="src/config.js?v=v0.19"></script>
-<script src="src/meta.js?v=v0.19"></script>
-<script src="src/state.js?v=v0.19"></script>
-<script src="src/map.js?v=v0.19"></script>
-<script src="src/heroes.js?v=v0.19"></script>
-<script src="src/items.js?v=v0.19"></script>
-<script src="src/units.js?v=v0.19"></script>
-<script src="src/slots.js?v=v0.19"></script>
-<script src="src/render.js?v=v0.19"></script>
-<script src="src/sprites.js?v=v0.19"></script>
-<script src="src/ui.js?v=v0.19"></script>
-<script src="src/input.js?v=v0.19"></script>
-<script src="src/menus.js?v=v0.19"></script>
-<script src="src/guide.js?v=v0.19"></script>
-<script src="src/main.js?v=v0.19"></script>
-<script src="src/autotest.js?v=v0.19"></script>
+<script src="src/i18n.js?v=v0.20"></script>
+<script src="src/config.js?v=v0.20"></script>
+<script src="src/meta.js?v=v0.20"></script>
+<script src="src/state.js?v=v0.20"></script>
+<script src="src/map.js?v=v0.20"></script>
+<script src="src/heroes.js?v=v0.20"></script>
+<script src="src/items.js?v=v0.20"></script>
+<script src="src/units.js?v=v0.20"></script>
+<script src="src/slots.js?v=v0.20"></script>
+<script src="src/render.js?v=v0.20"></script>
+<script src="src/sprites.js?v=v0.20"></script>
+<script src="src/ui.js?v=v0.20"></script>
+<script src="src/input.js?v=v0.20"></script>
+<script src="src/menus.js?v=v0.20"></script>
+<script src="src/guide.js?v=v0.20"></script>
+<script src="src/tutorial.js?v=v0.20"></script>
+<script src="src/main.js?v=v0.20"></script>
+<script src="src/autotest.js?v=v0.20"></script>
 </body>
 </html>

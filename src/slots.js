@@ -42,6 +42,7 @@ function addTrait(u, k) { if (!u.traits) u.traits = []; if (!u.traits.includes(k
 
 // ---------------- 1) the slot ----------------
 function spinBoard(b) {
+  if (b.forceGrid) { const grid = b.forceGrid; b.forceGrid = null; return { grid, lines: SLOT_LINES.filter(l => grid[l[0]] === grid[l[1]] && grid[l[1]] === grid[l[2]]) }; } // v0.20 tutorial
   const bias = b.bias && b.bias.n > 0 ? b.bias.sym : null;
   const tot = SYM_KEYS.length - 1 + (bias ? SLOT_FEED_WEIGHT : 1);
   const grid = [];

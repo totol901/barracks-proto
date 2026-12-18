@@ -8,7 +8,7 @@ let storageOk = true, save;
 function freshSave() {
   const owned = {};
   for (const c of START_CHARS) owned[c] = { lvl: 1, bt: 0 };
-  return { v: 1, crystals: 0, owned, deck: START_CHARS.slice(), up: { power: 0, spawn: 0, vat: 0 }, maxTier: 1, cleared: [], runs: 0, map: { owned: [HOME_REGION], intro: false, ended: false }, unlock: 0, hints: [] };
+  return { v: 1, crystals: 0, owned, deck: START_CHARS.slice(), up: { power: 0, spawn: 0, vat: 0 }, maxTier: 1, cleared: [], runs: 0, map: { owned: [HOME_REGION], intro: false, ended: false }, unlock: 0, hints: [], tutorial: false };
 }
 // fill in anything missing or broken, so old or hand-edited saves still load
 function sanitizeSave(s) {
@@ -30,6 +30,7 @@ function sanitizeSave(s) {
   // v0.19 progressive unlock: never below what the owned regions give (old saves that own 2+ lands see everything); seen hints
   out.unlock = Math.max(Math.min(UNLOCK_ALL, Math.max(0, Math.floor(+s.unlock) || 0)), Math.min(UNLOCK_ALL, ow.length));
   out.hints = (Array.isArray(s.hints) ? s.hints : []).filter((h, i, a) => HINT_IDS.includes(h) && a.indexOf(h) === i);
+  out.tutorial = !!s.tutorial || out.runs > 0 || ow.length > 0; // v0.20: older saves already know the game
   if (s.lang === 'en' || s.lang === 'ko') out.lang = s.lang; // v0.18 language choice (see src/i18n.js)
   return out;
 }
@@ -107,6 +108,7 @@ function runRewards(win, progress, secs, tier) {
 }
 let runTier = 1, lastResult = null;
 function endRun(win) {
+  if (tut) return tutEnd(win); // v0.20 tutorial: no rewards
   if (runRewarded) return lastResult;
   runRewarded = true;
   // the vats the enemy started with: damage dealt, a captured one counts in full

@@ -655,6 +655,11 @@ if (location.hash === '#langscan') {
    save.owned={};for(const c of CHAR_KEYS)save.owned[c]={lvl:3,bt:2};save.crystals=999;save.map.intro=true;
    for(const scr of['menu','tiers','intro','collection','deck','upgrades','map','ending']){if(scr==='map'){metaAction('map');}else showMeta(scr);domScan(scr);for(let r=0;r<REGIONS.length;r++){mapSel=r;if(scr==='map'){renderMeta();domScan('map'+r);}}}
    metaAction('reset');domScan('reset1');confirmReset=false;
+   showMeta('tutoffer');domScan('tutoffer');startTutorial();domScan('tut0'); // v0.20: play the tutorial through by its own actions
+   for(let t=0;t<30*300&&tut&&tut.endAt==null;t++){const s=tut.step,v=barracks[0];
+     if(s===0)tutClick(v.x,v.y);if(s===2||s===3)buyHero(0);if(s===4&&tut.hero)selectHero(tut.hero);if(s===5)clickTile(v.x+4,v.y);if(s===6)heroesToAuto();if(s===8&&tut.house)feedHouse(tut.house);
+     if(!tut.hold&&!gameOver)update(1/30);rt+=1/30;tickTutorial(1/30);if(tut&&tut.step!==s)domScan('tut'+tut.step);for(const e of effects)note('fx',e.text||e.label);}
+   const tutStep=tut?tut.step:-1;rt+=3;tickTutorial(0);if(metaScreen!=='tutdone')__hits.add('TUTORIAL STUCK at step '+(tutStep+1)+' time '+Math.round(time));domScan('tutdone');
    save.unlock=2;startRun(0,2);
    for(let t=0;t<30*60;t++){if(gold>=HERO_COST+2){const i=shop.findIndex(Boolean);if(i>=0)buyHero(i);else reroll();}update(1/30);
      for(const e of effects)note('fx',e.text||e.label||e.lvText);
