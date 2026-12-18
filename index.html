@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>배럭의 비밀 - 배럭 프로토</title>
 <style>
   body { margin: 0; background: #1b1d22; color: #ddd; font: 13px/1.4 "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; display: flex; align-items: flex-start; gap: 14px; padding: 14px; word-break: keep-all; overflow-wrap: anywhere; }
@@ -122,6 +123,46 @@
   #housemenu { position: fixed; display: none; z-index: 16; width: 220px; background: rgba(22,18,32,0.97); border: 1px solid #b07aff; border-radius: 6px; padding: 7px 9px; font-size: 12px; color: #dde; }
   #housemenu button { margin: 6px 0 4px; width: 100%; background: #3a2858; color: #fff; border: 1px solid #b07aff; border-radius: 4px; padding: 5px; cursor: pointer; font: bold 13px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
   #housemenu button:hover { background: #4d3478; } #housemenu .hs { font-size: 11px; color: #aab; }
+  /* v0.22 phones (src/mobile.js sets body.mobile): canvas fills the top, a compact bottom bar, the full HUD as a drawer */
+  html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
+  #mbar, #rotate { display: none; }
+  body.mobile { position: fixed; inset: 0; overflow: hidden; padding: 0; gap: 0; display: block; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  body.mobile canvas { position: absolute; border: 0; transform-origin: 0 0; touch-action: none; cursor: default; }
+  body.mobile #hud { display: none; }
+  body.mobile.drawer #hud { display: block; position: fixed; left: 0; right: 0; top: 0; bottom: 60px; width: auto; overflow-y: auto; padding: 10px 14px; background: rgba(20,22,28,0.97); z-index: 13; box-sizing: border-box; touch-action: pan-y; }
+  body.mobile.drawer #hud .legend { font-size: 13px; }
+  body.mobile #roster { max-height: none; }
+  body.mobile #roster .row { min-height: 40px; font-size: 13px; grid-template-columns: 34px 1fr 1fr 56px 44px; }
+  body.mobile #roster .am { padding: 9px 2px; font-size: 12px; }
+  body.mobile .hslot { height: 48px; font-size: 15px; line-height: 20px; }
+  body.mobile #retreat, body.mobile #sellsel { min-height: 40px; font-size: 13px; }
+  body.mobile #mbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; height: 60px; box-sizing: border-box; padding: 4px max(6px, env(safe-area-inset-right)) 4px max(6px, env(safe-area-inset-left)); gap: 5px; align-items: stretch;
+                      background: #15171c; border-top: 1px solid #3a3e48; z-index: 14; touch-action: none; }
+  #mstat { display: flex; flex-direction: column; justify-content: center; min-width: 58px; font-size: 11px; color: #ccd; white-space: nowrap; }
+  #mgold { color: #ffd24a; font-size: 18px; } #mgold::before { content: "\25CF "; font-size: 12px; }
+  #mshop { flex: 1; display: flex; min-width: 0; }
+  body.mobile #shop { margin: 0; flex: 1; display: flex; gap: 5px; min-width: 0; }
+  body.mobile #shop .head { display: none; }
+  body.mobile #cards { flex: 1; gap: 5px; }
+  body.mobile .card { min-width: 44px; min-height: 50px; padding: 2px 0; display: flex; flex-direction: column; justify-content: center; }
+  body.mobile .card .l { font-size: 18px; } body.mobile .card .k { display: none; } body.mobile .card .p { font-size: 9px; }
+  body.mobile #reroll { margin: 0; width: 62px; font-size: 11px; } body.mobile #reroll kbd { display: none; }
+  .mbtn { min-width: 48px; background: #2d3240; color: #eee; border: 1px solid #5a6070; border-radius: 6px; font: bold 15px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; padding: 0 6px; }
+  .mbtn:active { background: #3a3520; border-color: #ffd24a; }
+  #mauto { color: #9f9; border-color: #4a7; background: #1d3324; }
+  #mskill.ready { color: #ffd24a; border-color: #ffd24a; }
+  body.mobile.drawer #mdrawer { background: #3a3520; border-color: #ffd24a; }
+  body.mobile #metabox { width: auto; max-width: calc(100vw - 16px); margin: 8px; padding: 10px 12px 14px; box-sizing: border-box; }
+  body.mobile #meta { touch-action: pan-y; }
+  body.mobile .mb { min-height: 44px; } body.mobile .mb.small { min-height: 38px; padding: 6px 12px; font-size: 13px; }
+  body.mobile .mb.big { width: auto; min-width: 280px; }
+  body.mobile #lvpick { left: 2vw !important; right: 2vw; width: auto; top: 8px !important; }
+  body.mobile #lvpick .lvcard { min-height: 80px; }
+  body.mobile #tutbox { max-width: min(420px, 60vw); font-size: 13px; padding: 6px 10px; }
+  body.mobile #tutbox button { min-height: 36px; }
+  body.mobile #housemenu button { min-height: 44px; }
+  body.mobile #guidehint { font-size: 12px; max-width: 200px; }
+  body.mobile.portrait #rotate { display: flex; position: fixed; inset: 0; z-index: 100; background: #101217; color: #fff; align-items: center; justify-content: center; text-align: center; font: bold 22px/1.6 "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
 </style>
 </head>
 <body>
@@ -329,22 +370,23 @@
   </div>
 </template>
 
-<script src="src/i18n.js?v=v0.21.1"></script>
-<script src="src/config.js?v=v0.21.1"></script>
-<script src="src/meta.js?v=v0.21.1"></script>
-<script src="src/state.js?v=v0.21.1"></script>
-<script src="src/map.js?v=v0.21.1"></script>
-<script src="src/heroes.js?v=v0.21.1"></script>
-<script src="src/units.js?v=v0.21.1"></script>
-<script src="src/slots.js?v=v0.21.1"></script>
-<script src="src/render.js?v=v0.21.1"></script>
-<script src="src/sprites.js?v=v0.21.1"></script>
-<script src="src/ui.js?v=v0.21.1"></script>
-<script src="src/input.js?v=v0.21.1"></script>
-<script src="src/menus.js?v=v0.21.1"></script>
-<script src="src/guide.js?v=v0.21.1"></script>
-<script src="src/tutorial.js?v=v0.21.1"></script>
-<script src="src/main.js?v=v0.21.1"></script>
-<script src="src/autotest.js?v=v0.21.1"></script>
+<script src="src/i18n.js?v=v0.22"></script>
+<script src="src/config.js?v=v0.22"></script>
+<script src="src/meta.js?v=v0.22"></script>
+<script src="src/state.js?v=v0.22"></script>
+<script src="src/map.js?v=v0.22"></script>
+<script src="src/heroes.js?v=v0.22"></script>
+<script src="src/units.js?v=v0.22"></script>
+<script src="src/slots.js?v=v0.22"></script>
+<script src="src/render.js?v=v0.22"></script>
+<script src="src/sprites.js?v=v0.22"></script>
+<script src="src/ui.js?v=v0.22"></script>
+<script src="src/input.js?v=v0.22"></script>
+<script src="src/menus.js?v=v0.22"></script>
+<script src="src/guide.js?v=v0.22"></script>
+<script src="src/tutorial.js?v=v0.22"></script>
+<script src="src/mobile.js?v=v0.22"></script>
+<script src="src/main.js?v=v0.22"></script>
+<script src="src/autotest.js?v=v0.22"></script>
 </body>
 </html>

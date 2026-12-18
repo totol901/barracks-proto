@@ -3,7 +3,7 @@
 // Classic script: shares the global scope with the other src/ files; index.html loads them in order.
 
 // game version: bump this, add a CHANGELOG.md section, and tag the commit (see README, 버전)
-const GAME_VERSION = 'v0.21.1';
+const GAME_VERSION = 'v0.22';
 // self-test errors go to the page title so a headless run can read them
 if (location.hash.startsWith('#autotest')) window.addEventListener('error', e => { document.title = 'AUTOTEST FAIL ' + e.message + ' @line ' + e.lineno; });
 
@@ -180,9 +180,11 @@ const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 // fit the diamond map: left/right corners, room above for the highest tiles and sprites, walls below
 const ISO_PAD = 10;
-canvas.width = Math.ceil((COLS + ROWS) * ISO_W / 2 + 2 * ISO_PAD);
+const CW = Math.ceil((COLS + ROWS) * ISO_W / 2 + 2 * ISO_PAD); // logical canvas size; the backing store is CW*VIEW_K (src/mobile.js)
 const ISO_OX = ISO_PAD + ROWS * ISO_W / 2, ISO_OY = ISO_PAD + ISO_H / 2 + MAX_HEIGHT * ISO_STEP + 30;
-canvas.height = Math.ceil(ISO_OY + (COLS + ROWS - 1) * ISO_H / 2 + 0.7 * ISO_STEP + ISO_PAD + 4);
+const CH = Math.ceil(ISO_OY + (COLS + ROWS - 1) * ISO_H / 2 + 0.7 * ISO_STEP + ISO_PAD + 4);
+let VIEW_K = 1; // backing pixels per logical px (css scale x devicePixelRatio), set by fitCanvas()
+canvas.width = CW; canvas.height = CH;
 
 const rSet = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; }; // legend numbers (a missing span is fine)
 rSet('r-spawn', SPAWN_INTERVAL);

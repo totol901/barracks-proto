@@ -17,7 +17,7 @@ function drawHover() {
   const fi = my * COLS + mx;
   const label = L('높이 ', 'Height ') + hh + (houseAt(mx, my) ? L(' \u00b7 집', ' \u00b7 house') : tileKind[fi] === FIELD ? L(' \u00b7 밭', ' \u00b7 field') : '') + (h && !aiming ? L('  사거리 ', '  range ') + rangeAt(h, mx, my, mx, my) + (hh > 0 ? '+' : '') : '');
   ctx.font = 'bold 11px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-  const w = ctx.measureText(label).width + 6, [tx, ty] = P(mx, my, hh), lx = Math.max(0, Math.min(canvas.width - w, tx - w / 2)), ly = Math.max(0, ty + ISO_H / 2 + 3);
+  const w = ctx.measureText(label).width + 6, [tx, ty] = P(mx, my, hh), lx = Math.max(0, Math.min(CW - w, tx - w / 2)), ly = Math.max(0, ty + ISO_H / 2 + 3);
   ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(lx, ly, w, 14);
   ctx.fillStyle = '#fff'; ctx.fillText(label, lx + 3, ly + 1.5);
   ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
@@ -215,6 +215,7 @@ function hoverTarget(px, py) {
 }
 function updateTip() {
   let html = '';
+  if (touchUI && !touchTip) { tipEl.style.display = 'none'; return; } // v0.22: on touch screens tooltips come from a long press only
   if (hoverCard !== null && shop[hoverCard]) html = cardTip(shop[hoverCard]);
   else if (mouseTile && mouseTile.px !== undefined && !boxing && !dragHero && !dragFlag) html = hoverTarget(mouseTile.px, mouseTile.py);
   if (!html || !mouseClient) { tipEl.style.display = 'none'; return; }

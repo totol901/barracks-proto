@@ -78,8 +78,8 @@ function heroAtPoint(px, py) {
 
 function eventTile(e) {
   const r = canvas.getBoundingClientRect();
-  const px = (e.clientX - r.left) * canvas.width / r.width;
-  const py = (e.clientY - r.top) * canvas.height / r.height;
+  const px = (e.clientX - r.left) * CW / r.width;
+  const py = (e.clientY - r.top) * CH / r.height;
   return { px, py, ...pickTile(px, py) };
 }
 
@@ -112,7 +112,8 @@ function clickTile(x, y) {
 }
 
 canvas.addEventListener('contextmenu', e => e.preventDefault());
-canvas.addEventListener('mousedown', e => {
+// named so src/mobile.js can feed touches through the same paths
+function onCanvasDown(e) {
   const t = eventTile(e);
   if (!inBounds(t.x, t.y) || gameOver) return;
   if (e.button !== 0) return;
@@ -122,25 +123,28 @@ canvas.addEventListener('mousedown', e => {
     dragFlag = b; heroBarracks = b.id; return;
   }
   press = t; boxing = false; mouseAt = t;
-});
-canvas.addEventListener('mousemove', e => {
+}
+canvas.addEventListener('mousedown', onCanvasDown);
+function onCanvasMove(e) {
   const t = eventTile(e);
   mouseTile = t;
   if (!dragFlag) return;
   if (inBounds(t.x, t.y)) dragFlag.flag = { x: t.x, y: t.y };
-});
+}
+canvas.addEventListener('mousemove', onCanvasMove);
 canvas.addEventListener('mouseleave', () => { mouseTile = null; });
-window.addEventListener('mousemove', e => {
+function onWinMove(e) {
   mouseClient = { x: e.clientX, y: e.clientY };
   if (press) {
     const t = eventTile(e);
-    mouseAt = { px: Math.max(0, Math.min(canvas.width, t.px)), py: Math.max(0, Math.min(canvas.height, t.py)) };
+    mouseAt = { px: Math.max(0, Math.min(CW, t.px)), py: Math.max(0, Math.min(CH, t.py)) };
     if (!boxing && Math.hypot(t.px - press.px, t.py - press.py) > BOX_DRAG_PX) boxing = true;
   }
   if (!dragHero) return;
   ghost.style.display = 'block'; ghost.style.left = (e.clientX - 12) + 'px'; ghost.style.top = (e.clientY - 12) + 'px';
-});
-window.addEventListener('mouseup', e => {
+}
+window.addEventListener('mousemove', onWinMove);
+function onWinUp(e) {
   dragFlag = null;
   if (press && e.button === 0) {
     const p = press; press = null;
@@ -157,7 +161,8 @@ window.addEventListener('mouseup', e => {
       if (b) deployHero(PLAYER, i, b); else notify(L('내 솥으로 끌어다 놓으세요', 'Drag it onto your cauldron'));
     } else if (Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y) < 5) deployHero(PLAYER, i, heroSpawnBarracks());
   }
-});
+}
+window.addEventListener('mouseup', onWinUp);
 window.addEventListener('keydown', e => {
   if (metaScreen) { if (e.code === 'Escape' && metaScreen !== 'menu') showMeta('menu'); return; }
   if (lvPick && /^Digit[1-3]$/.test(e.code)) { choosePick(+e.code[5] - 1); return; }

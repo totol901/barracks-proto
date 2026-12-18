@@ -156,7 +156,7 @@ function tickTutorial(dt) {
   if (S && S.el) { const e = S.el(); if (e && e.offsetParent) { const q = e.getBoundingClientRect(); fr = { x: q.left - 5, y: q.top - 5, w: q.width + 10, h: q.height + 10 }; } }
   else if (S && S.tile) {
     const t = S.tile();
-    if (t) { const k = r.width / canvas.width, [X, Y] = P(t.x, t.y), s = 64 * k; fr = { x: r.left + X * k - s / 2, y: r.top + (Y - S.up) * k - s / 2, w: s, h: s }; }
+    if (t) { const k = r.width / CW, [X, Y] = P(t.x, t.y), s = 64 * k; fr = { x: r.left + X * k - s / 2, y: r.top + (Y - S.up) * k - s / 2, w: s, h: s }; }
   }
   if (!fr) { tutFrame.style.display = 'none'; return; }
   Object.assign(tutFrame.style, { display: 'block', left: fr.x + 'px', top: fr.y + 'px', width: fr.w + 'px', height: fr.h + 'px' });

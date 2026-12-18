@@ -41,7 +41,7 @@ function drawGoal() {
   const left = barracks.filter(b => b.alive && b.side === ENEMY);
   const txt = L('적 솥을 모두 부숴라 (남은 솥 ' + left.length + ')', 'Destroy every enemy cauldron (' + left.length + ' left)');
   ctx.font = 'bold 15px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const w = ctx.measureText(txt).width + 24, x = canvas.width / 2;
+  const w = ctx.measureText(txt).width + 24, x = CW / 2;
   ctx.fillStyle = 'rgba(40,12,12,0.85)'; ctx.fillRect(x - w / 2, 4, w, 24);
   ctx.strokeStyle = '#ff8866'; ctx.lineWidth = 1.5; ctx.strokeRect(x - w / 2, 4, w, 24); ctx.lineWidth = 1;
   ctx.fillStyle = '#ffd9c8'; ctx.fillText(txt, x, 16.5);
@@ -102,12 +102,13 @@ function tickGuide(dt) {
   let x, y;
   if (H.tile) {
     const t = H.tile(); if (!t) { hintEl.style.display = 'none'; return; }
-    const r = canvas.getBoundingClientRect(), k = r.width / canvas.width, [X, Y] = P(t.x, t.y);
+    const r = canvas.getBoundingClientRect(), k = r.width / CW, [X, Y] = P(t.x, t.y);
     x = r.left + X * k - hintEl.offsetWidth / 2; y = r.top + (Y - t.up) * k - hintEl.offsetHeight;
   } else {
     const e = H.el(); if (!e || !e.offsetParent && e !== lvEl) { hintEl.style.display = 'none'; return; }
     const r = e.getBoundingClientRect();
-    if (H.below) { x = r.left + r.width / 2 - hintEl.offsetWidth / 2; y = r.bottom + 8; }
+    if (mobile && r.top > innerHeight / 2) { x = r.left + r.width / 2 - hintEl.offsetWidth / 2; y = r.top - hintEl.offsetHeight - 8; } // phone bottom bar: above it
+    else if (H.below) { x = r.left + r.width / 2 - hintEl.offsetWidth / 2; y = r.bottom + 8; }
     else { x = r.left - hintEl.offsetWidth - 12; y = r.top + r.height / 2 - hintEl.offsetHeight / 2; }
   }
   hintEl.style.left = Math.max(4, x) + 'px'; hintEl.style.top = Math.max(4, y) + 'px';

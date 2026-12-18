@@ -260,7 +260,7 @@ window.addEventListener('mousedown', e => { if (hmHouse && !hmEl.contains(e.targ
 // the 3x3 board above a vat: rolls for SLOT_ROLL s, then shows the result with the winning lines
 function drawSlot(e) {
   const age = e.max - e.t, rolling = age < SLOT_ROLL, [X, Y] = P(e.x, e.y), cs = 13, w = cs * 3 + 6;
-  const x0 = Math.max(4, Math.min(canvas.width - w - 4, X - w / 2)), y0 = Math.max(4, Y - 72);
+  const x0 = Math.max(4, Math.min(CW - w - 4, X - w / 2)), y0 = Math.max(4, Y - 72);
   ctx.globalAlpha = Math.min(1, e.t * 3);
   ctx.fillStyle = 'rgba(20,14,30,0.9)'; ctx.strokeStyle = e.jackpot && !rolling ? '#ffe680' : e.side === PLAYER ? '#7fb4ff' : '#ff8a8a'; ctx.lineWidth = e.jackpot && !rolling ? 2.5 : 1.5;
   roundRectPath(x0, y0, w, w, 4); ctx.fill(); ctx.stroke(); ctx.lineWidth = 1;

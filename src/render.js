@@ -105,12 +105,13 @@ function fillTiles(inSet, fill, stroke) {
 }
 
 function draw() {
+  ctx.setTransform(VIEW_K, 0, 0, VIEW_K, 0, 0); // logical px -> backing px (devicePixelRatio, phone fit)
   ctx.save();
   if (shakeT > 0) { // screen shake (real time, so it also settles while paused)
     const a = shakeAmp * Math.min(1, shakeT / 0.3);
     ctx.translate(Math.sin(rt * 97) * a, Math.cos(rt * 83) * a);
   }
-  ctx.fillStyle = '#0d0f14'; ctx.fillRect(-20, -20, canvas.width + 40, canvas.height + 40);
+  ctx.fillStyle = '#0d0f14'; ctx.fillRect(-20, -20, CW + 40, CH + 40);
   ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
   // tiles back to front (by x + y) so nearer, higher tiles cover the walls behind them
   for (let d = 0; d <= COLS + ROWS - 2; d++) for (let x = Math.max(0, d - ROWS + 1); x <= Math.min(COLS - 1, d); x++) drawTile(x, d - x);
@@ -198,7 +199,7 @@ function draw() {
       ctx.globalAlpha = Math.min(1, e.t * 2);
       ctx.fillStyle = e.color || '#fff'; ctx.font = 'bold ' + (e.small ? 10 : 13) + 'px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.strokeStyle = '#000'; ctx.lineWidth = e.small ? 2.5 : 3;
-      const tx = Math.max(e.small ? 20 : 50, Math.min(canvas.width - (e.small ? 20 : 50), ex)), ty = Math.max(10, ey - TILE * ((e.rise !== undefined ? e.rise : 0.7) + k * 0.6));
+      const tx = Math.max(e.small ? 20 : 50, Math.min(CW - (e.small ? 20 : 50), ex)), ty = Math.max(10, ey - TILE * ((e.rise !== undefined ? e.rise : 0.7) + k * 0.6));
       ctx.strokeText(e.text, tx, ty); ctx.fillText(e.text, tx, ty);
       ctx.lineWidth = 1; ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
     } else if (e.heroMerge) {
@@ -216,7 +217,7 @@ function draw() {
       }
       ctx.lineWidth = 1;
       ctx.fillStyle = '#ffd24a'; ctx.font = 'bold 18px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(e.lvText || '\u2605'.repeat(e.star) + L(' 합체', ' Merge'), Math.max(60, Math.min(canvas.width - 60, ex)), Math.max(12, ey - TILE * (0.9 + k * 0.6)));
+      ctx.fillText(e.lvText || '\u2605'.repeat(e.star) + L(' 합체', ' Merge'), Math.max(60, Math.min(CW - 60, ex)), Math.max(12, ey - TILE * (0.9 + k * 0.6)));
       ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
     } else if (e.blast) {
       ctx.globalAlpha = Math.min(0.6, e.t * 2);
@@ -240,20 +241,20 @@ function draw() {
     ctx.strokeRect(press.px + 0.5, press.py + 0.5, mouseAt.px - press.px, mouseAt.py - press.py); ctx.setLineDash([]);
   }
   ctx.restore();
-  if (flashT > 0) { ctx.fillStyle = 'rgba(255,240,190,' + (flashT / 0.25 * 0.45) + ')'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+  if (flashT > 0) { ctx.fillStyle = 'rgba(255,240,190,' + (flashT / 0.25 * 0.45) + ')'; ctx.fillRect(0, 0, CW, CH); }
   if (speed > 1 && !paused && !gameOver) {
-    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(canvas.width - 44, 4, 40, 18);
+    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(CW - 44, 4, 40, 18);
     ctx.fillStyle = '#ffe066'; ctx.font = 'bold 12px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(speed + L('배 \u25B6\u25B6', 'x \u25B6\u25B6'), canvas.width - 24, 13); ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
+    ctx.fillText(speed + L('배 \u25B6\u25B6', 'x \u25B6\u25B6'), CW - 24, 13); ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
   }
   if (paused || gameOver) {
     ctx.fillStyle = 'rgba(0,0,0,0.45)';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, CW, CH);
     ctx.fillStyle = '#fff'; ctx.font = 'bold 32px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const msg = gameOver === 'win' ? L('승리', 'Victory') : gameOver === 'lose' ? L('패배', 'Defeat') : L('일시정지', 'Paused');
-    ctx.fillText(msg, canvas.width / 2, canvas.height / 2 - 10);
+    ctx.fillText(msg, CW / 2, CH / 2 - 10);
     ctx.font = '14px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
-    ctx.fillText(gameOver ? L('곧 보상 화면 (R로 건너뛰기)', 'Rewards coming (R to skip)') : L('Space로 계속 (명령은 그대로 됩니다)', 'Space to resume (orders still work)'), canvas.width / 2, canvas.height / 2 + 22);
+    ctx.fillText(gameOver ? L('곧 보상 화면 (R로 건너뛰기)', 'Rewards coming (R to skip)') : L('Space로 계속 (명령은 그대로 됩니다)', 'Space to resume (orders still work)'), CW / 2, CH / 2 + 22);
   }
 }
 

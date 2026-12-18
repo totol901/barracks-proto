@@ -251,7 +251,7 @@ function drawVat(b) {
 function drawVersion() {
   if (metaScreen) return;
   ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
-  ctx.fillStyle = 'rgba(200,200,220,0.55)'; ctx.fillText(GAME_VERSION, canvas.width - 6, canvas.height - 4);
+  ctx.fillStyle = 'rgba(200,200,220,0.55)'; ctx.fillText(GAME_VERSION, CW - 6, CH - 4);
 }
 // "골드 부족": this vat or house is waiting for gold to pay its next slime
 function brokeTag(X, Y) {
