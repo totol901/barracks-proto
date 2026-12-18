@@ -127,6 +127,18 @@
   .pull .tag { font-weight: bold; font-size: 13px; }
   .uprow { display: grid; grid-template-columns: 150px 70px 1fr 140px; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid #2c2f36; }
   .note { color: #889; font-size: 11px; }
+  /* v0.17 level-up pick and house menu */
+  #lvpick { position: fixed; width: 460px; display: none; z-index: 15; background: rgba(22,18,32,0.96); border: 2px solid #ffd24a; border-radius: 8px; padding: 10px 12px; box-shadow: 0 0 24px rgba(255,210,74,0.35); }
+  #lvpick .lvh { font-size: 15px; color: #fff; margin-bottom: 8px; } #lvpick .lvk { font-size: 11px; color: #99a; }
+  #lvpick .lvc { display: flex; gap: 8px; }
+  #lvpick .lvcard { flex: 1; min-height: 64px; background: #2a2e38; border: 1px solid #5a6070; border-radius: 6px; padding: 8px; cursor: pointer; font-size: 13px; color: #eee; position: relative; user-select: none; }
+  #lvpick .lvcard:hover { border-color: #ffd24a; background: #3a3520; }
+  #lvpick .lvcard.rare { border-color: #b07aff; background: #2c2440; }
+  #lvpick .lvcard .n { display: block; color: #ffd24a; font-weight: bold; font-size: 12px; } #lvpick .lvcard .r { position: absolute; top: 6px; right: 8px; font-size: 10px; color: #d9a0ff; }
+  #lvpick .lvt { margin-top: 6px; font-size: 11px; color: #aab; text-align: right; }
+  #housemenu { position: fixed; display: none; z-index: 16; width: 220px; background: rgba(22,18,32,0.97); border: 1px solid #b07aff; border-radius: 6px; padding: 7px 9px; font-size: 12px; color: #dde; }
+  #housemenu button { margin: 6px 0 4px; width: 100%; background: #3a2858; color: #fff; border: 1px solid #b07aff; border-radius: 4px; padding: 5px; cursor: pointer; font: bold 13px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
+  #housemenu button:hover { background: #4d3478; } #housemenu .hs { font-size: 11px; color: #aab; }
 </style>
 </head>
 <body>
@@ -254,19 +266,20 @@
   </div>
 </div>
 
-<script src="src/config.js?v=v0.16"></script>
-<script src="src/meta.js?v=v0.16"></script>
-<script src="src/state.js?v=v0.16"></script>
-<script src="src/map.js?v=v0.16"></script>
-<script src="src/heroes.js?v=v0.16"></script>
-<script src="src/items.js?v=v0.16"></script>
-<script src="src/units.js?v=v0.16"></script>
-<script src="src/render.js?v=v0.16"></script>
-<script src="src/sprites.js?v=v0.16"></script>
-<script src="src/ui.js?v=v0.16"></script>
-<script src="src/input.js?v=v0.16"></script>
-<script src="src/menus.js?v=v0.16"></script>
-<script src="src/main.js?v=v0.16"></script>
-<script src="src/autotest.js?v=v0.16"></script>
+<script src="src/config.js?v=v0.17"></script>
+<script src="src/meta.js?v=v0.17"></script>
+<script src="src/state.js?v=v0.17"></script>
+<script src="src/map.js?v=v0.17"></script>
+<script src="src/heroes.js?v=v0.17"></script>
+<script src="src/items.js?v=v0.17"></script>
+<script src="src/units.js?v=v0.17"></script>
+<script src="src/slots.js?v=v0.17"></script>
+<script src="src/render.js?v=v0.17"></script>
+<script src="src/sprites.js?v=v0.17"></script>
+<script src="src/ui.js?v=v0.17"></script>
+<script src="src/input.js?v=v0.17"></script>
+<script src="src/menus.js?v=v0.17"></script>
+<script src="src/main.js?v=v0.17"></script>
+<script src="src/autotest.js?v=v0.17"></script>
 </body>
 </html>

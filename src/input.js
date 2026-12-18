@@ -128,6 +128,8 @@ function clickTile(x, y) {
     selected.order = { x, y };
     return;
   }
+  const hs = v17 && houseAt(x, y);
+  if (hs && hs.side === PLAYER && hs.sym && !(u && u.isHero)) { openHouseMenu(hs); return; } // v0.17: 솥에 넣기
   if (u) selected = u;
 }
 
@@ -190,6 +192,7 @@ window.addEventListener('mouseup', e => {
 });
 window.addEventListener('keydown', e => {
   if (metaScreen) { if (e.code === 'Escape' && metaScreen !== 'menu') showMeta('menu'); return; }
+  if (lvPick && /^Digit[1-3]$/.test(e.code)) { choosePick(+e.code[5] - 1); return; }
   if (e.code === 'Space') { e.preventDefault(); if (!gameOver) paused = !paused; }
   else if (e.code === 'Escape') { if (aiming) aiming = null; else { selected = null; group = null; } }
   else if (e.code === 'Tab') { e.preventDefault(); if (!gameOver) cycleHero(e.shiftKey ? -1 : 1); }

@@ -4,11 +4,11 @@
 
 // ---------------- heroes ----------------
 const starMult = h => Math.pow(HERO_STAR_MULT, h.star - 1);
-const heroMaxHp = h => HERO_TYPES[h.type].hp * starMult(h) * levelMult(h) * (1 + compCount(h, 'plate') * PLATE_HP + itemCount(h, 'bulwark') * BULWARK_HP);
-const heroDmg = h => HERO_TYPES[h.type].dmg * starMult(h) * levelMult(h) * (1 + compCount(h, 'sword') * SWORD_DMG);
-const heroAtk = h => HERO_TYPES[h.type].atk / (1 + compCount(h, 'bow') * BOW_SPEED) / (hasPassive(h, 'haste') ? 1 + passiveVal(h) : 1);
-const heroMove = h => HERO_TYPES[h.type].move / (hasPassive(h, 'haste') ? 1 + passiveVal(h) / 2 : 1);
-const heroSkillCd = h => HERO_TYPES[h.type].skillCd * Math.max(0.2, 1 - compCount(h, 'staff') * STAFF_CD) * Math.pow(QUICK_CD_MULT, itemCount(h, 'quick'));
+const heroMaxHp = h => HERO_TYPES[h.type].hp * starMult(h) * levelMult(h) * (1 + compCount(h, 'plate') * PLATE_HP + itemCount(h, 'bulwark') * BULWARK_HP) * cardMul(h, 'hp', 0.3);
+const heroDmg = h => HERO_TYPES[h.type].dmg * starMult(h) * levelMult(h) * (1 + compCount(h, 'sword') * SWORD_DMG) * cardMul(h, 'dmg', 0.25);
+const heroAtk = h => HERO_TYPES[h.type].atk / (1 + compCount(h, 'bow') * BOW_SPEED) / (hasPassive(h, 'haste') ? 1 + passiveVal(h) : 1) / cardMul(h, 'atk', 0.3);
+const heroMove = h => HERO_TYPES[h.type].move / (hasPassive(h, 'haste') ? 1 + passiveVal(h) / 2 : 1) / cardMul(h, 'move', 0.25);
+const heroSkillCd = h => HERO_TYPES[h.type].skillCd * Math.max(0.2, 1 - compCount(h, 'staff') * STAFF_CD) * Math.pow(QUICK_CD_MULT, itemCount(h, 'quick')) * Math.pow(0.7, cardN(h, 'cd'));
 const skillPow = h => (1 + compCount(h, 'staff') * STAFF_POWER) * Math.pow(ORB_MULT, itemCount(h, 'orb'));
 const auraRange = h => HERO_AURA_RANGE + itemCount(h, 'horn') * RALLY_AURA_RANGE;
 const barracksAt = (x, y) => barracks.some(b => b.x === x && b.y === y);

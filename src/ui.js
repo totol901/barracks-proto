@@ -98,7 +98,7 @@ function updateHud() {
     return '<div class="row' + (h === selected || (group && group.includes(h)) ? ' sel' : '') + '" data-id="' + h.id + '"><span class="am' + (au ? ' auto' : '') +
       '" data-auto="' + h.id + '" title="' + (au ? '자동: ' + AUTO_WHY_TEXT[h.autoWhy || '대기'] + '. 누르면 수동 (지금 자리를 지킴)' : '수동: 명령받은 곳을 지킴. 누르면 자동 (A 키도 됨)') + '">' +
       (au ? '자동' : '수동') + '</span><span><b style="color:' + CHARS[h.char].color + '">' + HERO_TYPES[h.type].letter +
-      '</b> ' + CHARS[h.char].name + ' <span class="st">' + '\u2605'.repeat(h.star) + '</span></span><span class="hpb"><i style="width:' +
+      '</b> ' + CHARS[h.char].name + ' <span class="st">' + '\u2605'.repeat(h.star) + '</span>' + (h.rlv > 1 ? ' <span style="color:#9cf" title="' + (h.cards || []).map(k => CARDS[k].name).join(', ') + '">Lv' + h.rlv + '</span>' : '') + '</span><span class="hpb"><i style="width:' +
       Math.round(f * 100) + '%;background:' + col + '"></i></span><span>' + h.items.map(miniIcon).join('') + '</span><span class="q' +
       (h.skillCd > 0 ? '' : ' ready') + '">' + cd + '</span></div>';
   }).join('') : '<div class="none">아직 영웅이 없습니다. 아래 상점에서 사세요.</div>';
@@ -201,7 +201,7 @@ function heroTip(h) {
     '\nQ ' + (h.skillCd > 0 ? h.skillCd.toFixed(1) + '초 뒤' : '준비됨') + ' (쿨다운 ' + fmt(heroSkillCd(h)) + '초): ' + SKILL_TEXT[h.type](h) +
     (h.items && h.items.length ? '\n아이템: ' + h.items.map(k => itemDef(k).name).join(', ') : '') +
     (h.side !== PLAYER || !h.mode ? '' : h.mode === 'auto' ? '\n<b style="color:#9f9">자동</b>: ' + AUTO_WHY_TEXT[h.autoWhy || '대기'] + (barracks[h.post] ? ' (' + (barracks[h.post].y < ROWS / 2 ? '위쪽' : '아래쪽') + ' 솥 담당)' : '') + '. 스킬도 스스로 씀'
-      : '\n<b>수동</b>: 명령받은 곳을 지킴. <kbd>A</kbd>로 자동');
+      : '\n<b>수동</b>: 명령받은 곳을 지킴. <kbd>A</kbd>로 자동') + (v17 ? heroCardTip(h) : '');
 }
 function slimeTip(u) {
   const hs = auraHeroes(u), dmg = slimeHitPower(u) * DAMAGE_PER_POWER * auraMult(hs);
@@ -213,11 +213,11 @@ function slimeTip(u) {
     (u.work ? '\n<b style="color:#b8e07a">' + (u.work === 'house' ? '집 짓는 중' : '밭 가는 중') + '</b>: HP가 줄어 몸이 작아집니다' : '') +
     (u.builder ? '\n<b style="color:#ffe8a0">건설꾼</b>: 가까운 집터로 곧장 가서 HP를 들여 집을 짓습니다' : '') +
     (u.clumping ? '\n<b style="color:#ffe8a0">모이는 중</b>: 근처 일꾼과 합쳐 집을 지으려 함' : '') +
-    (u.house ? '\n집에서 태어남' : '');
+    (u.house ? '\n집에서 태어남' : '') + traitTip(u);
 }
 function houseTip(h) {
   const vil = inVillage(h), g = HOUSE_GOLD + (vil ? VILLAGE_GOLD : 0);
-  return '<b>' + sideName(h.side) + ' 집' + (vil ? ' (마을)' : '') + '</b>\nHP ' + Math.ceil(h.hp) + ' / ' + h.maxHp +
+  return '<b>' + sideName(h.side) + ' 집' + (vil ? ' (마을)' : '') + '</b>' + (h.sym ? '\n솥 재료: ' + SYMS[h.sym].icon + ' ' + SYMS[h.sym].name + (h.side === PLAYER ? ' <b style="color:#d9a0ff">(클릭: 솥에 넣기)</b>' : '') : '') + '\nHP ' + Math.ceil(h.hp) + ' / ' + h.maxHp +
     '\n2초마다 +' + g + '골드' + (vil ? ' (마을 보너스 +' + VILLAGE_GOLD + ')' : ' (집 ' + (VILLAGE_MIN + 1) + '채가 ' + VILLAGE_RADIUS + '타일 안에 모이면 마을: +' + VILLAGE_GOLD + ')') +
     '\n다음 슬라임 ' + (h.broke ? '골드 부족: 골드 ' + slimeCost + '이 모이면 바로' : Math.max(0, h.spawnT).toFixed(1) + '초 뒤') + ' (HP ' + HOUSE_SPAWN_POWER * HP_PER_POWER + ', ' + HOUSE_SPAWN_INTERVAL + '초마다, 하나에 ' + slimeCost + '골드)\n' + FIELD_SPROUT_SECS + '초마다 둘레 8칸의 빈 내 땅에 밭이 하나씩 돋아납니다.\n적이 공격해 부술 수 있습니다 (부서지면 밭이 더 돋지 않음).' +
     (h.side === PLAYER ? '\n<i style="color:#d9a0ff">이 집 사람들은 언젠가 모두 솥에 들어갑니다. 본인들만 모릅니다.</i>' : '\n<i style="color:#d9a0ff">저 집 사람들은 적 영주의 솥 재료입니다.</i>');
@@ -241,7 +241,8 @@ function vatTip(b) {
     '\n다음 슬라임 ' + (b.broke ? '골드 부족: 골드 ' + slimeCost + '이 모이면 바로' : Math.max(0, b.spawnT).toFixed(1) + '초 뒤') + ', HP ' + fmt((b.power + bannerBonus(b)) * HP_PER_POWER) + ' (' + +b.interval.toFixed(2) + '초마다, 하나에 ' + slimeCost + '골드)' +
     '\n솥의 땅: ' + pct(groundShare(b)) + (b.blocked ? ' - 막힘: 생산 대신 땅을 한 칸씩 되찾음' : '') +
     (b.capT > 0 ? '\n점령당하는 중: ' + b.capT.toFixed(1) + ' / ' + VAT_CAPTURE_TIME + '초' : '') +
-    (b === heroSpawnBarracks() ? '\n새 영웅이 여기서 나옵니다' : '');
+    (b === heroSpawnBarracks() ? '\n새 영웅이 여기서 나옵니다' : '') +
+    (v17 ? '\n<b style="color:#d9a0ff">솥 슬롯</b>: 슬라임마다 3x3을 돌려 줄이 맞으면 변이' + (b.bias ? '\n다음 ' + b.bias.n + '번: ' + SYMS[b.bias.sym].icon + ' ' + SYMS[b.bias.sym].name + ' 쪽으로 기욺' : '') : '');
 }
 function dropTip(d) {
   const def = itemDef(d.item), left = DROP_DRIFT_DELAY - d.age;

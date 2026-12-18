@@ -11,7 +11,8 @@ function dealDamage(src, t, dmg, reflected) {
   if (t.markT > 0) dmg *= 1 + t.markAmt;                     // Void Mage mark
   if (t.isHouse && t.side === PLAYER && src.side === ENEMY && ruleIs('arson')) dmg *= ARSON_MULT; // 화공 영주
   t.hp -= dmg;
-  if (dmg >= DMG_NUMBER_MIN) { // floating damage number (presentation only)
+  if (v17 && src && src.isHero && cardN(src, 'leech')) heal(src, dmg * 0.1 * cardN(src, 'leech'));
+  if (dmg >= DMG_NUMBER_MIN || (v17 && src && src.isHero && dmg >= 0.5)) { // floating damage number (presentation only)
     const [px, py] = t.isBarracks || t.isHouse ? [t.x, t.y] : unitPos(t);
     effects.push({ dmgNum: Math.round(dmg), x: px, y: py, t: 0.65, max: 0.65, side: t.side, j: (fxSeq++ % 5) - 2 });
   }
@@ -27,11 +28,12 @@ function dealDamage(src, t, dmg, reflected) {
   if (t.isHouse) return;
   if (t.hp > 0) return;
   // a dead slime is worth the power it had at its biggest
-  if (src.side === PLAYER && t.side === ENEMY && !t.isHero) gold += Math.max(1, Math.round(slimePeakPower(t)));
+  if (src.side === PLAYER && t.side === ENEMY && !t.isHero) { const k = Math.max(1, Math.round(slimePeakPower(t))); gold += k; if (v17) effects.push({ text: '+' + k, x: t.x, y: t.y, t: 0.8, max: 0.8, color: '#ffd24a', small: true, rise: 0.2 }); }
   // with the enemy shop on, the enemy earns kill gold by the same rule (it goes to its hero budget at its tier's share)
   if (enemyShop && src.side === ENEMY && t.side === PLAYER && !t.isHero && !t.isBarracks && !t.isHouse) { const k = Math.max(1, Math.round(slimePeakPower(t))); egold += k; eBudget += k * tierShopShare(runTier); }
   if (t.side === ENEMY && (t.isHero || (slimePeakPower(t) >= SOLDIER_DROP_POWER && Math.random() < SOLDIER_DROP_CHANCE))) addDrop(t.x, t.y);
   if (t.isHero && t.side === PLAYER && t.items.length) { for (const k of t.items) addDrop(t.x, t.y, k); t.items = []; }
+  if (v17) { if (!t.isHero) onSlimeDeath(src, t); else if (src && src.isHero && src.hp > 0) heroKill(src, t); }
 }
 
 // heroes whose leader aura covers this soldier
@@ -75,12 +77,13 @@ function attack(u, t) {
     atkCd = heroAtk(u);
   } else {
     const hs = auraHeroes(u);
-    dmg = slimeHitPower(u) * DAMAGE_PER_POWER * auraMult(hs);
+    dmg = slimeHitPower(u) * DAMAGE_PER_POWER * auraMult(hs) * slimeDmgMul(u);
     if (hs.some(h => itemCount(h, 'horn'))) atkCd = ATTACK_INTERVAL / (1 + RALLY_ATK_SPEED);
   }
-  for (let i = 0; i < hits; i++) { dealDamage(u, t, dmg); if (u.isHero && u.char) onHitPassive(u, t, dmg); }
+  for (let i = 0; i < hits; i++) { dealDamage(u, t, dmg); if (u.isHero && u.char) onHitPassive(u, t, dmg); else if (!u.isHero) traitsOnHit(u, t); }
   u.atkCd = atkCd;
   effects.push({ x1: u.x, y1: u.y, x2: t.x, y2: t.y, side: u.side, t: 0.25, w: u.isHero ? hits * 2 : 1 });
+  if (v17 && u.isHero) { cleave(u, t, dmg); return; }
   const splash = u.isHero && HERO_TYPES[u.type].splash;
   if (splash) {
     for (const e of units) if (e !== t && e.side !== u.side && e.hp > 0 && cheb(e.x, e.y, t.x, t.y) <= splash)
@@ -212,6 +215,7 @@ function spawn(b) {
     x: b.x, y: b.y, moving: null, atkCd: 0, home: b.id,
     mode: b.flag && (b.flag.x !== b.x || b.flag.y !== b.y) ? 'rally' : 'march', order: null,
   });
+  if (v17) slotSpawn(b, u);
   markBuilder(b, u);
   units.push(u);
 }
@@ -364,6 +368,7 @@ function mergeUnits() {
     const [keep, gone] = (MODE_RANK[u.mode] > MODE_RANK[k.mode]) ? [u, k] : [k, u];
     // the drawing slides the two slimes together, then jiggles the new one (see drawSlime)
     keep.mergeAt = time; keep.mergeP = [keep.hp, gone.hp];
+    if (v17) mergeTraits(keep, gone);
     keep.hp += gone.hp; // HP adds up; power and body size follow
     keep.peak = Math.max(keep.peak || 0, keep.hp);
     keep.atkCd = Math.min(keep.atkCd, gone.atkCd);
@@ -419,6 +424,7 @@ function update(dt) {
   autoT -= dt;
   if (autoT <= 0) { autoT = AUTO_THINK; planAutoHeroes(PLAYER); if (enemyShop) planAutoHeroes(ENEMY); }
   for (const u of units) if (u.hp > 0) updateUnit(u, dt);
+  if (v17) updateTraits(dt);
   for (const h of units) if (h.hp > 0 && hasPassive(h, 'heal')) // Sun Mage
     for (const f of units) if (f.side === h.side && f.hp > 0 && cheb(f.x, f.y, h.x, h.y) <= HEAL_RANGE) heal(f, passiveVal(h) * starMult(h) * dt);
   for (const b of barracks) if (b.alive && b.hp <= 0) { b.alive = false; b.hp = 0; }

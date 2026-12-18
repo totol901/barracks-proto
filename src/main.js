@@ -8,7 +8,8 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   rt += dt; shakeT = Math.max(0, shakeT - dt); flashT = Math.max(0, flashT - dt); msgT = Math.max(0, msgT - dt);
-  for (let i = 0; i < speed; i++) if (!paused && !gameOver && !metaScreen) update(dt); // 2x = two normal steps per frame
+  tickPick();
+  for (let i = 0; i < speed; i++) if (!paused && !gameOver && !metaScreen && !lvPick) update(dt); // 2x = two normal steps per frame; a level-up pick holds the battle
   if (gameOver && resultAt !== null && rt >= resultAt && !metaScreen) { resultAt = null; showMeta('result'); }
   draw();
   drawVersion();
@@ -23,12 +24,26 @@ if (autotest) { // seeded random so the run is reproducible
   Math.random = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
 }
 
-if (autotest) { storageOk = false; save = freshSave(); startStance = 'off'; startHeroAuto = false; slimeCost = 0; baseGold = 1; enemyShop = false; startCmdLevel = CMD_MAX_LEVEL; } // the self-test never touches the real save; old checks run without work
+if (autotest) { storageOk = false; save = freshSave(); startStance = 'off'; startHeroAuto = false; slimeCost = 0; baseGold = 1; enemyShop = false; startCmdLevel = CMD_MAX_LEVEL; v17 = false; } // the self-test never touches the real save; old checks run without work
 else loadSave();
 reset();
 renderDeckRow();
 
-if (!autotest) {
-  showMeta('menu');
-  requestAnimationFrame(frame);
-}
+// v0.17 screenshots: index.html#shot=1 (slot spins and mutated slimes) or #shot=2 (a level-up pick), after a simulated fight
+const shot = /^#shot=(\d)$/.exec(location.hash);
+if (shot) {
+  lvNoAuto = true;
+  for (let t = 0; t < 30 * 50; t++) {
+    if (gold >= HERO_COST + 2) { const i = shop.findIndex(Boolean); if (i >= 0) buyHero(i); else reroll(); }
+    update(1 / 30);
+    if (shot[1] === '1') lvQueue = [];
+    else if (lvQueue.length && t > 30 * 25) break;
+  }
+  if (shot[1] === '1') {
+    const h = houses.find(o => o.side === PLAYER && o.hp > 0); if (h) feedHouse(h);
+    for (const b of barracks) if (b.alive) { b.bias = b.side === PLAYER ? { sym: 'ember', n: 10 } : b.bias; spawn(b); }
+    for (let t = 0; t < 26; t++) update(1 / 30);
+    lvQueue = []; speed = 0; // frozen for the screenshot (no pause overlay, no pick)
+  }
+} else if (!autotest) showMeta('menu');
+if (!autotest) requestAnimationFrame(frame);

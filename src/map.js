@@ -234,6 +234,7 @@ function makeHouse(side, x, y) {
   const i = y * COLS + x;
   tileKind[i] = PLAIN; tillP[i] = 0; buildP[i] = 0; owner[i] = side; capAt[i] = time;
   const h = { id: nextHouseId++, isHouse: true, side, x, y, hp: HOUSE_HP * HOUSE_START_HP_FRAC, maxHp: HOUSE_HP, spawnT: HOUSE_SPAWN_INTERVAL, sproutT: FIELD_SPROUT_SECS * (ruleIs('harvest') ? HARVEST_MULT : 1), builtAt: time, growT: HOUSE_GROW_TIME };
+  if (v17) h.sym = SYM_KEYS[Math.floor(Math.random() * SYM_KEYS.length)]; // v0.17: what this village adds to the 솥
   houses.push(h);
   effects.push({ burst: true, x, y, t: 0.8, max: 0.8, color: '#ffd24a', colors: ['#ffd24a', SIDE_COLOR[side], '#e8d6a8'], n: 16 });
   effects.push({ text: inVillage(h) ? '마을!' : '집!', x, y, t: 1.3, max: 1.3, color: '#ffe8a0' });
@@ -266,7 +267,7 @@ function enemyBuyHero() {
 // a slime costs slimeCost gold from its side's purse (the enemy pays from egold)
 function paySlime(side) {
   if (side === PLAYER) { if (gold < slimeCost) return false; gold -= slimeCost; }
-  else { if (egold < slimeCost) return false; egold -= slimeCost; }
+  else { const c = slimeCost * (v17 ? ENEMY_HORDE_SPAWN : 1); if (egold < c) return false; egold -= c; } // v0.17: the horde's slimes are half price
   return true;
 }
 // v0.14: a standing house sprouts a field on one free own plain tile among its 8 neighbours every FIELD_SPROUT_SECS
@@ -383,11 +384,11 @@ function fieldTo(gx, gy) {
   return dist;
 }
 
-const baseRange = u => u.isHero ? HERO_TYPES[u.type].range + itemCount(u, 'long') * LONG_SHOT_RANGE : BASE_RANGE;
+const baseRange = u => u.isHero ? HERO_TYPES[u.type].range + itemCount(u, 'long') * LONG_SHOT_RANGE + cardN(u, 'range') : BASE_RANGE;
 // range of unit u if it stood on (fx, fy), against a target on (tx, ty)
 const rangeAt = (u, fx, fy, tx, ty) => baseRange(u) + Math.max(0, heights[fy][fx] - heights[ty][tx]) * RANGE_PER_HEIGHT;
 function rangeOf(u, tx, ty) { return rangeAt(u, u.x, u.y, tx, ty); }
 function unitStepCost(u, ax, ay, bx, by) {
-  if (!u.isHero) return stepCost(ax, ay, bx, by);
+  if (!u.isHero) return stepCost(ax, ay, bx, by) / (u.spdMul || 1);
   return heroMove(u) + Math.max(0, heights[by][bx] - heights[ay][ax]) * UPHILL_DELAY;
 }

@@ -89,6 +89,7 @@ function drawSlime(u) {
   ctx.fillStyle = '#fff'; ctx.fillText(hpTxt, X, ny); ctx.lineWidth = 1;
   ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
   hpBar(X - 10, base - lift - h - 6, 20, u.hp / maxHpOf(u));
+  drawTraits(u, X, base - lift, base - lift - h - 6);
   drawStatus(X + 13, base - lift - h - 4, u);
 }
 

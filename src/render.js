@@ -182,6 +182,7 @@ function draw() {
   for (const e of effects) {
     const [ex, ey] = e.x !== undefined ? P(e.x, e.y) : [0, 0];
     ctx.globalAlpha = Math.min(1, e.t * 4);
+    if (e.slot) { drawSlot(e); ctx.globalAlpha = 1; continue; }
     if (e.dmgNum !== undefined) {
       const k = 1 - e.t / e.max;
       ctx.globalAlpha = Math.min(1, e.t * 3);
@@ -234,7 +235,7 @@ function draw() {
       }
       ctx.lineWidth = 1;
       ctx.fillStyle = '#ffd24a'; ctx.font = 'bold 18px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('\u2605'.repeat(e.star) + ' 합체', Math.max(60, Math.min(canvas.width - 60, ex)), Math.max(12, ey - TILE * (0.9 + k * 0.6)));
+      ctx.fillText(e.lvText || '\u2605'.repeat(e.star) + ' 합체', Math.max(60, Math.min(canvas.width - 60, ex)), Math.max(12, ey - TILE * (0.9 + k * 0.6)));
       ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
     } else if (e.blast) {
       ctx.globalAlpha = Math.min(0.6, e.t * 2);
