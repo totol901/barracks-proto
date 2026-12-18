@@ -1,0 +1,2986 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>배럭 프로토</title>
+<style>
+  body { margin: 0; background: #1b1d22; color: #ddd; font: 13px/1.4 "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; display: flex; align-items: flex-start; gap: 14px; padding: 14px; word-break: keep-all; overflow-wrap: anywhere; }
+  canvas { background: #000; cursor: crosshair; display: block; border: 1px solid #444; }
+  #hud { width: 250px; }
+  #hud h1 { font-size: 16px; margin: 0 0 8px; }
+  .stat { display: flex; justify-content: space-between; padding: 2px 0; border-bottom: 1px solid #2c2f36; }
+  .stat b { color: #fff; }
+  .legend { margin-top: 10px; font-size: 12px; color: #aab; }
+  .legend li { margin-bottom: 3px; }
+  .legend ul { padding-left: 16px; margin: 4px 0; }
+  kbd { background: #333; border: 1px solid #555; border-radius: 3px; padding: 0 4px; font-size: 11px; }
+  #paused.on { color: #ffcc44; }
+  #cooldown.ready { color: #6f6; }
+  #gold { color: #ffd24a; }
+  #shop { margin-top: 10px; }
+  #shop .head { display: flex; justify-content: space-between; margin-bottom: 4px; }
+  #cards { display: flex; gap: 4px; }
+  .card { flex: 1; background: #2a2e38; border: 1px solid #555; border-radius: 4px; padding: 4px 0; text-align: center; cursor: pointer; user-select: none; }
+  .card:hover { border-color: #ffd24a; }
+  .card .l { font: bold 16px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; color: #fff; display: block; }
+  .card .n { font-size: 10px; color: #aab; display: block; }
+  .card .k { font-size: 10px; color: #777; }
+  .card.poor { opacity: 0.5; }
+  .card.empty { visibility: hidden; }
+  #reroll { margin-top: 4px; width: 100%; background: #2a2e38; color: #ddd; border: 1px solid #555; border-radius: 4px; padding: 3px; cursor: pointer; font: 12px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
+  #reroll:disabled { opacity: 0.5; cursor: default; }
+  #benchbox { margin-top: 10px; }
+  #benchbox .head { display: flex; justify-content: space-between; margin-bottom: 4px; }
+  #bench { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; }
+  .slot { height: 26px; background: #22252d; border: 1px dashed #444; border-radius: 4px; text-align: center; font: bold 11px/26px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; color: #111; user-select: none; }
+  .slot.full { border: 1px solid #000; cursor: grab; }
+  .slot.full.fin { outline: 1px solid #ffd24a; }
+  #itemsel { font-size: 12px; color: #ccd; min-height: 16px; padding: 2px 0; border-bottom: 1px solid #2c2f36; }
+  #itemsel div { margin: 1px 0; }
+  #ghost { position: fixed; pointer-events: none; width: 24px; height: 24px; border-radius: 4px; font: bold 11px/24px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; text-align: center; color: #111; border: 1px solid #000; display: none; z-index: 9; }
+  table.recipes { border-collapse: collapse; font-size: 11px; margin: 4px 0; }
+  table.recipes td { padding: 1px 3px; border-bottom: 1px solid #2c2f36; vertical-align: top; }
+  table.recipes td:first-child { white-space: nowrap; color: #ddd; }
+  #tip { position: fixed; pointer-events: none; background: rgba(18,20,26,0.96); border: 1px solid #5a6070; border-radius: 4px; padding: 4px 7px;
+         font-size: 12px; line-height: 1.45; color: #dde; max-width: 270px; display: none; z-index: 10; white-space: pre-line; }
+  #tip b { color: #fff; }
+  #msg { color: #ff8866; font-size: 12px; min-height: 0; }
+  #rosterbox { margin-top: 10px; }
+  #rosterbox .head, #itemsel .head { display: flex; justify-content: space-between; margin-bottom: 3px; }
+  #roster { max-height: 300px; overflow-y: auto; }
+  #roster .row { display: grid; grid-template-columns: 108px 1fr 48px 28px; gap: 4px; align-items: center; padding: 2px 3px; cursor: pointer;
+                 border-radius: 3px; font-size: 11px; user-select: none; border: 1px solid transparent; }
+  #roster .row:hover { background: #2a2e38; }
+  #roster .row.sel { background: #3a3520; border-color: #ffd24a; }
+  #roster .row .st { color: #ffd24a; }
+  #roster .row > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #roster .row .q { text-align: right; color: #aab; }
+  #roster .row .q.ready { color: #6f6; }
+  #roster .none { font-size: 11px; color: #778; }
+  .hpb { height: 5px; background: #000; border: 1px solid #333; } .hpb i { display: block; height: 100%; }
+  .mini { display: inline-block; width: 14px; height: 14px; border-radius: 3px; font: bold 8px/14px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; text-align: center; color: #111;
+          margin-right: 2px; vertical-align: middle; border: 1px solid #000; box-sizing: border-box; }
+  .mini.c { border-radius: 50%; } .mini.f { border-color: #ffd24a; }
+  #itemsel .it { display: grid; grid-template-columns: 18px 1fr 20px; gap: 4px; align-items: center; margin: 2px 0; }
+  #itemsel button { background: #2a2e38; color: #ddd; border: 1px solid #555; border-radius: 3px; padding: 0; width: 20px; height: 18px; cursor: pointer; font: 12px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
+  #itemsel button:hover { border-color: #ffd24a; }
+  #tierv { color: #ff9e5e; }
+  #deckrow { display: flex; flex-wrap: wrap; gap: 3px; padding: 4px 0; border-bottom: 1px solid #2c2f36; }
+  .dchip { font-size: 10px; background: #2a2e38; border: 1px solid #444; border-radius: 3px; padding: 1px 4px; white-space: nowrap; }
+  .dchip b { font-size: 11px; }
+  #retreat { margin: 4px 0; width: 100%; background: #2a2e38; color: #caa; border: 1px solid #555; border-radius: 4px; padding: 2px; cursor: pointer; font: 11px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
+  #retreat:hover { border-color: #ff8866; }
+  #stance { margin: 4px 0; width: 100%; background: #2a2e38; color: #ddd; border: 1px solid #555; border-radius: 4px; padding: 4px; cursor: pointer; font: bold 12px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; text-align: left; }
+  #stance:hover { border-color: #ffd24a; }
+  #stance.farm { background: #2c3a22; border-color: #8fc860; color: #d8f0a8; }
+  #stance .sub { font-weight: normal; font-size: 10px; color: #99a; display: block; }
+  #stance.farm .sub { color: #b8d090; }
+  #stance.fight { background: #3a2626; border-color: #c86a5a; color: #f0c0b0; }
+  #stance { font-size: 14px; padding: 7px 8px; border-width: 2px; }
+  #stance.hint { animation: stancePulse 1s ease-in-out infinite; }
+  @keyframes stancePulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,210,74,0); } 50% { box-shadow: 0 0 10px 3px rgba(255,210,74,0.75); border-color: #ffd24a; } }
+  #incb { font-size: 11px; color: #ccd; }
+  /* meta screens (menus before and after a run) */
+  #meta { position: fixed; inset: 0; background: rgba(10,11,15,0.9); display: none; justify-content: center; align-items: flex-start; z-index: 20; overflow-y: auto; }
+  #meta.on { display: flex; }
+  #metabox { width: 840px; margin: 28px 0; background: #1f222a; border: 1px solid #4a4f5c; border-radius: 8px; padding: 16px 22px 20px; }
+  #metabox h2 { margin: 0 0 4px; font-size: 22px; color: #fff; }
+  #metabox h3 { margin: 14px 0 6px; font-size: 14px; color: #ddd; }
+  #metabox .sub { color: #99a; font-size: 12px; margin-bottom: 10px; }
+  #metabox .bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .cry { color: #7fe3ff; font-weight: bold; }
+  .mb { background: #2d3240; color: #eee; border: 1px solid #5a6070; border-radius: 5px; padding: 6px 14px; cursor: pointer; font: 13px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; margin: 3px 4px 3px 0; }
+  .mb:hover:not(:disabled) { border-color: #ffd24a; color: #fff; }
+  .mb:disabled { opacity: 0.4; cursor: default; }
+  .mb.big { display: block; width: 260px; padding: 9px; font-size: 15px; margin: 6px 0; text-align: left; }
+  .mb.small { padding: 2px 8px; font-size: 11px; }
+  .mb.warn { color: #ff9a8a; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .grid5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .cc { background: #272b35; border: 1px solid #444a57; border-radius: 6px; padding: 7px 9px; font-size: 12px; line-height: 1.45; }
+  .cc.locked { opacity: 0.45; }
+  .cc.indeck { border-color: #ffd24a; background: #312e24; }
+  .cc.click { cursor: pointer; } .cc.click:hover { border-color: #fff; }
+  .cc .nm { font-weight: bold; font-size: 13px; }
+  .cc .ty { color: #889; font-size: 11px; float: right; }
+  .cc .ps { color: #ccd; } .cc .nx { color: #889; font-size: 11px; }
+  .pips i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #3a3f4c; margin-right: 2px; vertical-align: middle; }
+  .pips i.on { background: #ffd24a; } .pips i.rk { box-shadow: 0 0 0 1px #ff9e5e; }
+  .tierb { text-align: left; padding: 8px; font-size: 12px; line-height: 1.4; }
+  .tierb b { font-size: 15px; }
+  .pull { text-align: center; padding: 10px 6px; }
+  .pull .tag { font-weight: bold; font-size: 13px; }
+  .uprow { display: grid; grid-template-columns: 150px 70px 1fr 140px; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid #2c2f36; }
+  .note { color: #889; font-size: 11px; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="meta"><div id="metabox"></div></div>
+<div id="hud">
+  <h1>배럭 프로토</h1>
+  <div class="stat"><span>난이도</span><b id="tierv">티어 1</b></div>
+  <div id="deckrow" title="내 덱: 상점에는 이 캐릭터들만 나옵니다"></div>
+  <button id="stance"></button>
+  <button id="retreat">후퇴 (패배로 런 종료, 보상은 받음)</button>
+  <div class="stat"><span>시간</span><b id="time">0:00</b></div>
+  <div class="stat"><span>상태</span><b id="paused">진행 중</b></div>
+  <div class="stat"><span>지형 레버</span><b id="cooldown">준비됨</b></div>
+  <div class="stat"><span>내 통 (배럭)</span><b id="pbar">2</b></div>
+  <div class="stat"><span>적 통</span><b id="ebar">2</b></div>
+  <div class="stat"><span>영토 (나 / 적)</span><b><span id="tp" style="color:#7fb4ff">0%</span> / <span id="te" style="color:#ff8a8a">0%</span></b></div>
+  <div class="stat"><span>초당 수입 (나 / 적)</span><b><span id="ip" style="color:#7fb4ff">0</span> / <span id="ie" style="color:#ff8a8a">0</span></b></div>
+  <div class="stat" title="내 초당 수입이 어디서 오는지: 기본, 땅 (모든 내 타일), 밭, 집"><span>내 수입 내역</span><b id="incb">-</b></div>
+  <div class="stat"><span>밭 / 집 (나 / 적)</span><b><span id="fp" style="color:#7fb4ff">0 / 0</span> &nbsp; <span id="fe" style="color:#ff8a8a">0 / 0</span></b></div>
+  <div class="stat"><span>선택</span><b id="sel">-</b></div>
+  <div id="itemsel"></div>
+  <div id="msg"></div>
+  <div id="rosterbox">
+    <div class="head"><b>내 영웅</b><span style="font-size:11px;color:#889"><kbd>Tab</kbd> 순환, 클릭해서 선택</span></div>
+    <div id="roster"></div>
+  </div>
+  <div class="stat"><span>새 영웅 등장 위치</span><b id="herobar">위쪽 배럭</b></div>
+  <div class="stat"><span>골드</span><b id="gold">0</b></div>
+  <div id="shop">
+    <div class="head"><b>영웅 상점</b><span>개당 <span id="r-cost"></span>골드</span></div>
+    <div id="cards"></div>
+    <button id="reroll"><kbd>D</kbd> 새로고침 (<span id="r-reroll"></span>골드)</button>
+  </div>
+  <div id="benchbox">
+    <div class="head"><b>아이템 보관함</b><span id="benchn">0/8</span></div>
+    <div id="bench"></div>
+    <div style="font-size:11px;color:#889;margin-top:3px">재료를 내 영웅에게 끌어다 놓으세요 (일시정지 중에도 됨). 칸을 클릭하면 선택한 영웅에게 줍니다.</div>
+  </div>
+  <div id="ghost"></div>
+  <div id="tip"></div>
+  <div class="legend">
+    <b>조작</b>
+    <ul>
+      <li>내 슬라임이나 영웅을 클릭한 뒤 타일을 클릭: 그곳으로 가서 자리를 지킵니다.</li>
+      <li>땅 위에서 드래그: 내 영웅 범위 선택. 그다음 타일을 클릭하면 함께 이동하고, 각자 가장 가까운 빈 타일에 섭니다.</li>
+      <li><kbd>Tab</kbd> 다음 영웅 (<kbd>Shift</kbd>+<kbd>Tab</kbd> 이전), 또는 목록의 줄을 클릭.</li>
+      <li>깃발 드래그: 그 통의 집결지.</li>
+      <li><kbd>우클릭</kbd> 타일 높이기, <kbd>Shift</kbd>+<kbd>우클릭</kbd> 타일 낮추기.</li>
+      <li><kbd>W</kbd> 일/전투 비율: 자동 (기본) &rarr; 개척 위주 &rarr; 전투 위주. 슬라임은 누르지 않아도 스스로 일하고 싸웁니다.</li>
+      <li><kbd>Space</kbd> 일시정지, <kbd>F</kbd> 속도 1배 / 2배, <kbd>Esc</kbd> 선택 해제 / 조준 취소, <kbd>R</kbd> 같은 티어 재시작 (보상 없음). 후퇴는 패배로 끝내고 보상을 받습니다.</li>
+      <li><kbd>1</kbd>-<kbd>5</kbd> 또는 카드 클릭: 영웅 구매. <kbd>D</kbd> 새로고침. 일시정지 중에도 됩니다.</li>
+      <li><kbd>Q</kbd> 선택한 영웅의 스킬. 마법사와 기사: Q 누른 뒤 타일 클릭.</li>
+      <li>장비 해제: 선택한 영웅의 아이템 아이콘을 <kbd>우클릭</kbd>하거나 위의 &#8617; 버튼. 보관함으로 돌아갑니다.</li>
+      <li>무엇이든 마우스를 올리면 수치가 보입니다. 마우스 아래 타일에는 높이가 표시되고, 영웅을 선택하면 그 자리에서 공격할 수 있는 범위가 칠해집니다.</li>
+    </ul>
+    <b>영웅</b>
+    <ul>
+      <li><b>창</b> 창병: 탱커. Q: <span id="r-taunt"></span>타일 안의 적을 <span id="r-tauntt"></span>초 동안 도발.</li>
+      <li><b>궁</b> 궁수: 사거리 3 (+높이). Q: 다음 <span id="r-dbl"></span>발이 두 번 맞힘.</li>
+      <li><b>마</b> 마법사: 느리고, 대상 주변에 범위 피해. Q: 타일에 폭발.</li>
+      <li><b>기</b> 기사: 빠름. Q: <span id="r-dash"></span>타일 돌진, 넉백.</li>
+      <li>영웅에게서 <span id="r-aura"></span>타일 안의 슬라임은 피해 +<span id="r-aurab"></span>% (고리).</li>
+      <li>영웅마다 캐릭터가 있습니다 (색 띠와 글자): 종류별 3명, 각자 패시브 하나. 카드나 영웅에 마우스를 올려 확인하세요.</li>
+      <li>같은 캐릭터, 같은 별의 영웅 3명이 가운데 영웅 옆에 붙으면: 별+1로 합체 (최대 3). 별마다 HP와 피해 2배.</li>
+      <li>골드: <span id="r-gold"></span>초마다 +1, 내 땅 <span id="r-tpg"></span>타일마다 +1 더, 밭과 집에서 더 (개척 참고), 그리고 처치한 적 슬라임의 파워만큼.</li>
+      <li>적은 티어 1에서 <span id="r-ehero"></span>초마다 무작위 영웅을 얻습니다 (높은 티어일수록 더 자주, 티어 5부터는 별도 더 높게). 적 영웅은 진격합니다.</li>
+      <li>새 영웅은 마지막으로 깃발을 드래그한 통에서 나옵니다 (금색 H).</li>
+    </ul>
+    <b>런 사이</b>
+    <ul>
+      <li>매 런은 이기든 지든 크리스탈 (높은 티어, 오래 버틴 시간, 적 통 피해, 승리일수록 많이)과 12명 전체에서 <span id="r-pulls"></span>번 뽑기를 줍니다.</li>
+      <li>새 캐릭터: 컬렉션에 들어갑니다 (덱에 빈칸이 있으면 덱에도). 중복: 돌파 +1 (최대 5). 돌파 1, 3, 5에서 패시브가 강해집니다.</li>
+      <li>영웅 레벨 1-10은 크리스탈로: 레벨마다 HP와 피해 +<span id="r-lvl"></span>%. 2성이 최대 레벨 1성보다 훨씬 강합니다.</li>
+      <li>덱: 상점에는 덱 캐릭터만 나옵니다. 칸 수 = 보유 캐릭터 수 (4~8). 덱이 작을수록 합체가 쉽습니다.</li>
+      <li>업그레이드: 슬라임 파워, 생산 속도, 통 HP. 티어를 이기면 다음 티어가 열립니다 (1-10).</li>
+    </ul>
+    <b>아이템</b>
+    <ul>
+      <li>드롭: 적 영웅은 항상, 파워 5 이상 적 슬라임은 <span id="r-dropc"></span>%, 적 통은 HP가 절반 아래로 떨어질 때 한 번. 아무 유닛이나 위로 지나가면 줍습니다. <span id="r-drift"></span>초 동안 그대로 두면 가장 가까운 내 통으로 흘러가 거기서 주워집니다.</li>
+      <li>영웅: 3칸. 두 번째 재료는 첫 번째와 합쳐져 완성 아이템이 됩니다. 해제한 아이템은 그 모습 그대로 보관함으로 돌아갑니다.</li>
+      <li id="r-comps"></li>
+    </ul>
+    <table class="recipes" id="recipes"></table>
+    <b>땅따먹기 (영토)</b>
+    <ul>
+      <li>모든 타일은 주인 없음, 내 땅 (파란 빛), 적 땅 (붉은 빛) 중 하나입니다. 슬라임이나 영웅이 서 있거나 지나간 타일은 적 땅이라도 그 편이 됩니다. 집결 경로가 저절로 칠해집니다.</li>
+      <li>수입: 땅이 넓을수록 골드가 늘어납니다 (HUD에 양쪽 초당 수입). 적의 추가 골드는 다음 적 영웅을 앞당깁니다.</li>
+      <li>통의 땅은 주변 3x3입니다. 그 절반 넘게를 자기 편이 가지고 있어야만 슬라임을 만듭니다. 아니면 (회색 뚜껑, 노란 빗금) 생산할 때마다 대신 땅을 한 칸씩 되찾습니다.</li>
+      <li>통의 땅에 적 유닛만 있고 자기 편이 없으면 막대가 찹니다: <span id="r-capt"></span>초가 지나면 통이 편을 바꿉니다.</li>
+      <li id="r-twin"></li>
+    </ul>
+    <b>개척 (밭과 집)</b>
+    <ul>
+      <li>슬라임은 스스로 움직입니다. 절반은 일꾼 (<kbd>W</kbd> 또는 위 버튼으로 비율 조정: 자동 50%, 개척 위주 85%, 전투 위주 25%), 나머지는 진격합니다. 일꾼은 <span id="r-seek"></span>타일 안의 일거리를 찾고, 없으면 내 땅 옆의 빈 땅을 차지하러 갑니다. 통이나 집, 집결 깃발 위에서 쉬던 슬라임은 더 멀리 봅니다. 바로 옆(<span id="r-safe"></span>타일)에 적이 오면 일을 멈추고 싸웁니다.</li>
+      <li>밭: 내 맨땅에서 <span id="r-tillt"></span>초 동안 갈면 밭이 됩니다. 슬라임 HP <span id="r-tillhp"></span>을 씁니다. 땅은 <span id="r-tpg2"></span>타일마다, 밭은 <span id="r-fpg"></span>개마다 2초에 +1골드. 작물은 시간이 지나며 새싹, 초록, 황금빛으로 자랍니다.</li>
+      <li>집: 파워 <span id="r-hmin"></span> 이상 슬라임이 밭 옆 내 땅(맨땅이나 밭)에서 파워 <span id="r-hcost"></span>을 들여 짓습니다. 2초에 +<span id="r-hgold"></span>골드, <span id="r-hspawn"></span>초마다 파워 1 슬라임. HP <span id="r-hhp"></span>, 적이 부술 수 있습니다. 편마다 최대 <span id="r-hmax"></span>채. 가까이 모인 집 3채는 마을이 되어 한 채에 골드 +1 더.</li>
+      <li>일하면 HP가 줄고 파워도 따라 줄어 슬라임이 작아집니다. HP가 다 떨어지면 과로로 쓰러집니다 (하던 일은 타일에 남음). 영웅은 일하지 않습니다.</li>
+      <li>적이 밭을 밟으면 짓밟혀 맨땅이 되고 적의 땅이 됩니다. 적도 똑같은 규칙 (일꾼 절반)으로 밭을 갈고 집을 짓습니다.</li>
+    </ul>
+    <b>규칙</b>
+    <ul>
+      <li>통(배럭)은 <span id="r-spawn"></span>초마다 파워 1 슬라임을 만듭니다 (업그레이드와 티어 적용 전). HP 30% 아래면 붉게 깜박입니다.</li>
+      <li>한 타일에 선 같은 편 슬라임은 합쳐집니다: 파워가 더해집니다.</li>
+      <li>사거리 = 1 + 대상보다 높은 높이 1당 1.</li>
+      <li>한 번 공격 = 파워만큼 피해. HP = 파워 x <span id="r-hp"></span>.</li>
+      <li>오르막 한 칸마다 <span id="r-up"></span>초 더 걸립니다.</li>
+      <li>적 통을 모두 부수거나 점령하면 승리.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+'use strict';
+// self-test errors go to the page title so a headless run can read them
+if (location.hash.startsWith('#autotest')) window.addEventListener('error', e => { document.title = 'AUTOTEST FAIL ' + e.message + ' @line ' + e.lineno; });
+
+// ==================== TUNING CONSTANTS ====================
+const COLS = 24, ROWS = 14, TILE = 40;
+const MAX_HEIGHT = 3;
+const SPAWN_INTERVAL = 3.0;      // seconds between soldiers per barracks
+const SPAWN_POWER = 1;           // power of a freshly spawned soldier
+const MERGE_ENABLED = true;      // same-side soldiers on one tile merge
+const MERGE_POWER_CAP = Infinity;// no cap by default
+const BASE_RANGE = 1;            // attack range in tiles (Chebyshev distance)
+const RANGE_PER_HEIGHT = 1;      // extra range per height level above target
+const HP_PER_POWER = 3;          // soldier HP = power * this
+const DAMAGE_PER_POWER = 1;      // damage per hit = power * this
+const ATTACK_INTERVAL = 1.0;     // seconds between hits
+const MOVE_TIME = 0.6;           // seconds per tile on flat / downhill
+const UPHILL_DELAY = 0.6;        // extra seconds per height step up
+const BARRACKS_HP = 40;
+const TERRAIN_COOLDOWN = 5.0;    // seconds between terrain edits (game time)
+
+// ---- heroes ----
+// hp/dmg are 1-star values; atk = seconds between attacks; move = seconds per flat tile (uphill adds UPHILL_DELAY per step)
+const HERO_TYPES = {
+  spear:  { name: '창병',   letter: '창', hp: 36, dmg: 2, range: 1, atk: 1.0, move: 0.7, skillCd: 12 },
+  archer: { name: '궁수',   letter: '궁', hp: 14, dmg: 2, range: 3, atk: 1.0, move: 0.6, skillCd: 10 },
+  mage:   { name: '마법사', letter: '마', hp: 14, dmg: 3, range: 2, atk: 2.5, move: 0.7, skillCd: 14, splash: 1 },
+  knight: { name: '기사',   letter: '기', hp: 22, dmg: 3, range: 1, atk: 1.0, move: 0.3, skillCd: 8 },
+};
+// ---- characters: 3 variants per hero type, each with one passive. vals = passive strength at rank 0..3
+// (rank 1, 2, 3 unlock at breakthrough 1, 3, 5). Passive kinds are applied in attack / dealDamage / updateUnit.
+const CHARS = {
+  spear_fire:    { type: 'spear',  name: '화염 창병',    color: '#ff8a3d', kind: 'burn',  vals: [0.3, 0.4, 0.5, 0.7] },
+  spear_frost:   { type: 'spear',  name: '서리 창병',   color: '#8fd8ff', kind: 'slow',  vals: [0.3, 0.4, 0.5, 0.6] },
+  spear_stone:   { type: 'spear',  name: '바위 창병',   color: '#b9a27a', kind: 'armor', vals: [0.2, 0.27, 0.34, 0.42] },
+  archer_wind:   { type: 'archer', name: '바람 궁수',   color: '#9ff0c0', kind: 'pierce',vals: [0.5, 0.65, 0.8, 1.0] },
+  archer_shadow: { type: 'archer', name: '그림자 궁수', color: '#a48cff', kind: 'execute', vals: [0.5, 0.7, 0.9, 1.2] },
+  archer_storm:  { type: 'archer', name: '폭풍 궁수',  color: '#fff27a', kind: 'chain', vals: [0.5, 0.65, 0.8, 1.0] },
+  mage_blood:    { type: 'mage',   name: '선혈 마법사',    color: '#ff4f6d', kind: 'lifesteal', vals: [0.25, 0.35, 0.45, 0.6] },
+  mage_sun:      { type: 'mage',   name: '태양 마법사',      color: '#ffd86b', kind: 'heal',  vals: [1, 1.5, 2, 3] },
+  mage_void:     { type: 'mage',   name: '공허 마법사',     color: '#c07bff', kind: 'mark',  vals: [0.2, 0.25, 0.3, 0.4] },
+  knight_iron:   { type: 'knight', name: '강철 기사',   color: '#c9d2e0', kind: 'stun',  vals: [0.8, 1.0, 1.3, 1.6] },
+  knight_war:    { type: 'knight', name: '전쟁 기사',    color: '#ff9e5e', kind: 'rally', vals: [0.25, 0.35, 0.5, 0.7] },
+  knight_swift:  { type: 'knight', name: '질풍 기사',  color: '#7ef0ff', kind: 'haste', vals: [0.25, 0.35, 0.45, 0.6] },
+};
+const START_CHARS = ['spear_fire', 'archer_wind', 'mage_blood', 'knight_iron']; // owned at the start, one per type
+const BURN_TIME = 3, SLOW_TIME = 2, MARK_TIME = 3, STUN_EVERY = 4, HEAL_RANGE = 2, CHAIN_RANGE = 2, EXECUTE_BELOW = 0.5;
+// ---- meta layer (outside the battle) ----
+const LEVEL_MAX = 10, LEVEL_BONUS = 0.04;      // +4% HP and damage per hero level above 1
+const levelCost = l => 30 * l;                 // crystals to go from level l to l + 1
+const BT_MAX = 5, BT_RANKS = [1, 3, 5];        // breakthrough steps that unlock passive rank 1, 2, 3
+const BT_MAXED_REFUND = 50;                    // crystals for a pull of a character already at breakthrough 5
+const PULLS_PER_RUN = 3;
+const DECK_MIN_SLOTS = 4, DECK_MAX_SLOTS = 8;  // slots = owned characters, clamped to 4..8
+const UPGRADES = {
+  power: { name: '슬라임 파워',   max: 2, cost: [150, 400],      per: 1,   desc: '내 통에서 나오는 새 슬라임의 파워' },
+  spawn: { name: '생산 속도',     max: 3, cost: [100, 250, 500], per: 0.3, desc: '통 하나가 슬라임을 만드는 간격' },
+  vat:   { name: '통 내구도',     max: 3, cost: [80, 200, 400],  per: 0.2, desc: '내 통의 HP' },
+};
+const TIER_MAX = 10;
+// per tier t (1..10): enemy vats spawn faster, enemy heroes come more often and (from tier 5) with more stars
+const tierSpawn = t => SPAWN_INTERVAL * (1 - 0.05 * (t - 1));          // 3.0s -> 1.65s
+const tierHeroInterval = t => ENEMY_HERO_INTERVAL * (1 - 0.06 * (t - 1)); // 40s -> 18.4s
+const tierStar2 = t => Math.max(0, (t - 4) * 0.1);                        // chance of a 2-star enemy hero (tier 10: 60%)
+const tierStar3 = t => Math.max(0, (t - 7) * 0.1);                        // chance of a 3-star enemy hero (tier 10: 30%)
+const tierEnemyPower = t => t >= 10 ? 3 : t >= 7 ? 2 : t >= 4 ? 1 : 0;    // extra power of enemy slimes
+const tierCrystalMult = t => 1 + 0.25 * (t - 1);
+const HERO_STAR_MULT = 2;        // HP and damage multiplier per extra star
+const HERO_MAX_STAR = 3;
+const HERO_AURA_RANGE = 2;       // tiles (Chebyshev) for the leader aura
+const HERO_AURA_BONUS = 0.5;     // +50% soldier damage inside the aura
+const SPEAR_TAUNT_RADIUS = 3;    // tiles
+const SPEAR_TAUNT_TIME = 3.0;    // seconds
+const ARCHER_DOUBLE_SHOTS = 3;   // next N shots hit twice
+const MAGE_SPLASH_FRACTION = 1.0;// splash damage (normal attack) as a fraction of the hit
+const MAGE_BLAST_DMG = 8;        // skill damage at 1 star (scales with stars)
+const MAGE_BLAST_RADIUS = 1;     // tiles around the clicked tile (1 = 3x3)
+const MAGE_BLAST_RANGE = 6;      // max distance from the mage to the clicked tile
+const KNIGHT_DASH_TILES = 3;
+const KNIGHT_DASH_DMG_MULT = 2;  // dash hit = knight damage x this, to enemies next to the landing tile
+const KNIGHT_KNOCKBACK = 1;      // tiles pushed away
+// ---- gold and shop ----
+const START_GOLD = 3;
+const GOLD_INTERVAL = 2.0;       // +1 gold every this many seconds (game time)
+const HERO_COST = 3;
+const REROLL_COST = 1;
+const SHOP_SIZE = 5;
+// ---- territory (land grab): every tile is unowned, yours or the enemy's ----
+const TERRITORY_START_RADIUS = 1;   // tiles (Chebyshev) around each vat owned at the start
+const TERRITORY_TILES_PER_GOLD = 30;// +1 extra gold every GOLD_INTERVAL for every this many tiles owned
+const ENEMY_GOLD_HERO_SECS = 1;     // each extra (territory) gold the enemy earns brings its next hero this many seconds closer
+const VAT_GROUND_RADIUS = 1;        // a vat's ground: its tile and the tiles within this radius (1 = 3x3)
+const VAT_GROUND_NEEDED = 0.5;      // a vat spawns only while its side owns more than this share of its ground
+const VAT_CAPTURE_TIME = 3.0;       // seconds of enemy units on its ground (and none of its own) to flip a vat
+const TERRITORY_WIN = true;         // owning TERRITORY_WIN_SHARE of the map for TERRITORY_WIN_TIME seconds wins (or loses)
+const TERRITORY_WIN_SHARE = 0.7;
+const TERRITORY_WIN_TIME = 10;
+const CAPTURE_FLASH = 0.45;         // seconds a freshly captured tile flashes
+// ---- farming and building (개척): slimes turn their own land into fields and build houses, paying with their own HP ----
+const TILL_TIME = 3.0;              // seconds of work to turn one plain tile into a field
+const TILL_HP_PER_SEC = 0.5;        // HP a tilling slime pays per second (1.5 HP a field: a fresh slime tills two). Progress stays on the tile if the worker dies
+const FIELDS_PER_GOLD = 5;          // +1 gold every GOLD_INTERVAL for every this many fields (plain land: TERRITORY_TILES_PER_GOLD)
+const CROP_GROW_STEP = 8;           // seconds per crop growth stage on a field (3 stages: sprouts, green, golden; looks only)
+const HOUSE_MIN_POWER = 2;          // a slime needs this much power to start a house
+const HOUSE_POWER_COST = 1;         // power a house costs (x HP_PER_POWER HP), paid while building
+const HOUSE_BUILD_TIME = 3.0;       // seconds of work for a house
+const HOUSE_HP = 20;
+const HOUSE_GOLD = 1;               // +gold every GOLD_INTERVAL per house
+const VILLAGE_RADIUS = 3;           // a house with VILLAGE_MIN other own houses this close is part of a village...
+const VILLAGE_MIN = 2;
+const VILLAGE_GOLD = 1;             // ...and gives this much more gold
+const HOUSE_SPAWN_INTERVAL = 8.0;   // a house makes a slime this often, like a small vat
+const HOUSE_SPAWN_POWER = 1;
+const HOUSE_SPACING = 2;            // a house keeps at least this distance (Chebyshev) from other houses and vats
+const HOUSE_MAX = 6;                // houses per side
+const WORK_SEEK_RADIUS = 3;         // marching / rallying workers walk up to this far to find work
+const WORK_IDLE_SEEK_RADIUS = 5;    // a slime waiting at a vat / house or standing on its rally flag looks this far
+const WORK_SAFE_RADIUS = 1;         // nobody works with an enemy unit this close (1 = only when a fight is right next to it)
+// Both sides run the same autonomous rule: a share of the slimes (picked by id) are workers that till, build and wander
+// out to claim unowned land next to their own; the rest march. Anyone fights when an enemy comes into range.
+// The player's W key only shifts the share: 자동 (default, same as the enemy) -> 개척 위주 -> 전투 위주.
+const WORK_SHARE = { auto: 0.5, farm: 0.85, fight: 0.25, off: 0, all: 1 }; // off / all: self-test only
+const STANCE_CYCLE = ['auto', 'farm', 'fight'];
+const STANCE_NAME = { auto: '자동', farm: '개척 위주', fight: '전투 위주', off: '일 안 함', all: '모두 일함' };
+const DEFAULT_STANCE = 'auto';      // every run starts here
+const ENEMY_STANCE = 'auto';        // the enemy AI always uses the default mix
+const WORK_EXPAND_RADIUS = 5;       // a worker with nothing to do walks up to this far to claim an unowned tile next to its land
+const STANCE_HINT_TIME = 12;        // seconds the start-of-run hint about W stays on the map
+const ENEMY_FARM_HERO_SECS = 0.5;   // each field / house gold the enemy earns brings its next hero this many seconds closer...
+const ENEMY_FARM_HERO_CAP = 1.0;    // ...but farming adds at most this many hero-timer seconds per second (at most 2x hero speed)
+// ---- enemy heroes ----
+const ENEMY_HERO_INTERVAL = 40;  // seconds between enemy 1-star heroes
+// ---- items ----
+const BENCH_SIZE = 8;
+const HERO_ITEM_SLOTS = 3;
+const SOLDIER_DROP_POWER = 5;    // enemy soldiers of this power or more may drop a component
+const SOLDIER_DROP_CHANCE = 0.3;
+// component stats; finished items keep the stats of both their components
+const SWORD_DMG = 0.3;           // +30% hero damage per sword
+const BOW_SPEED = 0.3;           // +30% attack speed per bow
+const STAFF_POWER = 0.25;        // +25% skill effect per staff
+const STAFF_CD = 0.15;           // -15% skill cooldown per staff
+const PLATE_HP = 0.4;            // +40% max HP per plate
+// finished item effects
+const GIANT_BONUS = 0.6;         // Giant Slayer: +60% damage to power 5+ soldiers and heroes
+const GIANT_MIN_POWER = 5;
+const RAPID_EVERY = 3;           // Rapid Blade: every 3rd hit strikes twice
+const SPELL_EDGE_MULT = 2;       // Spell Edge: burst = hero damage x this, enemies within 1 tile, on skill cast
+const THORN_REFLECT = 0.5;       // Thorn Mail: reflects 50% of damage from adjacent attackers
+const LONG_SHOT_RANGE = 1;       // Long Shot: +1 range
+const QUICK_CD_MULT = 0.5;       // Quick Charm: skill cooldown x this
+const RALLY_AURA_RANGE = 1;      // Rally Horn: aura radius +1
+const RALLY_ATK_SPEED = 0.4;     // Rally Horn: soldiers in its aura attack 40% faster
+const ORB_MULT = 2;              // Archmage Orb: skill effect x2
+const BANNER_POWER = 1;          // Barracks Banner: nearest friendly barracks spawns +1 power
+const BULWARK_HP = 0.6;          // Bulwark: +60% max HP on top of its two plates
+const BULWARK_RANGE = 2;         // Bulwark: soldiers within this many tiles...
+const BULWARK_REDUCE = 0.25;     // ...take 25% less damage
+// ---- feel (controls, readability, feedback; no balance effect) ----
+const DROP_DRIFT_DELAY = 8;      // seconds a drop lies untouched before it drifts home
+const DROP_DRIFT_SPEED = 0.5;    // tiles per second toward the nearest friendly vat
+const DMG_NUMBER_MIN = 3;        // floating damage numbers only for hits this big or bigger
+const BOX_DRAG_PX = 6;           // mouse travel that turns a left click into a box select
+const SLIME_POP_POWER = 10;      // slime merges at this power or more get a pop
+// ==========================================================
+
+const PLAYER = 0, ENEMY = 1;
+const SIDE_COLOR = ['#3d8bff', '#ff4b4b'];
+const SIDE_DARK = ['#1d4a99', '#992222'];
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+canvas.width = COLS * TILE;
+canvas.height = ROWS * TILE;
+
+document.getElementById('r-spawn').textContent = SPAWN_INTERVAL;
+document.getElementById('r-tpg').textContent = TERRITORY_TILES_PER_GOLD;
+document.getElementById('r-capt').textContent = VAT_CAPTURE_TIME;
+document.getElementById('r-twin').textContent = TERRITORY_WIN ? '맵의 ' + Math.round(TERRITORY_WIN_SHARE * 100) + '%를 ' + TERRITORY_WIN_TIME +
+  '초 동안 지키면 승리 (적도 마찬가지). 맵 위 배너가 초를 셉니다.' : '영토 승리는 꺼져 있습니다.';
+for (const [id, v] of Object.entries({ 'r-tillt': TILL_TIME, 'r-tillhp': TILL_TIME * TILL_HP_PER_SEC, 'r-fpg': FIELDS_PER_GOLD, 'r-hmin': HOUSE_MIN_POWER,
+  'r-hcost': HOUSE_POWER_COST, 'r-hgold': HOUSE_GOLD, 'r-hspawn': HOUSE_SPAWN_INTERVAL, 'r-hhp': HOUSE_HP, 'r-hmax': HOUSE_MAX, 'r-safe': WORK_SAFE_RADIUS,
+  'r-seek': WORK_SEEK_RADIUS, 'r-tpg2': TERRITORY_TILES_PER_GOLD })) document.getElementById(id).textContent = v;
+document.getElementById('r-pulls').textContent = PULLS_PER_RUN;
+document.getElementById('r-lvl').textContent = Math.round(LEVEL_BONUS * 100);
+document.getElementById('r-hp').textContent = HP_PER_POWER;
+document.getElementById('r-up').textContent = UPHILL_DELAY;
+for (const [id, v] of Object.entries({ 'r-taunt': SPEAR_TAUNT_RADIUS, 'r-tauntt': SPEAR_TAUNT_TIME, 'r-dbl': ARCHER_DOUBLE_SHOTS,
+  'r-dash': KNIGHT_DASH_TILES, 'r-aura': HERO_AURA_RANGE, 'r-aurab': Math.round(HERO_AURA_BONUS * 100), 'r-gold': GOLD_INTERVAL,
+  'r-ehero': ENEMY_HERO_INTERVAL, 'r-cost': HERO_COST, 'r-reroll': REROLL_COST })) document.getElementById(id).textContent = v;
+const HERO_KEYS = Object.keys(HERO_TYPES);
+const CHAR_KEYS = Object.keys(CHARS);
+// a plain type key ('spear') resolves to that type's first character
+const charKey = k => CHARS[k] ? k : CHAR_KEYS.find(c => CHARS[c].type === k);
+const pct = v => Math.round(v * 100) + '%';
+const PASSIVE_TEXT = {
+  burn: v => '공격이 ' + BURN_TIME + '초 동안 매초 피해의 ' + pct(v) + '만큼 태움',
+  slow: v => '공격이 ' + SLOW_TIME + '초 동안 이동과 공격을 ' + pct(v) + ' 늦춤',
+  armor: v => '받는 피해 ' + pct(v) + ' 감소',
+  pierce: v => '화살이 뒤 타일의 적에게도 ' + pct(v) + ' 피해',
+  execute: v => 'HP 절반 아래 대상에게 피해 +' + pct(v),
+  chain: v => '공격이 ' + CHAIN_RANGE + '타일 안의 적 1명에게 튀어 ' + pct(v) + ' 피해',
+  lifesteal: v => '준 피해의 ' + pct(v) + '만큼 회복',
+  heal: v => HEAL_RANGE + '타일 안의 아군을 초당 ' + v + ' HP 회복 (x 별)',
+  mark: v => '맞은 적은 ' + MARK_TIME + '초 동안 모든 피해를 +' + pct(v) + ' 더 받음',
+  stun: v => STUN_EVERY + '번째 공격마다 ' + v + '초 기절',
+  rally: v => '오라 안의 슬라임 피해 +' + pct(v) + ' 추가',
+  haste: v => '공격 속도 +' + pct(v) + ', 이동도 빨라짐',
+};
+const passiveText = (c, rank) => PASSIVE_TEXT[CHARS[c].kind](CHARS[c].vals[rank]);
+
+// ---------------- save (localStorage, wrapped so a blocked storage never stops the game) ----------------
+const SAVE_KEY = 'barracksProto.save.v1';
+let storageOk = true, save;
+function freshSave() {
+  const owned = {};
+  for (const c of START_CHARS) owned[c] = { lvl: 1, bt: 0 };
+  return { v: 1, crystals: 0, owned, deck: START_CHARS.slice(), up: { power: 0, spawn: 0, vat: 0 }, maxTier: 1, cleared: [], runs: 0 };
+}
+// fill in anything missing or broken, so old or hand-edited saves still load
+function sanitizeSave(s) {
+  const d = freshSave();
+  if (!s || typeof s !== 'object') return d;
+  const out = { ...d, crystals: Math.max(0, Math.floor(+s.crystals) || 0), runs: Math.max(0, +s.runs || 0),
+                maxTier: Math.min(TIER_MAX, Math.max(1, Math.floor(+s.maxTier) || 1)), owned: {}, up: { ...d.up } };
+  for (const [k, o] of Object.entries(s.owned || {})) if (CHARS[k] && o)
+    out.owned[k] = { lvl: Math.min(LEVEL_MAX, Math.max(1, Math.floor(+o.lvl) || 1)), bt: Math.min(BT_MAX, Math.max(0, Math.floor(+o.bt) || 0)) };
+  for (const c of START_CHARS) if (!out.owned[c]) out.owned[c] = { lvl: 1, bt: 0 };
+  for (const k of Object.keys(UPGRADES)) out.up[k] = Math.min(UPGRADES[k].max, Math.max(0, Math.floor(+(s.up || {})[k]) || 0));
+  out.cleared = Array.isArray(s.cleared) ? s.cleared.filter(t => t >= 1 && t <= TIER_MAX) : [];
+  out.deck = (Array.isArray(s.deck) ? s.deck : []).filter((c, i, a) => out.owned[c] && a.indexOf(c) === i).slice(0, deckSlots(out));
+  if (!out.deck.length) out.deck = START_CHARS.slice();
+  return out;
+}
+function loadSave() {
+  try { const raw = localStorage.getItem(SAVE_KEY); save = sanitizeSave(raw ? JSON.parse(raw) : null); }
+  catch (e) { storageOk = false; save = freshSave(); }
+}
+function writeSave() {
+  if (!storageOk) return;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { storageOk = false; }
+}
+
+const ownedCount = s => Object.keys((s || save).owned).length;
+const deckSlots = s => Math.min(DECK_MAX_SLOTS, Math.max(DECK_MIN_SLOTS, ownedCount(s)));
+const charLvl = c => save.owned[c] ? save.owned[c].lvl : 1;
+const charBt = c => save.owned[c] ? save.owned[c].bt : 0;
+const btRank = bt => BT_RANKS.filter(b => bt >= b).length; // 0..3
+const levelMult = h => 1 + LEVEL_BONUS * ((h.lvl || 1) - 1);
+const passiveVal = h => CHARS[h.char].vals[h.rank || 0];
+const hasPassive = (h, kind) => h && h.isHero && CHARS[h.char] && CHARS[h.char].kind === kind;
+const upVal = k => save.up[k];
+
+// one pull: a new character joins (and the deck, if a slot is free); a duplicate raises breakthrough; maxed gives crystals back
+function pullChar(c) {
+  c = c || CHAR_KEYS[Math.floor(Math.random() * CHAR_KEYS.length)];
+  const o = save.owned[c];
+  let r;
+  if (!o) {
+    save.owned[c] = { lvl: 1, bt: 0 };
+    if (save.deck.length < deckSlots()) save.deck.push(c);
+    r = { c, kind: 'new' };
+  } else if (o.bt < BT_MAX) {
+    o.bt++;
+    r = { c, kind: 'bt', bt: o.bt, unlock: BT_RANKS.includes(o.bt) };
+  } else { save.crystals += BT_MAXED_REFUND; r = { c, kind: 'maxed' }; }
+  return r;
+}
+function levelUp(c) {
+  const o = save.owned[c];
+  if (!o || o.lvl >= LEVEL_MAX || save.crystals < levelCost(o.lvl)) return false;
+  save.crystals -= levelCost(o.lvl); o.lvl++; writeSave(); return true;
+}
+function buyUpgrade(k) {
+  const u = UPGRADES[k], l = save.up[k];
+  if (l >= u.max || save.crystals < u.cost[l]) return false;
+  save.crystals -= u.cost[l]; save.up[k]++; writeSave(); return true;
+}
+// deck: toggle a character in or out; never empty, never over the slot count
+function toggleDeck(c) {
+  if (!save.owned[c]) return false;
+  const i = save.deck.indexOf(c);
+  if (i >= 0) { if (save.deck.length <= 1) return false; save.deck.splice(i, 1); }
+  else { if (save.deck.length >= deckSlots()) return false; save.deck.push(c); }
+  writeSave(); return true;
+}
+// player side values with upgrades
+const playerSpawnPower = () => SPAWN_POWER + upVal('power') * UPGRADES.power.per;
+const playerSpawnInterval = () => SPAWN_INTERVAL - upVal('spawn') * UPGRADES.spawn.per;
+const playerVatHp = () => BARRACKS_HP * (1 + upVal('vat') * UPGRADES.vat.per);
+const upgradeValue = (k, l) => k === 'power' ? '파워 ' + (SPAWN_POWER + l * UPGRADES.power.per)
+  : k === 'spawn' ? +(SPAWN_INTERVAL - l * UPGRADES.spawn.per).toFixed(1) + '초' : Math.round(BARRACKS_HP * (1 + l * UPGRADES.vat.per)) + ' HP';
+
+// rewards for a finished run: crystals from tier, survival time, enemy vat damage and the win, then 3 pulls
+function runRewards(win, progress, secs, tier) {
+  const base = 20, timePart = Math.min(30, Math.floor(secs / 10)), prog = Math.round(60 * progress), winPart = win ? 40 : 0;
+  return { base, timePart, prog, winPart, mult: tierCrystalMult(tier), crystals: Math.round((base + timePart + prog + winPart) * tierCrystalMult(tier)) };
+}
+let runTier = 1, lastResult = null;
+function endRun(win) {
+  if (runRewarded) return lastResult;
+  runRewarded = true;
+  // the vats the enemy started with: damage dealt, a captured one counts in full
+  const ev = barracks.filter(b => b.startSide === ENEMY);
+  const progress = win ? 1 : ev.reduce((n, b) => n + (b.side === PLAYER ? 1 : (b.maxHp - Math.max(0, b.hp)) / b.maxHp), 0) / Math.max(1, ev.length);
+  const rw = runRewards(win, progress, time, runTier);
+  save.crystals += rw.crystals; save.runs++;
+  const pulls = []; for (let i = 0; i < PULLS_PER_RUN; i++) pulls.push(pullChar());
+  let unlocked = 0;
+  if (win) {
+    if (!save.cleared.includes(runTier)) save.cleared.push(runTier);
+    if (runTier >= save.maxTier && runTier < TIER_MAX) { save.maxTier = runTier + 1; unlocked = save.maxTier; }
+  }
+  writeSave();
+  lastResult = { win, tier: runTier, progress, time, rw, pulls, unlocked };
+  resultAt = rt + 1.2; // show the result screen a moment after the end
+  return lastResult;
+}
+let runRewarded = false, resultAt = null;
+
+// ---------------- item definitions ----------------
+const COMPONENTS = {
+  sword: { name: '검',     abbr: '검', color: '#ff7a59', desc: '피해 +' + SWORD_DMG * 100 + '%' },
+  bow:   { name: '활',     abbr: '활', color: '#7ddc6f', desc: '공격 속도 +' + BOW_SPEED * 100 + '%' },
+  staff: { name: '지팡이', abbr: '봉', color: '#c77dff', desc: '스킬 위력 +' + STAFF_POWER * 100 + '%, 스킬 쿨다운 -' + STAFF_CD * 100 + '%' },
+  plate: { name: '판금',   abbr: '갑', color: '#b0b8c8', desc: 'HP +' + PLATE_HP * 100 + '%' },
+};
+const COMP_KEYS = Object.keys(COMPONENTS);
+const FINISHED = {
+  giant:  { parts: ['sword', 'sword'], name: '거인 학살자',     abbr: '거', desc: '영웅과 파워 ' + GIANT_MIN_POWER + ' 이상 슬라임에게 피해 +' + GIANT_BONUS * 100 + '%' },
+  rapid:  { parts: ['sword', 'bow'],   name: '연격의 검',       abbr: '연', desc: RAPID_EVERY + '번째 공격마다 두 번 침' },
+  edge:   { parts: ['sword', 'staff'], name: '마검',            abbr: '마', desc: '스킬을 쓰면 영웅 옆의 적에게 ' + SPELL_EDGE_MULT + '배 피해 폭발' },
+  thorn:  { parts: ['sword', 'plate'], name: '가시 갑옷',       abbr: '가', desc: '붙어서 공격한 적에게 피해의 ' + THORN_REFLECT * 100 + '% 반사' },
+  long:   { parts: ['bow', 'bow'],     name: '장궁',            abbr: '장', desc: '사거리 +' + LONG_SHOT_RANGE },
+  quick:  { parts: ['bow', 'staff'],   name: '신속의 부적',     abbr: '신', desc: '스킬 쿨다운 절반' },
+  horn:   { parts: ['bow', 'plate'],   name: '집결의 뿔피리',   abbr: '뿔', desc: '오라 +' + RALLY_AURA_RANGE + '타일, 그 안의 슬라임 공격 속도 +' + RALLY_ATK_SPEED * 100 + '%' },
+  orb:    { parts: ['staff', 'staff'], name: '대마법사의 구슬', abbr: '구', desc: '스킬 효과 x' + ORB_MULT },
+  banner: { parts: ['staff', 'plate'], name: '병영 깃발',       abbr: '깃', desc: '이 영웅이 살아 있는 동안 가장 가까운 아군 통의 슬라임 파워 +' + BANNER_POWER },
+  bulwark:{ parts: ['plate', 'plate'], name: '철벽',            abbr: '철', desc: 'HP +' + BULWARK_HP * 100 + '% 추가, ' + BULWARK_RANGE + '타일 안의 슬라임은 받는 피해 ' + BULWARK_REDUCE * 100 + '% 감소' },
+};
+const RECIPE = {};
+for (const [k, f] of Object.entries(FINISHED)) { RECIPE[f.parts[0] + '+' + f.parts[1]] = k; RECIPE[f.parts[1] + '+' + f.parts[0]] = k; }
+const itemDef = k => COMPONENTS[k] || FINISHED[k];
+const partsOf = k => COMPONENTS[k] ? [k] : FINISHED[k].parts;
+const isComponent = k => !!COMPONENTS[k];
+const compCount = (h, c) => h.items ? h.items.reduce((n, k) => n + partsOf(k).filter(p => p === c).length, 0) : 0;
+const itemCount = (h, k) => h.items ? h.items.filter(i => i === k).length : 0;
+
+document.getElementById('r-dropc').textContent = Math.round(SOLDIER_DROP_CHANCE * 100);
+document.getElementById('r-drift').textContent = DROP_DRIFT_DELAY;
+document.getElementById('r-comps').innerHTML = '재료: ' + COMP_KEYS.map(k => '<b>' + COMPONENTS[k].name + '</b> ' + COMPONENTS[k].desc).join(', ') + '.';
+document.getElementById('recipes').innerHTML = Object.values(FINISHED).map(f =>
+  '<tr><td>' + f.parts.map(p => COMPONENTS[p].name).join(' + ') + '</td><td><b>' + f.name + '</b>: ' + f.desc + '</td></tr>').join('');
+
+// ---------------- state ----------------
+let heights, barracks, units, effects, time, paused, terrainCd, selected, gameOver, nextId, fieldCache;
+let gold, goldT, shop, enemyHeroT, aiming, drops, bench, heroBarracks;
+// territory: owner per tile (-1 none, PLAYER, ENEMY), game time of the last capture (flash), tiles per side,
+// seconds each side has held the win share, enemy gold (spent on its hero timer)
+let owner, capAt, terr, holdT, egold, egoldT, overBy = null;
+// farming: tile kind (PLAIN / FIELD), seconds of tilling and of house building done on each tile, fields per side,
+// houses (small vats with gold), the player's work bias (see WORK_SHARE)
+const PLAIN = 0, FIELD = 1;
+let tileKind, tillP, buildP, fieldAt, fieldN = [0, 0], houses = [], stance = DEFAULT_STANCE, nextHouseId = 1, startStance = DEFAULT_STANCE, hintT = 0;
+// presentation only: group selection, game speed, real-time clock for shake / flash / blink, notices
+let group = null, speed = 1, rt = 0, shakeT = 0, shakeAmp = 0, flashT = 0, fxSeq = 0, msgText = '', msgT = 0;
+
+function makeDefaultMap() {
+  const h = [];
+  for (let y = 0; y < ROWS; y++) {
+    const row = [];
+    for (let x = 0; x < COLS; x++) {
+      let v = 1;
+      // hill in the middle
+      const d = Math.hypot(x - 11.5, (y - 6) * 1.2);
+      if (d <= 1.6) v = 3; else if (d <= 3.4) v = 2;
+      // valley along the bottom side
+      if (y >= 11 && x >= 4 && x <= 19) v = 0;
+      if (y === 10 && x >= 6 && x <= 17) v = 0;
+      row.push(v);
+    }
+    h.push(row);
+  }
+  return h;
+}
+
+function reset() {
+  heights = makeDefaultMap();
+  barracks = [
+    { side: PLAYER, x: 1, y: 3 }, { side: PLAYER, x: 1, y: 11 },
+    { side: ENEMY, x: 22, y: 3 }, { side: ENEMY, x: 22, y: 11 },
+  ].map((b, i) => {
+    const mine = b.side === PLAYER, maxHp = mine ? playerVatHp() : BARRACKS_HP;
+    const interval = mine ? playerSpawnInterval() : tierSpawn(runTier);
+    return { ...b, id: i, isBarracks: true, hp: maxHp, maxHp, alive: true, interval, spawnT: interval * 0.5,
+             power: mine ? playerSpawnPower() : SPAWN_POWER + tierEnemyPower(runTier),
+             flag: mine ? { x: b.x + 2, y: b.y } : null, capT: 0, capBy: -1, blocked: false, startSide: b.side };
+  });
+  owner = new Int8Array(COLS * ROWS).fill(-1); capAt = new Float64Array(COLS * ROWS).fill(-99);
+  tileKind = new Uint8Array(COLS * ROWS); tillP = new Float32Array(COLS * ROWS); buildP = new Float32Array(COLS * ROWS); fieldAt = new Float64Array(COLS * ROWS);
+  houses = []; stance = startStance; hintT = STANCE_HINT_TIME;
+  for (const b of barracks) forGround(b, TERRITORY_START_RADIUS, (x, y) => { owner[y * COLS + x] = b.side; });
+  terr = [0, 0]; holdT = [0, 0]; egold = 0; egoldT = 0; overBy = null;
+  countTerritory();
+  units = []; effects = [];
+  time = 0; paused = false; terrainCd = 0; selected = null; group = null; gameOver = null; nextId = 1;
+  fieldCache = new Map();
+  gold = START_GOLD; goldT = 0; enemyHeroT = 0; aiming = null;
+  drops = []; bench = []; heroBarracks = 0;
+  runRewarded = false; resultAt = null;
+  rollShop();
+}
+
+const inBounds = (x, y) => x >= 0 && y >= 0 && x < COLS && y < ROWS;
+const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
+const stepCost = (ax, ay, bx, by) => MOVE_TIME + Math.max(0, heights[by][bx] - heights[ay][ax]) * UPHILL_DELAY;
+const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+// ---------------- territory (land grab) ----------------
+function forGround(b, r, fn) { for (let y = b.y - r; y <= b.y + r; y++) for (let x = b.x - r; x <= b.x + r; x++) if (inBounds(x, y)) fn(x, y); }
+const ownerAt = (x, y) => owner[y * COLS + x];
+function countTerritory() {
+  terr = [0, 0]; fieldN = [0, 0];
+  for (let i = 0; i < owner.length; i++) if (owner[i] >= 0) { terr[owner[i]]++; if (tileKind[i] === FIELD) fieldN[owner[i]]++; }
+}
+const territoryShare = s => terr[s] / (COLS * ROWS);
+// gold every GOLD_INTERVAL, by source: base, plain land (all owned tiles), fields, houses (village houses give more)
+function incomeParts(s) {
+  let house = 0;
+  for (const h of houses) if (h.side === s && h.hp > 0) house += HOUSE_GOLD + (inVillage(h) ? VILLAGE_GOLD : 0);
+  return { base: 1, land: Math.floor(terr[s] / TERRITORY_TILES_PER_GOLD), field: Math.floor(fieldN[s] / FIELDS_PER_GOLD), house };
+}
+const incomeOf = s => { const p = incomeParts(s); return p.base + p.land + p.field + p.house; };
+function groundShare(b) { let n = 0, m = 0; forGround(b, VAT_GROUND_RADIUS, (x, y) => { n++; if (ownerAt(x, y) === b.side) m++; }); return m / n; }
+// A standing house keeps its tile. Taking a field tramples it back to plain land; half-done work on the tile is lost.
+function captureTile(x, y, side) {
+  const i = y * COLS + x;
+  if (owner[i] === side) return false;
+  if (houses.some(h => h.hp > 0 && h.x === x && h.y === y && h.side !== side)) return false;
+  if (tileKind[i] === FIELD) {
+    tileKind[i] = PLAIN;
+    effects.push({ burst: true, x, y, t: 0.5, max: 0.5, color: '#8a6a3a', colors: ['#8a6a3a', '#6fae3f', '#5a4020'], n: 8 });
+    effects.push({ text: '짓밟힘', x, y, t: 0.8, max: 0.8, color: '#d9b77a', small: true });
+  }
+  tillP[i] = 0; buildP[i] = 0;
+  owner[i] = side; capAt[i] = time;
+  return true;
+}
+// Every living unit claims the tile it stands on (units only change tile when a step completes, so a walk paints
+// every tile it passes). A tile with both sides standing on it stays as it is.
+function updateTerritory(dt) {
+  const pres = new Uint8Array(COLS * ROWS); // bit 1 = player, bit 2 = enemy
+  for (const u of units) if (u.hp > 0) pres[u.y * COLS + u.x] |= 1 << u.side;
+  for (let i = 0; i < pres.length; i++) if (pres[i] === 1 || pres[i] === 2) captureTile(i % COLS, (i / COLS) | 0, pres[i] - 1);
+  // vats: enemy units on the ground with none of the vat's own side fill a capture bar; full = the vat changes sides
+  for (const b of barracks) {
+    if (!b.alive) { b.capT = 0; b.blocked = false; continue; }
+    let mine = 0, theirs = 0;
+    for (const u of units) if (u.hp > 0 && cheb(u.x, u.y, b.x, b.y) <= VAT_GROUND_RADIUS) { if (u.side === b.side) mine++; else theirs++; }
+    if (theirs && !mine) { b.capT += dt; b.capBy = 1 - b.side; } else b.capT = Math.max(0, b.capT - dt);
+    if (b.capT >= VAT_CAPTURE_TIME) flipVat(b, 1 - b.side);
+    b.blocked = groundShare(b) <= VAT_GROUND_NEEDED;
+  }
+  countTerritory();
+  for (const s of [PLAYER, ENEMY]) holdT[s] = TERRITORY_WIN && territoryShare(s) >= TERRITORY_WIN_SHARE ? holdT[s] + dt : 0;
+}
+// A vat that lost its ground spends each spawn on oozing back one ground tile (centre first) that no enemy stands on.
+function oozeBack(b) {
+  const cand = [];
+  forGround(b, VAT_GROUND_RADIUS, (x, y) => { if (ownerAt(x, y) !== b.side && !units.some(u => u.hp > 0 && u.side !== b.side && u.x === x && u.y === y)) cand.push([x, y]); });
+  cand.sort((p, q) => cheb(p[0], p[1], b.x, b.y) - cheb(q[0], q[1], b.x, b.y));
+  if (!cand.length) return false;
+  captureTile(cand[0][0], cand[0][1], b.side);
+  effects.push({ ring: true, x: cand[0][0], y: cand[0][1], side: b.side, t: 0.4 });
+  countTerritory();
+  return true;
+}
+function flipVat(b, side) {
+  const mine = side === PLAYER, frac = Math.max(0, b.hp) / b.maxHp;
+  b.side = side; b.capT = 0; b.capBy = -1;
+  b.maxHp = mine ? playerVatHp() : BARRACKS_HP; b.hp = Math.max(1, frac * b.maxHp);
+  b.interval = mine ? playerSpawnInterval() : tierSpawn(runTier); b.spawnT = b.interval;
+  b.power = mine ? playerSpawnPower() : SPAWN_POWER + tierEnemyPower(runTier);
+  b.flag = mine ? { x: b.x + (b.x < COLS / 2 ? 1 : -1), y: b.y } : null; // a captured vat rallies one tile toward the middle
+  forGround(b, VAT_GROUND_RADIUS, (x, y) => captureTile(x, y, side));
+  for (const u of units) if (u.home === b.id && u.mode === 'rally') u.mode = 'march';
+  effects.push({ burst: true, x: b.x, y: b.y, t: 0.7, max: 0.7, color: SIDE_COLOR[side], n: 14 });
+  effects.push({ text: mine ? '통 점령!' : '통 빼앗김', x: b.x, y: b.y, t: 1.6, max: 1.6, color: mine ? '#9cf' : '#f99' });
+  shake(0.3, mine ? 4 : 3);
+  if (!mine && !autotest) notify('내 통을 빼앗겼습니다!');
+}
+
+// ---------------- farming and building (개척) ----------------
+// A slime that wants to work tills its own plain tile into a field, or (big enough, next to a field) builds a house there.
+// Work is paid with the worker's HP, and its power follows its HP down, so a working blob visibly shrinks. A worker whose
+// HP runs out dies of overwork; the work done stays on the tile for the next one.
+const houseAt = (x, y) => houses.find(h => h.hp > 0 && h.x === x && h.y === y);
+function inVillage(h) {
+  let n = 0;
+  for (const o of houses) if (o !== h && o.hp > 0 && o.side === h.side && cheb(o.x, o.y, h.x, h.y) <= VILLAGE_RADIUS) n++;
+  return n >= VILLAGE_MIN;
+}
+const canTill = (side, x, y) => { const i = y * COLS + x; return owner[i] === side && tileKind[i] === PLAIN && !barracksAt(x, y) && !houseAt(x, y); };
+// a house goes on own plain land or an own field, next to another own field
+function canBuild(side, x, y) {
+  const i = y * COLS + x;
+  if (owner[i] !== side || barracksAt(x, y) || houseAt(x, y) || houses.filter(h => h.side === side && h.hp > 0).length >= HOUSE_MAX) return false;
+  if (barracks.some(b => cheb(b.x, b.y, x, y) < HOUSE_SPACING) || houses.some(h => h.hp > 0 && cheb(h.x, h.y, x, y) < HOUSE_SPACING)) return false;
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const ax = x + dx, ay = y + dy;
+    if ((dx || dy) && inBounds(ax, ay) && owner[ay * COLS + ax] === side && tileKind[ay * COLS + ax] === FIELD) return true;
+  }
+  return false;
+}
+const HOUSE_HP_RATE = HOUSE_POWER_COST * HP_PER_POWER / HOUSE_BUILD_TIME; // HP per second while building
+// what slime u would do on (x, y): 'house', 'till' or null. A house already started is finished even after the power drops.
+function workKind(u, x, y) {
+  const i = y * COLS + x, started = u.work === 'house' && buildP[i] > 0;
+  if ((u.power >= HOUSE_MIN_POWER || started) && canBuild(u.side, x, y) && u.hp > (HOUSE_BUILD_TIME - buildP[i]) * HOUSE_HP_RATE + 0.01) return 'house';
+  return canTill(u.side, x, y) ? 'till' : null;
+}
+// Same rule for both sides: the slime is one of its side's workers (WORK_SHARE of them, spread evenly by id) and no
+// enemy is right next to it. Heroes never work. Enemy slimes on hold (self-test dummies) do not work either.
+const isWorkerId = (id, share) => (id * 0.6180339887) % 1 < share;
+function wantsWork(u) {
+  if (u.isHero || u.hp <= 0 || (u.side === ENEMY && u.mode === 'hold')) return false;
+  if (!isWorkerId(u.id, WORK_SHARE[u.side === PLAYER ? stance : ENEMY_STANCE])) return false;
+  return !units.some(e => e.side !== u.side && e.hp > 0 && cheb(e.x, e.y, u.x, u.y) <= WORK_SAFE_RADIUS);
+}
+// nearest tile within WORK_SEEK_RADIUS this slime could work on (big slimes prefer a house spot)
+// a slime on its own vat, a house or its rally flag is idle: it looks for work further out
+function idleSpot(u) {
+  if (barracks.some(b => b.alive && b.side === u.side && b.x === u.x && b.y === u.y) || houseAt(u.x, u.y)) return true;
+  const b = barracks[u.home];
+  return !!(b && b.side === u.side && b.flag && b.flag.x === u.x && b.flag.y === u.y);
+}
+function findWork(u) {
+  let best = null, bd = Infinity;
+  const R = idleSpot(u) ? WORK_IDLE_SEEK_RADIUS : WORK_SEEK_RADIUS;
+  for (let y = Math.max(0, u.y - R); y <= Math.min(ROWS - 1, u.y + R); y++)
+    for (let x = Math.max(0, u.x - R); x <= Math.min(COLS - 1, u.x + R); x++) {
+      const k = workKind(u, x, y);
+      if (!k) continue;
+      const d = cheb(x, y, u.x, u.y) + Math.hypot(x - u.x, y - u.y) * 0.01 - (k === 'house' ? 2 : 0);
+      if (d < bd) { bd = d; best = { x, y }; }
+    }
+  return best;
+}
+// Returns true when the slime spent this tick working or walking to work. Held slimes only work on their order tile.
+function doWork(u, dt) {
+  const atPost = u.mode !== 'hold' || (u.order && u.x === u.order.x && u.y === u.order.y);
+  const k = atPost ? workKind(u, u.x, u.y) : null;
+  if (k) { workTile(u, k, dt); return true; }
+  u.work = null;
+  if (u.mode === 'hold') return false;
+  const t = findWork(u) || findExpand(u);
+  if (!t) return false;
+  stepToward(u, t.x, t.y);
+  return !!u.moving;
+}
+// nothing to work on: the nearest unowned tile touching own land (standing on it claims it, then it can be tilled)
+function findExpand(u) {
+  let best = null, bd = Infinity;
+  const R = WORK_EXPAND_RADIUS;
+  for (let y = Math.max(0, u.y - R); y <= Math.min(ROWS - 1, u.y + R); y++)
+    for (let x = Math.max(0, u.x - R); x <= Math.min(COLS - 1, u.x + R); x++) {
+      if (owner[y * COLS + x] !== -1 || barracksAt(x, y)) continue;
+      if (!DIRS.some(([dx, dy]) => inBounds(x + dx, y + dy) && owner[(y + dy) * COLS + x + dx] === u.side)) continue;
+      const d = cheb(x, y, u.x, u.y) + Math.hypot(x - u.x, y - u.y) * 0.01;
+      if (d < bd) { bd = d; best = { x, y }; }
+    }
+  return best;
+}
+function workTile(u, k, dt) {
+  const i = u.y * COLS + u.x, x = u.x, y = u.y;
+  u.work = k;
+  if (k === 'till') {
+    tillP[i] += dt; payWork(u, TILL_HP_PER_SEC * dt);
+    if (tillP[i] >= TILL_TIME - 1e-6) {
+      tillP[i] = 0; buildP[i] = 0; tileKind[i] = FIELD; fieldAt[i] = time; countTerritory();
+      effects.push({ burst: true, x, y, t: 0.55, max: 0.55, color: '#c9a25e', colors: ['#8a6a3a', '#7fd04a', '#c9a25e'], n: 10 });
+      effects.push({ text: '밭!', x, y, t: 0.9, max: 0.9, color: '#b8e07a', small: true });
+    }
+  } else {
+    buildP[i] += dt; payWork(u, HOUSE_HP_RATE * dt);
+    if (buildP[i] >= HOUSE_BUILD_TIME - 1e-6) {
+      buildP[i] = 0; tillP[i] = 0;
+      // still allowed (another house may have gone up next to it meanwhile)? otherwise it settles for a field
+      if (canBuild(u.side, x, y)) makeHouse(u.side, x, y);
+      else { tileKind[i] = FIELD; fieldAt[i] = time; countTerritory(); }
+    }
+  }
+}
+function payWork(u, c) {
+  u.hp -= c; u.workPaid = (u.workPaid || 0) + c;
+  if (u.hp <= 1e-6) {
+    u.hp = 0; u.overworked = true;
+    effects.push({ text: '과로로 쓰러짐', x: u.x, y: u.y, t: 1.1, max: 1.1, color: '#ff9a8a', small: true });
+    effects.push({ burst: true, x: u.x, y: u.y, t: 0.5, max: 0.5, color: SIDE_COLOR[u.side], n: 6 });
+    return;
+  }
+  u.power = Math.max(1, Math.ceil(u.hp / HP_PER_POWER - 1e-9)); // power follows HP down: a working blob shrinks
+  if (u.workPaid >= 1) { effects.push({ text: '-' + Math.round(u.workPaid) + ' HP', x: u.x, y: u.y, t: 0.7, max: 0.7, color: '#ff9a8a', small: true, rise: 0.4 }); u.workPaid = 0; }
+}
+function makeHouse(side, x, y) {
+  const i = y * COLS + x;
+  tileKind[i] = PLAIN; tillP[i] = 0; buildP[i] = 0;
+  const h = { id: nextHouseId++, isHouse: true, side, x, y, hp: HOUSE_HP, maxHp: HOUSE_HP, spawnT: HOUSE_SPAWN_INTERVAL, builtAt: time };
+  houses.push(h);
+  effects.push({ burst: true, x, y, t: 0.8, max: 0.8, color: '#ffd24a', colors: ['#ffd24a', SIDE_COLOR[side], '#e8d6a8'], n: 16 });
+  effects.push({ text: inVillage(h) ? '마을!' : '집!', x, y, t: 1.3, max: 1.3, color: '#ffe8a0' });
+  if (side === PLAYER) shake(0.15, 2);
+  countTerritory();
+  return h;
+}
+// houses make a weak slime now and then; destroyed houses leave plain land behind
+function updateHouses(dt) {
+  for (const h of houses) if (h.hp > 0) {
+    h.spawnT -= dt;
+    if (h.spawnT > 0) continue;
+    h.spawnT += HOUSE_SPAWN_INTERVAL;
+    units.push({ id: nextId++, side: h.side, power: HOUSE_SPAWN_POWER, hp: HOUSE_SPAWN_POWER * HP_PER_POWER, x: h.x, y: h.y, moving: null, atkCd: 0,
+                 home: -1, house: h.id, mode: 'march', order: null });
+    effects.push({ ring: true, x: h.x, y: h.y, side: h.side, t: 0.4 });
+  }
+}
+function removeDeadHouses() {
+  if (!houses.some(h => h.hp <= 0)) return;
+  for (const h of houses) if (h.hp <= 0) {
+    effects.push({ burst: true, x: h.x, y: h.y, t: 0.7, max: 0.7, color: '#9a8a70', colors: ['#9a8a70', SIDE_COLOR[h.side], '#555'], n: 14 });
+    effects.push({ text: h.side === PLAYER ? '집 무너짐' : '적 집 부숨', x: h.x, y: h.y, t: 1.2, max: 1.2, color: h.side === PLAYER ? '#f99' : '#9cf' });
+    if (h.side === PLAYER) shake(0.2, 3);
+  }
+  houses = houses.filter(h => h.hp > 0);
+}
+// a gold tick floats off one field (rotating) and off every house
+function goldTickFx(s, p) {
+  if (p.field > 0) {
+    const fs = [];
+    for (let i = 0; i < owner.length; i++) if (owner[i] === s && tileKind[i] === FIELD) fs.push(i);
+    if (fs.length) { const i = fs[(fxSeq++) % fs.length]; effects.push({ text: '+' + p.field, x: i % COLS, y: (i / COLS) | 0, t: 1.0, max: 1.0, color: '#ffd24a', small: true, rise: 0.2 }); }
+  }
+  for (const h of houses) if (h.side === s && h.hp > 0)
+    effects.push({ text: '+' + (HOUSE_GOLD + (inVillage(h) ? VILLAGE_GOLD : 0)), x: h.x, y: h.y, t: 1.0, max: 1.0, color: '#ffd24a', small: true, rise: 0.2 });
+}
+function setStance(s) {
+  hintT = 0;
+  stance = s === undefined ? STANCE_CYCLE[(STANCE_CYCLE.indexOf(stance) + 1) % STANCE_CYCLE.length] : s;
+  if (!autotest) notify(STANCE_NAME[stance] + ': 슬라임 ' + pct(WORK_SHARE[stance]) + '가 일꾼 (밭, 집, 땅 넓히기), 나머지는 진격');
+  return stance;
+}
+
+// Time-to-goal field (reverse Dijkstra) so soldiers prefer cheap paths around hills.
+function fieldTo(gx, gy) {
+  const key = gx + ',' + gy;
+  if (fieldCache.has(key)) return fieldCache.get(key);
+  const dist = new Float64Array(COLS * ROWS).fill(Infinity);
+  const done = new Uint8Array(COLS * ROWS);
+  dist[gy * COLS + gx] = 0;
+  for (;;) {
+    let best = -1;
+    for (let i = 0; i < dist.length; i++) if (!done[i] && dist[i] < Infinity && (best < 0 || dist[i] < dist[best])) best = i;
+    if (best < 0) break;
+    done[best] = 1;
+    const bx = best % COLS, by = (best / COLS) | 0;
+    for (const [dx, dy] of DIRS) {
+      const ax = bx + dx, ay = by + dy;
+      if (!inBounds(ax, ay)) continue;
+      const nd = dist[best] + stepCost(ax, ay, bx, by);
+      if (nd < dist[ay * COLS + ax]) dist[ay * COLS + ax] = nd;
+    }
+  }
+  fieldCache.set(key, dist);
+  return dist;
+}
+
+const baseRange = u => u.isHero ? HERO_TYPES[u.type].range + itemCount(u, 'long') * LONG_SHOT_RANGE : BASE_RANGE;
+// range of unit u if it stood on (fx, fy), against a target on (tx, ty)
+const rangeAt = (u, fx, fy, tx, ty) => baseRange(u) + Math.max(0, heights[fy][fx] - heights[ty][tx]) * RANGE_PER_HEIGHT;
+function rangeOf(u, tx, ty) { return rangeAt(u, u.x, u.y, tx, ty); }
+function unitStepCost(u, ax, ay, bx, by) {
+  if (!u.isHero) return stepCost(ax, ay, bx, by);
+  return heroMove(u) + Math.max(0, heights[by][bx] - heights[ay][ax]) * UPHILL_DELAY;
+}
+
+// ---------------- heroes ----------------
+const starMult = h => Math.pow(HERO_STAR_MULT, h.star - 1);
+const heroMaxHp = h => HERO_TYPES[h.type].hp * starMult(h) * levelMult(h) * (1 + compCount(h, 'plate') * PLATE_HP + itemCount(h, 'bulwark') * BULWARK_HP);
+const heroDmg = h => HERO_TYPES[h.type].dmg * starMult(h) * levelMult(h) * (1 + compCount(h, 'sword') * SWORD_DMG);
+const heroAtk = h => HERO_TYPES[h.type].atk / (1 + compCount(h, 'bow') * BOW_SPEED) / (hasPassive(h, 'haste') ? 1 + passiveVal(h) : 1);
+const heroMove = h => HERO_TYPES[h.type].move / (hasPassive(h, 'haste') ? 1 + passiveVal(h) / 2 : 1);
+const heroSkillCd = h => HERO_TYPES[h.type].skillCd * Math.max(0.2, 1 - compCount(h, 'staff') * STAFF_CD) * Math.pow(QUICK_CD_MULT, itemCount(h, 'quick'));
+const skillPow = h => (1 + compCount(h, 'staff') * STAFF_POWER) * Math.pow(ORB_MULT, itemCount(h, 'orb'));
+const auraRange = h => HERO_AURA_RANGE + itemCount(h, 'horn') * RALLY_AURA_RANGE;
+const barracksAt = (x, y) => barracks.some(b => b.x === x && b.y === y);
+
+// c = character key (a plain type key picks that type's first character). Player heroes take level and
+// breakthrough rank from the save; enemy heroes are level 1, rank 0.
+function makeHero(side, c, star, x, y) {
+  c = charKey(c);
+  const type = CHARS[c].type, lvl = side === PLAYER ? charLvl(c) : 1, rank = side === PLAYER ? btRank(charBt(c)) : 0;
+  const h = { id: nextId++, side, isHero: true, char: c, type, lvl, rank, star, hp: 0, x, y, moving: null, atkCd: 0, skillCd: 0,
+              doubleShots: 0, tauntT: 0, tauntBy: null, home: -1, items: [], hits: 0,
+              mode: side === PLAYER ? 'hold' : 'march', order: side === PLAYER ? { x, y } : null };
+  h.hp = heroMaxHp(h);
+  units.push(h);
+  return h;
+}
+
+// Free tile = in bounds, no barracks, no hero (soldiers just walk through). Prefers tiles toward the enemy.
+function freeTileNear(b) {
+  const fwd = b.side === PLAYER ? 1 : -1;
+  for (let r = 1; r <= 4; r++) {
+    const cand = [];
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r) cand.push([dx, dy]);
+    cand.sort((p, q) => (q[0] * fwd - p[0] * fwd) || (Math.abs(p[1]) - Math.abs(q[1])) || (p[1] - q[1]));
+    for (const [dx, dy] of cand) {
+      const x = b.x + dx, y = b.y + dy;
+      if (inBounds(x, y) && !barracksAt(x, y) && !units.some(u => u.isHero && u.hp > 0 && u.x === x && u.y === y)) return { x, y };
+    }
+  }
+  return null;
+}
+
+// the shop only offers characters from the deck
+function rollShop() { const d = save.deck; shop = []; for (let i = 0; i < SHOP_SIZE; i++) shop.push(d[Math.floor(Math.random() * d.length)]); }
+
+function buyHero(i) {
+  if (gameOver || !shop[i] || gold < HERO_COST) return null;
+  const b = heroSpawnBarracks();
+  const t = b && freeTileNear(b);
+  if (!t) return null;
+  gold -= HERO_COST;
+  const h = makeHero(PLAYER, shop[i], 1, t.x, t.y);
+  shop[i] = null;
+  effects.push({ ring: true, x: t.x, y: t.y, side: PLAYER, t: 0.5 });
+  mergeHeroes();
+  units = units.filter(u => u.hp > 0);
+  return h;
+}
+
+// the barracks whose rally flag was dragged last (default the top one); falls back to any living one
+function heroSpawnBarracks() {
+  const b = barracks[heroBarracks];
+  return b && b.alive && b.side === PLAYER ? b : barracks.find(b => b.alive && b.side === PLAYER);
+}
+
+// ---------------- items ----------------
+// x, y = tile it lies on (for pickup); fx, fy = exact position while it drifts; age = seconds untouched
+function addDrop(x, y, item) {
+  drops.push({ x, y, fx: x, fy: y, age: 0, item: item || COMP_KEYS[Math.floor(Math.random() * COMP_KEYS.length)] });
+}
+
+// Stranded drops: after DROP_DRIFT_DELAY s they drift toward the nearest friendly vat and are picked up there.
+function updateDrops(dt) {
+  for (const d of drops) {
+    d.age += dt;
+    if (d.age < DROP_DRIFT_DELAY) continue;
+    let best = null, bd = Infinity;
+    for (const b of barracks) if (b.alive && b.side === PLAYER) { const k = Math.hypot(b.x - d.fx, b.y - d.fy); if (k < bd) { bd = k; best = b; } }
+    if (!best) continue;
+    const step = DROP_DRIFT_SPEED * dt;
+    if (bd <= step) { d.fx = best.x; d.fy = best.y; d.home = true; }
+    else { d.fx += (best.x - d.fx) / bd * step; d.fy += (best.y - d.fy) / bd * step; d.home = false; }
+    d.x = Math.round(d.fx); d.y = Math.round(d.fy);
+  }
+  drops = drops.filter(d => {
+    if (!d.home || bench.length >= BENCH_SIZE) return true; // a full bench leaves it waiting at the vat
+    bench.push(d.item);
+    effects.push({ text: '+' + itemDef(d.item).name, x: d.x, y: d.y, t: 1.0, max: 1.0, color: itemDef(d.item).color || '#ffd24a' });
+    effects.push({ burst: true, x: d.x, y: d.y, t: 0.5, max: 0.5, color: itemDef(d.item).color || '#ffd24a' });
+    return false;
+  });
+}
+
+// short notice in the HUD (and over a unit, if given)
+function notify(text, u) {
+  msgText = text; msgT = 2.0;
+  if (u) effects.push({ text, x: u.x, y: u.y, t: 1.0, max: 1.0, color: '#ff8866' });
+}
+
+// Take item i off a player hero back to the bench. Finished items stay finished. Refused with a full bench.
+// HP: the hero loses the max HP the item gave (never dropping below 1 from this), so equip/unequip is neutral.
+function unequipItem(h, i) {
+  if (!h || !h.isHero || h.side !== PLAYER || h.hp <= 0 || gameOver || i < 0 || i >= h.items.length) return null;
+  if (bench.length >= BENCH_SIZE) { notify('보관함이 가득 찼습니다', h); return null; }
+  const max0 = heroMaxHp(h);
+  const [k] = h.items.splice(i, 1);
+  bench.push(k);
+  const max1 = heroMaxHp(h);
+  h.hp = Math.min(max1, Math.max(Math.min(h.hp, 1), h.hp - (max0 - max1)));
+  effects.push({ text: '-' + itemDef(k).name, x: h.x, y: h.y, t: 0.9, max: 0.9, color: '#aab' });
+  return k;
+}
+
+// Give an item to a hero. A component combines with the first plain component the hero holds;
+// otherwise it takes a free slot. Returns the resulting item key, or null if the hero has no room.
+function giveItem(h, key) {
+  if (!h || !h.isHero || h.hp <= 0 || h.side !== PLAYER) return null;
+  const hp0 = heroMaxHp(h);
+  let result = null;
+  const ci = isComponent(key) ? h.items.findIndex(isComponent) : -1;
+  if (ci >= 0) { result = RECIPE[h.items[ci] + '+' + key]; h.items[ci] = result; }
+  else if (h.items.length < HERO_ITEM_SLOTS) { result = key; h.items.push(key); }
+  else return null;
+  h.hp = Math.min(heroMaxHp(h), h.hp + Math.max(0, heroMaxHp(h) - hp0));
+  const fin = !isComponent(result);
+  effects.push({ text: itemDef(result).name + (fin && isComponent(key) ? '!' : ''), x: h.x, y: h.y, t: fin ? 1.6 : 1.0, max: fin ? 1.6 : 1.0,
+                 color: fin ? '#ffd24a' : COMPONENTS[result].color });
+  if (fin) effects.push({ burst: true, x: h.x, y: h.y, t: 0.7, max: 0.7, color: '#ffd24a', colors: FINISHED[result].parts.map(p => COMPONENTS[p].color), n: 14 });
+  return result;
+}
+
+function equipFromBench(h, i) {
+  if (i < 0 || i >= bench.length || gameOver) return null;
+  const r = giveItem(h, bench[i]);
+  if (r) bench.splice(i, 1);
+  return r;
+}
+
+// any living player unit standing on a drop picks it up while the bench has room
+function pickupDrops() {
+  if (!drops.length) return;
+  drops = drops.filter(d => {
+    if (bench.length >= BENCH_SIZE) return true;
+    if (!units.some(u => u.side === PLAYER && u.hp > 0 && u.x === d.x && u.y === d.y)) return true;
+    bench.push(d.item);
+    effects.push({ text: '+' + itemDef(d.item).name, x: d.x, y: d.y, t: 1.0, max: 1.0, color: itemDef(d.item).color || '#ffd24a' });
+    return false;
+  });
+}
+
+// returned items (from merged or dead heroes): bench first, then the ground
+function returnItems(list, x, y) {
+  for (const k of list) { if (bench.length < BENCH_SIZE) bench.push(k); else addDrop(x, y, k); }
+}
+
+function bannerBonus(b) {
+  let n = 0;
+  for (const h of units) if (h.isHero && h.hp > 0 && h.side === b.side && itemCount(h, 'banner')) {
+    let best = null, bd = Infinity;
+    for (const o of barracks) if (o.alive && o.side === h.side) { const d = Math.hypot(o.x - h.x, o.y - h.y); if (d < bd) { bd = d; best = o; } }
+    if (best === b) n += itemCount(h, 'banner') * BANNER_POWER;
+  }
+  return n;
+}
+
+function reroll() {
+  if (gameOver || gold < REROLL_COST) return false;
+  gold -= REROLL_COST; rollShop(); return true;
+}
+
+function dealDamage(src, t, dmg, reflected) {
+  if (t.hp <= 0) return;
+  // Bulwark: soldiers near a friendly Bulwark hero take less damage
+  if (!t.isHero && !t.isBarracks && !t.isHouse && units.some(h => h.isHero && h.hp > 0 && h.side === t.side && itemCount(h, 'bulwark') &&
+                                                     cheb(h.x, h.y, t.x, t.y) <= BULWARK_RANGE)) dmg *= 1 - BULWARK_REDUCE;
+  if (hasPassive(t, 'armor')) dmg *= 1 - passiveVal(t);     // Stone Spear
+  if (t.markT > 0) dmg *= 1 + t.markAmt;                     // Void Mage mark
+  t.hp -= dmg;
+  if (dmg >= DMG_NUMBER_MIN) { // floating damage number (presentation only)
+    const [px, py] = t.isBarracks || t.isHouse ? [t.x, t.y] : unitPos(t);
+    effects.push({ dmgNum: Math.round(dmg), x: px, y: py, t: 0.65, max: 0.65, side: t.side, j: (fxSeq++ % 5) - 2 });
+  }
+  // Thorn Mail: reflect part of the damage from an adjacent attacker
+  if (!reflected && t.isHero && itemCount(t, 'thorn') && !src.isBarracks && src.hp > 0 && src.side !== t.side && cheb(src.x, src.y, t.x, t.y) <= 1) {
+    dealDamage(t, src, dmg * THORN_REFLECT * itemCount(t, 'thorn'), true);
+    effects.push({ x1: t.x, y1: t.y, x2: src.x, y2: src.y, side: t.side, t: 0.25, w: 2, color: '#ff7a59' });
+  }
+  if (t.isBarracks) {
+    if (t.side === ENEMY && !t.dropped && t.hp < t.maxHp / 2) { t.dropped = true; addDrop(Math.max(0, t.x - 1), t.y); }
+    return;
+  }
+  if (t.isHouse) return;
+  if (t.hp > 0) return;
+  if (src.side === PLAYER && t.side === ENEMY && !t.isHero) gold += t.power;
+  if (t.side === ENEMY && (t.isHero || (t.power >= SOLDIER_DROP_POWER && Math.random() < SOLDIER_DROP_CHANCE))) addDrop(t.x, t.y);
+  if (t.isHero && t.side === PLAYER && t.items.length) { for (const k of t.items) addDrop(t.x, t.y, k); t.items = []; }
+}
+
+// heroes whose leader aura covers this soldier
+const auraHeroes = u => units.filter(h => h.isHero && h.hp > 0 && h.side === u.side && cheb(h.x, h.y, u.x, u.y) <= auraRange(h));
+function auraBoosted(u) { return auraHeroes(u).length > 0; }
+
+const maxHpOf = t => t.isBarracks || t.isHouse ? t.maxHp : t.isHero ? heroMaxHp(t) : t.power * HP_PER_POWER;
+// slime damage multiplier from friendly hero auras (leader aura + War Knight rally)
+const auraMult = hs => hs.length ? 1 + HERO_AURA_BONUS + Math.max(0, ...hs.filter(h => hasPassive(h, 'rally')).map(passiveVal)) : 1;
+function heal(u, amt) { if (u.hp > 0) u.hp = Math.min(maxHpOf(u), u.hp + amt); }
+
+// a hero's passive on one landed hit (dmg = damage of that hit before the target's armor)
+function onHitPassive(u, t, dmg) {
+  const c = CHARS[u.char], v = passiveVal(u), unit = !t.isBarracks && !t.isHouse;
+  if (c.kind === 'burn' && unit) { t.burnDps = Math.max(t.burnT > 0 ? t.burnDps : 0, v * dmg); t.burnT = BURN_TIME; t.burnBy = u; }
+  else if (c.kind === 'slow' && unit) { t.slowAmt = Math.max(t.slowT > 0 ? t.slowAmt : 0, v); t.slowT = SLOW_TIME; }
+  else if (c.kind === 'mark' && unit) { t.markT = MARK_TIME; t.markAmt = v; }
+  else if (c.kind === 'stun' && unit && u.hits % STUN_EVERY === 0) { t.stunT = Math.max(t.stunT || 0, v); t.moving = null;
+    effects.push({ text: '기절', x: t.x, y: t.y, t: 0.7, max: 0.7, color: '#ffe066' }); }
+  else if (c.kind === 'lifesteal') heal(u, dmg * v);
+  else if (c.kind === 'pierce') {
+    const dx = Math.sign(t.x - u.x), dy = Math.sign(t.y - u.y);
+    for (const e of units) if (e !== t && e.side !== u.side && e.hp > 0 && e.x === t.x + dx && e.y === t.y + dy) dealDamage(u, e, dmg * v);
+    effects.push({ x1: t.x, y1: t.y, x2: t.x + dx, y2: t.y + dy, side: u.side, t: 0.2, w: 1.5, color: c.color });
+  } else if (c.kind === 'chain') {
+    let best = null, bd = Infinity;
+    for (const e of units) if (e !== t && e.side !== u.side && e.hp > 0) { const d = cheb(e.x, e.y, t.x, t.y); if (d <= CHAIN_RANGE && d < bd) { bd = d; best = e; } }
+    if (best) { dealDamage(u, best, dmg * v); effects.push({ x1: t.x, y1: t.y, x2: best.x, y2: best.y, side: u.side, t: 0.25, w: 2, color: c.color }); }
+  }
+}
+
+function attack(u, t) {
+  let dmg, hits = 1, atkCd = ATTACK_INTERVAL;
+  if (u.isHero) {
+    dmg = heroDmg(u);
+    if (hasPassive(u, 'execute') && t.hp < maxHpOf(t) * EXECUTE_BELOW) dmg *= 1 + passiveVal(u);
+    if (itemCount(u, 'giant') && (t.isHero || (!t.isBarracks && !t.isHouse && t.power >= GIANT_MIN_POWER))) dmg *= 1 + GIANT_BONUS * itemCount(u, 'giant');
+    if (u.doubleShots > 0) { u.doubleShots--; hits = 2; }
+    u.hits = (u.hits || 0) + 1;
+    if (itemCount(u, 'rapid') && u.hits % RAPID_EVERY === 0) hits++;
+    atkCd = heroAtk(u);
+  } else {
+    const hs = auraHeroes(u);
+    dmg = u.power * DAMAGE_PER_POWER * auraMult(hs);
+    if (hs.some(h => itemCount(h, 'horn'))) atkCd = ATTACK_INTERVAL / (1 + RALLY_ATK_SPEED);
+  }
+  for (let i = 0; i < hits; i++) { dealDamage(u, t, dmg); if (u.isHero && u.char) onHitPassive(u, t, dmg); }
+  u.atkCd = atkCd;
+  effects.push({ x1: u.x, y1: u.y, x2: t.x, y2: t.y, side: u.side, t: 0.25, w: u.isHero ? hits * 2 : 1 });
+  const splash = u.isHero && HERO_TYPES[u.type].splash;
+  if (splash) {
+    for (const e of units) if (e !== t && e.side !== u.side && e.hp > 0 && cheb(e.x, e.y, t.x, t.y) <= splash)
+      dealDamage(u, e, dmg * MAGE_SPLASH_FRACTION);
+    effects.push({ blast: true, x: t.x, y: t.y, r: splash, side: u.side, t: 0.3 });
+  }
+}
+
+// Returns true when the skill fired. (tx, ty) is the clicked tile for Mage and Knight.
+function castSkill(h, tx, ty) {
+  if (!h || h.hp <= 0 || h.skillCd > 0 || gameOver) return false;
+  if (h.type === 'spear') {
+    for (const e of units) if (e.side !== h.side && e.hp > 0 && cheb(e.x, e.y, h.x, h.y) <= SPEAR_TAUNT_RADIUS) {
+      e.tauntT = SPEAR_TAUNT_TIME * skillPow(h); e.tauntBy = h;
+    }
+    effects.push({ blast: true, x: h.x, y: h.y, r: SPEAR_TAUNT_RADIUS, side: h.side, t: 0.6, color: '#ffb347' });
+  } else if (h.type === 'archer') {
+    h.doubleShots = Math.round(ARCHER_DOUBLE_SHOTS * skillPow(h));
+    effects.push({ ring: true, x: h.x, y: h.y, side: h.side, t: 0.5 });
+  } else if (h.type === 'mage') {
+    if (tx === undefined || cheb(h.x, h.y, tx, ty) > MAGE_BLAST_RANGE) return false;
+    const dmg = MAGE_BLAST_DMG * starMult(h) * skillPow(h);
+    for (const e of units) if (e.side !== h.side && e.hp > 0 && cheb(e.x, e.y, tx, ty) <= MAGE_BLAST_RADIUS) dealDamage(h, e, dmg);
+    for (const b of barracks) if (b.alive && b.side !== h.side && cheb(b.x, b.y, tx, ty) <= MAGE_BLAST_RADIUS) dealDamage(h, b, dmg);
+    for (const b of houses) if (b.hp > 0 && b.side !== h.side && cheb(b.x, b.y, tx, ty) <= MAGE_BLAST_RADIUS) dealDamage(h, b, dmg);
+    effects.push({ x1: h.x, y1: h.y, x2: tx, y2: ty, side: h.side, t: 0.4, w: 3 });
+    effects.push({ blast: true, x: tx, y: ty, r: MAGE_BLAST_RADIUS, side: h.side, t: 0.7, color: '#c77dff' });
+  } else if (h.type === 'knight') {
+    if (tx === undefined) return false;
+    const dx = Math.sign(tx - h.x), dy = Math.sign(ty - h.y);
+    if (!dx && !dy) return false;
+    let nx = h.x, ny = h.y;
+    for (let i = 0; i < KNIGHT_DASH_TILES && (nx !== tx || ny !== ty); i++) {
+      const ax = nx + dx, ay = ny + dy;
+      if (!inBounds(ax, ay) || barracksAt(ax, ay)) break;
+      nx = ax; ny = ay;
+    }
+    if (nx === h.x && ny === h.y) return false;
+    effects.push({ x1: h.x, y1: h.y, x2: nx, y2: ny, side: h.side, t: 0.5, w: 6, color: '#ffe066' });
+    h.x = nx; h.y = ny; h.moving = null;
+    if (h.mode === 'hold') h.order = { x: nx, y: ny };
+    for (const e of units) if (e.side !== h.side && e.hp > 0 && cheb(e.x, e.y, nx, ny) <= 1) {
+      dealDamage(h, e, heroDmg(h) * KNIGHT_DASH_DMG_MULT * skillPow(h));
+      const kx = Math.sign(e.x - nx) || dx, ky = Math.sign(e.y - ny) || dy;
+      for (let i = 0; i < KNIGHT_KNOCKBACK; i++) {
+        const ax = e.x + kx, ay = e.y + ky;
+        if (!inBounds(ax, ay) || barracksAt(ax, ay)) break;
+        e.x = ax; e.y = ay;
+      }
+      e.moving = null;
+    }
+    effects.push({ blast: true, x: nx, y: ny, r: 1, side: h.side, t: 0.4, color: '#ffe066' });
+  }
+  if (itemCount(h, 'edge')) { // Spell Edge burst around the hero
+    const dmg = heroDmg(h) * SPELL_EDGE_MULT * itemCount(h, 'edge');
+    for (const e of units) if (e.side !== h.side && e.hp > 0 && cheb(e.x, e.y, h.x, h.y) <= 1) dealDamage(h, e, dmg);
+    effects.push({ blast: true, x: h.x, y: h.y, r: 1, side: h.side, t: 0.5, color: '#ff7a59' });
+  }
+  h.skillCd = heroSkillCd(h);
+  return true;
+}
+
+// Three same-side, same-type, same-star heroes: the middle one has the other two within 1 tile (Chebyshev).
+function mergeHeroes() {
+  for (const c of units) {
+    if (!c.isHero || c.hp <= 0 || c.moving || c.star >= HERO_MAX_STAR) continue;
+    const mates = units.filter(o => o !== c && o.isHero && o.hp > 0 && !o.moving && o.side === c.side &&
+                                    o.char === c.char && o.star === c.star && cheb(o.x, o.y, c.x, c.y) <= 1);
+    if (mates.length < 2) continue;
+    const gone = mates.slice(0, 2);
+    for (const g of gone) {
+      g.hp = 0; g.merged = true;
+      effects.push({ x1: g.x, y1: g.y, x2: c.x, y2: c.y, side: c.side, t: 0.8, w: 4, color: '#ffd24a' });
+      if (selected === g) selected = c;
+      if (aiming === g) aiming = null;
+    }
+    c.star++;
+    const back = [];
+    for (const g of gone) for (const k of g.items) if (!giveItem(c, k)) back.push(k);
+    for (const g of gone) g.items = [];
+    returnItems(back, c.x, c.y);
+    c.hp = heroMaxHp(c);
+    c.skillCd = Math.min(c.skillCd, ...gone.map(g => g.skillCd));
+    c.doubleShots = Math.max(c.doubleShots, ...gone.map(g => g.doubleShots));
+    effects.push({ heroMerge: true, x: c.x, y: c.y, star: c.star, t: 1.2, max: 1.2 });
+    // star-up: flash and screen shake (lighter for the enemy's)
+    if (c.side === PLAYER) { flashT = 0.25; shake(0.45, 7); } else shake(0.25, 3);
+  }
+}
+
+function spawn(b) {
+  const power = b.power + bannerBonus(b);
+  const u = {
+    id: nextId++, side: b.side, power, hp: power * HP_PER_POWER,
+    x: b.x, y: b.y, moving: null, atkCd: 0, home: b.id,
+    mode: b.flag && (b.flag.x !== b.x || b.flag.y !== b.y) ? 'rally' : 'march', order: null,
+  };
+  units.push(u);
+}
+
+function nearestEnemyBarracks(u) {
+  let best = null, bd = Infinity;
+  for (const b of barracks) if (b.alive && b.side !== u.side) {
+    const d = Math.hypot(b.x - u.x, b.y - u.y);
+    if (d < bd) { bd = d; best = b; }
+  }
+  return best;
+}
+
+function findTarget(u) {
+  if (u.tauntT > 0) {
+    const t = u.tauntBy;
+    if (t && t.hp > 0 && cheb(u.x, u.y, t.x, t.y) <= rangeOf(u, t.x, t.y)) return t;
+  }
+  let best = null, bd = Infinity;
+  for (const e of units) if (e.side !== u.side && e.hp > 0) {
+    const d = cheb(u.x, u.y, e.x, e.y);
+    if (d <= rangeOf(u, e.x, e.y) && d < bd) { bd = d; best = e; }
+  }
+  if (best) return best;
+  for (const b of barracks) if (b.alive && b.side !== u.side) {
+    const d = cheb(u.x, u.y, b.x, b.y);
+    if (d <= rangeOf(u, b.x, b.y) && d < bd) { bd = d; best = b; }
+  }
+  for (const b of houses) if (b.hp > 0 && b.side !== u.side) { // enemy houses get knocked down on the way
+    const d = cheb(u.x, u.y, b.x, b.y);
+    if (d <= rangeOf(u, b.x, b.y) && d < bd) { bd = d; best = b; }
+  }
+  return best;
+}
+
+function goalOf(u) {
+  if (u.mode === 'hold') return u.order;
+  if (u.tauntT > 0 && u.tauntBy && u.tauntBy.hp > 0) return u.tauntBy;
+  if (u.mode === 'rally') {
+    const f = barracks[u.home] && barracks[u.home].side === u.side && barracks[u.home].flag;
+    if (!f || (u.x === f.x && u.y === f.y)) u.mode = 'march'; else return f;
+  }
+  return nearestEnemyBarracks(u);
+}
+
+function updateUnit(u, dt) {
+  // status effects from passives: burn ticks, mark and slow wear off, stun freezes the unit
+  if (u.burnT > 0) { const k = Math.min(dt, u.burnT); u.burnT -= dt; dealDamage(u.burnBy, u, u.burnDps * k, true); if (u.hp <= 0) return; }
+  if (u.markT > 0) u.markT -= dt;
+  if (u.stunT > 0) { u.stunT -= dt; return; }
+  if (u.slowT > 0) { u.slowT -= dt; dt *= 1 - u.slowAmt; }
+  u.atkCd = Math.max(0, u.atkCd - dt);
+  if (u.tauntT > 0) { u.tauntT -= dt; if (u.tauntT <= 0 || !u.tauntBy || u.tauntBy.hp <= 0) { u.tauntT = 0; u.tauntBy = null; } }
+  if (u.isHero) u.skillCd = Math.max(0, u.skillCd - dt);
+  // finish an in-progress step
+  let arrived = false;
+  if (u.moving) {
+    u.moving.t += dt;
+    if (u.moving.t >= u.moving.total) { u.x = u.moving.x; u.y = u.moving.y; u.moving = null; arrived = true; }
+  }
+  // attack whatever is in range (from the tile we stand on logically)
+  const target = findTarget(u);
+  if (target && u.atkCd <= 0) attack(u, target);
+  // enemy heroes fire their skill as soon as it is ready and something is in range
+  if (u.isHero && u.side === ENEMY && target && u.skillCd <= 0 && !u.moving && target.hp > 0) castSkill(u, target.x, target.y);
+  // stand still for the tick we arrive, so soldiers passing a friendly tile get a chance to merge
+  if (u.moving || arrived) return;
+  // marching / rallying soldiers stop to fight; held soldiers follow their order regardless
+  if (target) u.work = null;
+  if (target && u.mode !== 'hold') return;
+  // workers with no fight on their hands work their own land (or walk to work / unclaimed land nearby) instead of moving on
+  if (!target && wantsWork(u)) { if (doWork(u, dt)) return; } else u.work = null;
+  const g = goalOf(u);
+  if (!g || (g.x === u.x && g.y === u.y)) return;
+  stepToward(u, g.x, g.y);
+}
+// one step along the cheapest path to (gx, gy)
+function stepToward(u, gx, gy) {
+  const field = fieldTo(gx, gy);
+  let best = null, bv = field[u.y * COLS + u.x];
+  for (const [dx, dy] of DIRS) {
+    const nx = u.x + dx, ny = u.y + dy;
+    if (!inBounds(nx, ny)) continue;
+    const v = field[ny * COLS + nx] + unitStepCost(u, u.x, u.y, nx, ny) * 0.001; // tie-break toward cheaper step
+    if (v < bv) { bv = v; best = [nx, ny]; }
+  }
+  if (best) u.moving = { x: best[0], y: best[1], t: 0, total: unitStepCost(u, u.x, u.y, best[0], best[1]) };
+}
+
+const MODE_RANK = { hold: 2, rally: 1, march: 0 };
+function mergeUnits() {
+  if (!MERGE_ENABLED) return;
+  const byTile = new Map();
+  for (const u of units) {
+    if (u.hp <= 0 || u.moving || u.isHero) continue;
+    const key = u.side + ':' + u.x + ',' + u.y;
+    const k = byTile.get(key);
+    if (!k) { byTile.set(key, u); continue; }
+    if (k.power + u.power > MERGE_POWER_CAP) continue;
+    // keeper: the one with the stronger order, else the older one
+    const [keep, gone] = (MODE_RANK[u.mode] > MODE_RANK[k.mode]) ? [u, k] : [k, u];
+    // the drawing slides the two slimes together, then jiggles the new one (see drawSlime)
+    keep.mergeAt = time; keep.mergeP = [keep.power, gone.power];
+    keep.power += gone.power;
+    keep.hp += gone.hp;
+    keep.atkCd = Math.min(keep.atkCd, gone.atkCd);
+    gone.hp = 0; gone.merged = true;
+    if (selected === gone) selected = keep;
+    byTile.set(key, keep);
+    if (keep.power >= SLIME_POP_POWER) { effects.push({ pop: true, x: keep.x, y: keep.y, side: keep.side, t: 0.45, max: 0.45 }); shake(0.12, 2); }
+    else effects.push({ ring: true, x: keep.x, y: keep.y, side: keep.side, t: 0.4 });
+  }
+}
+
+function update(dt) {
+  time += dt;
+  terrainCd = Math.max(0, terrainCd - dt);
+  hintT = Math.max(0, hintT - dt);
+  goldT += dt;
+  while (goldT >= GOLD_INTERVAL) { goldT -= GOLD_INTERVAL; const p = incomeParts(PLAYER); gold += incomeOf(PLAYER); goldTickFx(PLAYER, p); }
+  // the enemy earns the same way; its territory bonus brings its next hero closer
+  egoldT += dt;
+  while (egoldT >= GOLD_INTERVAL) {
+    egoldT -= GOLD_INTERVAL; const p = incomeParts(ENEMY);
+    egold += incomeOf(ENEMY); enemyHeroT += p.land * ENEMY_GOLD_HERO_SECS + Math.min((p.field + p.house) * ENEMY_FARM_HERO_SECS, ENEMY_FARM_HERO_CAP * GOLD_INTERVAL);
+  }
+  enemyHeroT += dt;
+  if (enemyHeroT >= tierHeroInterval(runTier)) {
+    enemyHeroT -= tierHeroInterval(runTier);
+    const b = barracks.find(b => b.alive && b.side === ENEMY);
+    const t = b && freeTileNear(b);
+    if (t) { const r = Math.random(), star = r < tierStar3(runTier) ? 3 : r < tierStar3(runTier) + tierStar2(runTier) ? 2 : 1;
+             makeHero(ENEMY, CHAR_KEYS[Math.floor(Math.random() * CHAR_KEYS.length)], star, t.x, t.y);
+             effects.push({ ring: true, x: t.x, y: t.y, side: ENEMY, t: 0.5 }); }
+  }
+  for (const b of barracks) if (b.alive) {
+    b.spawnT -= dt;
+    if (b.spawnT <= 0) { b.spawnT += b.interval; if (b.blocked) oozeBack(b); else spawn(b); }
+  }
+  updateHouses(dt);
+  for (const u of units) if (u.hp > 0) updateUnit(u, dt);
+  for (const h of units) if (h.hp > 0 && hasPassive(h, 'heal')) // Sun Mage
+    for (const f of units) if (f.side === h.side && f.hp > 0 && cheb(f.x, f.y, h.x, h.y) <= HEAL_RANGE) heal(f, passiveVal(h) * starMult(h) * dt);
+  for (const b of barracks) if (b.alive && b.hp <= 0) { b.alive = false; b.hp = 0; }
+  removeDeadHouses();
+  mergeUnits();
+  mergeHeroes();
+  units = units.filter(u => u.hp > 0);
+  updateTerritory(dt);
+  pickupDrops();
+  updateDrops(dt);
+  if (selected && selected.hp <= 0) selected = null;
+  if (group) { group = group.filter(h => h.hp > 0); if (group.length < 2) { if (!selected && group[0]) selected = group[0]; group = null; } else if (!selected) selected = group[0]; }
+  if (aiming && aiming.hp <= 0) aiming = null;
+  for (const e of effects) e.t -= dt;
+  effects = effects.filter(e => e.t > 0);
+  const alive = s => barracks.some(b => b.alive && b.side === s);
+  if (!alive(ENEMY)) { gameOver = 'win'; overBy = 'vats'; }
+  else if (!alive(PLAYER)) { gameOver = 'lose'; overBy = 'vats'; }
+  else if (holdT[PLAYER] >= TERRITORY_WIN_TIME) { gameOver = 'win'; overBy = 'territory'; }
+  else if (holdT[ENEMY] >= TERRITORY_WIN_TIME) { gameOver = 'lose'; overBy = 'territory'; }
+  if (gameOver) endRun(gameOver === 'win');
+}
+
+// ---------------- terrain lever ----------------
+function editTerrain(x, y, delta) {
+  if (terrainCd > 0 || gameOver) return false;
+  const nh = heights[y][x] + delta;
+  if (nh < 0 || nh > MAX_HEIGHT) return false;
+  heights[y][x] = nh;
+  fieldCache.clear();
+  terrainCd = TERRAIN_COOLDOWN;
+  effects.push({ ring: true, x, y, side: -1, t: 0.5 });
+  return true;
+}
+
+// ---------------- selection helpers ----------------
+function shake(t, amp) { shakeAmp = shakeT > 0 ? Math.max(shakeAmp, amp) : amp; shakeT = Math.max(shakeT, t); }
+const playerHeroes = () => units.filter(u => u.isHero && u.side === PLAYER && u.hp > 0).sort((a, b) => a.id - b.id);
+function selectHero(h) { selected = h || null; group = null; aiming = null; }
+
+// Tab: next (or previous) living hero
+function cycleHero(dir) {
+  const hs = playerHeroes();
+  if (!hs.length) return null;
+  const i = hs.indexOf(selected);
+  selectHero(hs[i < 0 ? (dir > 0 ? 0 : hs.length - 1) : (i + dir + hs.length) % hs.length]);
+  return selected;
+}
+
+// Send several heroes to (tx, ty) together: the closest takes the target, the rest the nearest free tiles around it.
+// Free = no barracks, no hero standing or holding there (other than the group itself), not given to another member.
+function orderGroup(hs, tx, ty) {
+  const taken = new Set();
+  for (const u of units) if (u.isHero && u.hp > 0 && !hs.includes(u)) {
+    taken.add(u.x + ',' + u.y);
+    if (u.side === PLAYER && u.mode === 'hold' && u.order) taken.add(u.order.x + ',' + u.order.y);
+  }
+  const cand = [];
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++)
+    if (!barracksAt(x, y)) cand.push({ x, y, d: cheb(x, y, tx, ty) * 100 + Math.hypot(x - tx, y - ty) });
+  cand.sort((a, b) => a.d - b.d);
+  const order = [...hs].sort((a, b) => Math.hypot(a.x - tx, a.y - ty) - Math.hypot(b.x - tx, b.y - ty));
+  for (const h of order) {
+    const c = cand.find(c => !taken.has(c.x + ',' + c.y));
+    if (!c) break;
+    taken.add(c.x + ',' + c.y);
+    h.mode = 'hold'; h.order = { x: c.x, y: c.y };
+  }
+}
+
+// box select in canvas pixels: your heroes whose drawn centre is inside
+function boxSelect(x0, y0, x1, y1) {
+  const [ax, bx] = [Math.min(x0, x1), Math.max(x0, x1)], [ay, by] = [Math.min(y0, y1), Math.max(y0, y1)];
+  const hs = playerHeroes().filter(h => { const [ux, uy] = unitPos(h), X = cx(ux), Y = cx(uy); return X >= ax && X <= bx && Y >= ay && Y <= by; });
+  aiming = null;
+  if (hs.length >= 2) { group = hs; selected = hs[0]; } else selectHero(hs[0]);
+  return hs;
+}
+
+// ---------------- rendering ----------------
+const HEIGHT_COLOR = ['#3a5a3a', '#5d7d45', '#8f8a55', '#b8a77a'];
+const TERR_TINT = ['rgba(61,139,255,0.22)', 'rgba(255,75,75,0.22)'];
+const TERR_FLASH = ['#bcd8ff', '#ffc4c4'];
+const TERR_EDGE = ['rgba(120,180,255,0.55)', 'rgba(255,120,120,0.55)'];
+
+function unitPos(u) {
+  if (!u.moving) return [u.x, u.y];
+  const k = Math.min(1, u.moving.t / u.moving.total);
+  return [u.x + (u.moving.x - u.x) * k, u.y + (u.moving.y - u.y) * k];
+}
+const cx = x => x * TILE + TILE / 2;
+
+function draw() {
+  ctx.save();
+  if (shakeT > 0) { // screen shake (real time, so it also settles while paused)
+    const a = shakeAmp * Math.min(1, shakeT / 0.3);
+    ctx.translate(Math.sin(rt * 97) * a, Math.cos(rt * 83) * a);
+  }
+  ctx.fillStyle = '#000'; ctx.fillRect(-20, -20, canvas.width + 40, canvas.height + 40);
+  ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    const h = heights[y][x];
+    ctx.fillStyle = HEIGHT_COLOR[h];
+    ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
+    // territory: a soft wash of the owner's colour over the height colour (heights stay readable), flash on capture
+    const o = owner[y * COLS + x], ft = time - capAt[y * COLS + x];
+    if (o >= 0) { ctx.fillStyle = TERR_TINT[o]; ctx.fillRect(x * TILE, y * TILE, TILE, TILE); }
+    if (ft >= 0 && ft < CAPTURE_FLASH && o >= 0) {
+      ctx.globalAlpha = 0.6 * (1 - ft / CAPTURE_FLASH); ctx.fillStyle = TERR_FLASH[o];
+      ctx.fillRect(x * TILE, y * TILE, TILE, TILE); ctx.globalAlpha = 1;
+    }
+    drawFieldTile(x, y);
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+    ctx.strokeRect(x * TILE + 0.5, y * TILE + 0.5, TILE - 1, TILE - 1);
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(h, x * TILE + 3, y * TILE + 2);
+  }
+  // territory borders: a line in the owner's colour where the owner changes
+  ctx.lineWidth = 2;
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    const o = owner[y * COLS + x];
+    if (o < 0) continue;
+    ctx.strokeStyle = TERR_EDGE[o]; ctx.beginPath();
+    if (y === 0 || owner[(y - 1) * COLS + x] !== o) { ctx.moveTo(x * TILE + 1, y * TILE + 1); ctx.lineTo(x * TILE + TILE - 1, y * TILE + 1); }
+    if (y === ROWS - 1 || owner[(y + 1) * COLS + x] !== o) { ctx.moveTo(x * TILE + 1, y * TILE + TILE - 1); ctx.lineTo(x * TILE + TILE - 1, y * TILE + TILE - 1); }
+    if (x === 0 || owner[y * COLS + x - 1] !== o) { ctx.moveTo(x * TILE + 1, y * TILE + 1); ctx.lineTo(x * TILE + 1, y * TILE + TILE - 1); }
+    if (x === COLS - 1 || owner[y * COLS + x + 1] !== o) { ctx.moveTo(x * TILE + TILE - 1, y * TILE + 1); ctx.lineTo(x * TILE + TILE - 1, y * TILE + TILE - 1); }
+    ctx.stroke();
+  }
+  ctx.lineWidth = 1;
+  drawHover();
+  // barracks, drawn as slime vats; houses and houses going up
+  for (const b of barracks) drawVat(b);
+  for (let i = 0; i < buildP.length; i++) if (buildP[i] > 0) drawHouseFrame(i % COLS, (i / COLS) | 0, buildP[i] / HOUSE_BUILD_TIME, owner[i]);
+  for (const h of houses) drawHouse(h);
+  // item drops (drifting ones bob and leave a faint trail toward home)
+  for (const d of drops) {
+    const drifting = d.age >= DROP_DRIFT_DELAY && !d.home;
+    const X = cx(d.fx), Y = cx(d.fy) + 9 - (drifting ? 3 + Math.sin(time * 5 + d.fx) * 2 : 0);
+    if (drifting) { ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.beginPath(); ctx.arc(X, Y, 11, 0, Math.PI * 2); ctx.fill(); }
+    else if (d.age > DROP_DRIFT_DELAY - 2) { // about to drift: soft pulse
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.3 + 0.3 * Math.sin(time * 10)) + ')';
+      ctx.beginPath(); ctx.arc(X, Y, 11, 0, Math.PI * 2); ctx.stroke();
+    }
+    drawItemIcon(itemDef(d.item), d.item, X, Y, 8, true);
+  }
+  // rally flags
+  for (const b of barracks) if (b.flag && b.alive) {
+    const fx = cx(b.flag.x), fy = cx(b.flag.y);
+    ctx.strokeStyle = 'rgba(120,180,255,0.5)'; ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(cx(b.x), cx(b.y)); ctx.lineTo(fx, fy); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = '#fff';
+    ctx.beginPath(); ctx.moveTo(fx - 4, fy + 12); ctx.lineTo(fx - 4, fy - 12); ctx.stroke();
+    ctx.fillStyle = SIDE_COLOR[PLAYER];
+    ctx.beginPath(); ctx.moveTo(fx - 4, fy - 12); ctx.lineTo(fx + 10, fy - 7); ctx.lineTo(fx - 4, fy - 2); ctx.fill();
+  }
+  // order marker for the selected soldier
+  for (const s of group || (selected ? [selected] : [])) if (s.mode === 'hold' && s.order) {
+    ctx.strokeStyle = '#ffe066';
+    ctx.strokeRect(s.order.x * TILE + 3, s.order.y * TILE + 3, TILE - 6, TILE - 6);
+  }
+  // leader aura rings
+  for (const h of units) if (h.isHero) {
+    const [hx, hy] = unitPos(h);
+    ctx.fillStyle = h.side === PLAYER ? 'rgba(61,139,255,0.06)' : 'rgba(255,75,75,0.06)';
+    ctx.strokeStyle = h.side === PLAYER ? 'rgba(120,180,255,0.3)' : 'rgba(255,120,120,0.3)';
+    ctx.beginPath(); ctx.arc(cx(hx), cx(hy), (auraRange(h) + 0.5) * TILE, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+  // skill aiming preview
+  if (aiming && mouseTile && inBounds(mouseTile.x, mouseTile.y)) {
+    const mt = mouseTile;
+    if (aiming.type === 'mage') {
+      const ok = cheb(aiming.x, aiming.y, mt.x, mt.y) <= MAGE_BLAST_RANGE, r = MAGE_BLAST_RADIUS;
+      ctx.fillStyle = ok ? 'rgba(199,125,255,0.3)' : 'rgba(120,120,120,0.3)';
+      ctx.fillRect((mt.x - r) * TILE, (mt.y - r) * TILE, (2 * r + 1) * TILE, (2 * r + 1) * TILE);
+    } else {
+      ctx.strokeStyle = '#ffe066'; ctx.setLineDash([6, 4]); ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx(aiming.x), cx(aiming.y)); ctx.lineTo(cx(mt.x), cx(mt.y)); ctx.stroke();
+      ctx.setLineDash([]); ctx.lineWidth = 1;
+    }
+  }
+  // item drag: highlight the hero under the cursor
+  if (dragItem !== null && mouseTile) {
+    const h = heroAtPoint(mouseTile.px, mouseTile.py);
+    if (h) {
+      const [hx, hy] = unitPos(h);
+      ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(cx(hx), cx(hy), TILE * 0.62, 0, Math.PI * 2); ctx.stroke(); ctx.lineWidth = 1;
+    }
+  }
+  // units: slimes first (small under big), heroes on top so they stand out
+  const slimes = units.filter(u => !u.isHero).sort((a, b) => a.power - b.power);
+  for (const u of slimes) drawSlime(u);
+  for (const u of units) if (u.isHero) drawHero(u);
+  // effects
+  for (const e of effects) {
+    ctx.globalAlpha = Math.min(1, e.t * 4);
+    if (e.dmgNum !== undefined) {
+      const k = 1 - e.t / e.max;
+      ctx.globalAlpha = Math.min(1, e.t * 3);
+      ctx.font = 'bold 11px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.strokeStyle = '#000'; ctx.lineWidth = 2.5;
+      ctx.fillStyle = e.side === ENEMY ? '#fff2a8' : '#ff9a8a';
+      const tx = cx(e.x) + e.j * 5, ty = cx(e.y) - TILE * 0.3 - k * 16;
+      ctx.strokeText(e.dmgNum, tx, ty); ctx.fillText(e.dmgNum, tx, ty);
+      ctx.lineWidth = 1; ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
+    } else if (e.burst) {
+      const k = 1 - e.t / e.max, n = e.n || 10;
+      ctx.globalAlpha = Math.min(1, e.t * 2.5);
+      for (let i = 0; i < n; i++) {
+        const a = i * Math.PI * 2 / n + (i % 2) * 0.3, d = TILE * (0.2 + k * (0.7 + (i % 3) * 0.15));
+        ctx.fillStyle = e.colors ? e.colors[i % e.colors.length] : e.color;
+        ctx.beginPath(); ctx.arc(cx(e.x) + Math.cos(a) * d, cx(e.y) + Math.sin(a) * d, 3 * (1 - k) + 1, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.strokeStyle = e.color; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(cx(e.x), cx(e.y), TILE * (0.3 + k * 0.5), 0, Math.PI * 2); ctx.stroke(); ctx.lineWidth = 1;
+    } else if (e.pop) {
+      const k = 1 - e.t / e.max;
+      ctx.globalAlpha = Math.min(1, e.t * 3);
+      ctx.strokeStyle = SIDE_COLOR[e.side]; ctx.lineWidth = 3 * (1 - k) + 1;
+      ctx.beginPath(); ctx.arc(cx(e.x), cx(e.y), TILE * (0.35 + 0.55 * k), 0, Math.PI * 2); ctx.stroke(); ctx.lineWidth = 1;
+      ctx.fillStyle = SIDE_COLOR[e.side];
+      for (let i = 0; i < 6; i++) { // droplets
+        const a = i * Math.PI / 3 + 0.5, d = TILE * (0.3 + 0.6 * k);
+        ctx.beginPath(); ctx.arc(cx(e.x) + Math.cos(a) * d, cx(e.y) + Math.sin(a) * d - 6 * Math.sin(k * Math.PI), 2.5, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (e.text) {
+      const k = 1 - e.t / e.max;
+      ctx.globalAlpha = Math.min(1, e.t * 2);
+      ctx.fillStyle = e.color || '#fff'; ctx.font = 'bold ' + (e.small ? 10 : 13) + 'px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.strokeStyle = '#000'; ctx.lineWidth = e.small ? 2.5 : 3;
+      const tx = Math.max(e.small ? 20 : 50, Math.min(canvas.width - (e.small ? 20 : 50), cx(e.x))), ty = Math.max(10, cx(e.y) - TILE * ((e.rise !== undefined ? e.rise : 0.7) + k * 0.6));
+      ctx.strokeText(e.text, tx, ty); ctx.fillText(e.text, tx, ty);
+      ctx.lineWidth = 1; ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
+    } else if (e.heroMerge) {
+      const k = 1 - e.t / e.max; // 0 -> 1
+      ctx.globalAlpha = Math.min(1, e.t * 2);
+      ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(cx(e.x), cx(e.y), TILE * (0.4 + 1.6 * k), 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 8; i++) {
+        const a = i * Math.PI / 4 + k;
+        ctx.beginPath();
+        ctx.moveTo(cx(e.x) + Math.cos(a) * TILE * 0.5, cx(e.y) + Math.sin(a) * TILE * 0.5);
+        ctx.lineTo(cx(e.x) + Math.cos(a) * TILE * (0.8 + k), cx(e.y) + Math.sin(a) * TILE * (0.8 + k));
+        ctx.stroke();
+      }
+      ctx.lineWidth = 1;
+      ctx.fillStyle = '#ffd24a'; ctx.font = 'bold 18px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('\u2605'.repeat(e.star) + ' 합체', Math.max(60, Math.min(canvas.width - 60, cx(e.x))), Math.max(12, cx(e.y) - TILE * (0.9 + k * 0.6)));
+      ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
+    } else if (e.blast) {
+      ctx.globalAlpha = Math.min(0.6, e.t * 2);
+      ctx.fillStyle = e.color || SIDE_COLOR[e.side];
+      ctx.fillRect((e.x - e.r) * TILE, (e.y - e.r) * TILE, (2 * e.r + 1) * TILE, (2 * e.r + 1) * TILE);
+    } else if (e.ring) {
+      ctx.strokeStyle = e.side < 0 ? '#fff' : SIDE_COLOR[e.side];
+      ctx.beginPath(); ctx.arc(cx(e.x), cx(e.y), TILE * 0.5, 0, Math.PI * 2); ctx.stroke();
+    } else {
+      ctx.strokeStyle = e.color || (e.side === PLAYER ? '#9cf' : '#f99');
+      ctx.lineWidth = e.w || 1;
+      ctx.beginPath(); ctx.moveTo(cx(e.x1), cx(e.y1)); ctx.lineTo(cx(e.x2), cx(e.y2)); ctx.stroke();
+      ctx.lineWidth = 1;
+    }
+    ctx.globalAlpha = 1;
+  }
+  // box select rectangle
+  if (press && boxing && mouseAt) {
+    ctx.fillStyle = 'rgba(255,224,102,0.08)'; ctx.strokeStyle = '#ffe066'; ctx.setLineDash([5, 3]);
+    ctx.fillRect(press.px, press.py, mouseAt.px - press.px, mouseAt.py - press.py);
+    ctx.strokeRect(press.px + 0.5, press.py + 0.5, mouseAt.px - press.px, mouseAt.py - press.py); ctx.setLineDash([]);
+  }
+  ctx.restore();
+  if (flashT > 0) { ctx.fillStyle = 'rgba(255,240,190,' + (flashT / 0.25 * 0.45) + ')'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+  for (const s of [PLAYER, ENEMY]) if (holdT[s] > 0 && !gameOver) {
+    const txt = (s === PLAYER ? '내 땅 ' : '적 땅 ') + pct(territoryShare(s)) + ': ' + Math.ceil(TERRITORY_WIN_TIME - holdT[s]) + '초 뒤 ' + (s === PLAYER ? '승리' : '패배');
+    ctx.font = 'bold 14px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const w = ctx.measureText(txt).width + 16;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(canvas.width / 2 - w / 2, 4, w, 22);
+    ctx.fillStyle = s === PLAYER ? '#9cf' : '#f99'; ctx.fillText(txt, canvas.width / 2, 15); ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
+  }
+  if (!gameOver) {
+    const btxt = STANCE_NAME[stance] + ' \u00b7 일꾼 ' + pct(WORK_SHARE[stance]);
+    ctx.font = 'bold 12px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    const w = ctx.measureText(btxt).width + 26;
+    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(4, 4, w, 18);
+    ctx.fillStyle = '#b8e07a'; ctx.fillRect(9, 9, 8, 8); ctx.fillStyle = '#7a5a2a'; ctx.fillRect(9, 11, 8, 1.5); ctx.fillRect(9, 14, 8, 1.5);
+    ctx.fillStyle = '#d8f0a8'; ctx.fillText(btxt, 21, 13.5); ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
+  }
+  if (hintT > 0 && !gameOver) { // start-of-run hint: what 개척 does and that W switches it
+    const a = Math.min(1, hintT / 1.5);
+    const l1 = '슬라임이 스스로 밭을 갈고, 집을 짓고, 땅을 넓히고, 싸웁니다 (일은 HP를 씀)';
+    const l2 = 'W 키 또는 오른쪽 위 버튼: 자동 \u2192 개척 위주 \u2192 전투 위주';
+    ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = 'bold 15px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
+    const w = Math.max(ctx.measureText(l1).width, ctx.measureText(l2).width) + 28, y0 = canvas.height - 62;
+    ctx.fillStyle = 'rgba(15,22,12,0.82)'; ctx.fillRect(canvas.width / 2 - w / 2, y0, w, 50);
+    ctx.strokeStyle = '#8fc860'; ctx.lineWidth = 2; ctx.strokeRect(canvas.width / 2 - w / 2, y0, w, 50); ctx.lineWidth = 1;
+    ctx.fillStyle = '#d8f0a8'; ctx.fillText(l1, canvas.width / 2, y0 + 16);
+    ctx.font = 'bold 13px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.fillStyle = '#ffd24a'; ctx.fillText(l2, canvas.width / 2, y0 + 36);
+    ctx.globalAlpha = 1; ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
+  }
+  if (speed > 1 && !paused && !gameOver) {
+    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(canvas.width - 44, 4, 40, 18);
+    ctx.fillStyle = '#ffe066'; ctx.font = 'bold 12px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(speed + '배 \u25B6\u25B6', canvas.width - 24, 13); ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
+  }
+  if (paused || gameOver) {
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 32px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const msg = gameOver === 'win' ? '승리' : gameOver === 'lose' ? '패배' : '일시정지';
+    ctx.fillText(msg, canvas.width / 2, canvas.height / 2 - 10);
+    ctx.font = '14px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
+    if (gameOver && overBy === 'territory') ctx.fillText(gameOver === 'win' ? '땅의 ' + pct(TERRITORY_WIN_SHARE) + '를 지켜냈습니다' : '적이 땅의 ' + pct(TERRITORY_WIN_SHARE) + '를 지켜냈습니다', canvas.width / 2, canvas.height / 2 + 44);
+    ctx.fillText(gameOver ? '곧 보상 화면 (R로 건너뛰기)' : 'Space로 계속 (명령은 그대로 됩니다)', canvas.width / 2, canvas.height / 2 + 22);
+  }
+}
+
+function drawHero(u) {
+  const [ux, uy] = unitPos(u);
+  const X = cx(ux), Y = cx(uy), s = 15, def = HERO_TYPES[u.type];
+  ctx.fillStyle = SIDE_DARK[u.side];
+  ctx.fillRect(X - s, Y - s, 2 * s, 2 * s);
+  ctx.fillStyle = SIDE_COLOR[u.side];
+  ctx.fillRect(X - s + 3, Y - s + 3, 2 * s - 6, 2 * s - 6);
+  ctx.fillStyle = CHARS[u.char].color; // character band: which variant this is
+  ctx.fillRect(X - s + 3, Y - s + 3, 2 * s - 6, 4);
+  const sel = u === selected || (group && group.includes(u));
+  if (sel) { ctx.strokeStyle = 'rgba(255,224,102,0.5)'; ctx.lineWidth = 2; ctx.strokeRect(X - s - 4, Y - s - 4, 2 * s + 8, 2 * s + 8); }
+  ctx.strokeStyle = sel ? '#ffe066' : '#ffd24a';
+  ctx.lineWidth = sel ? 3 : 1.5;
+  ctx.strokeRect(X - s, Y - s, 2 * s, 2 * s); ctx.lineWidth = 1;
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 15px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(def.letter, X, Y + 1);
+  // star pips
+  ctx.fillStyle = '#ffd24a';
+  for (let i = 0; i < u.star; i++) {
+    const px = X + (i - (u.star - 1) / 2) * 8;
+    ctx.beginPath(); ctx.arc(px, Y - s - 4, 3, 0, Math.PI * 2); ctx.fill();
+  }
+  // skill cooldown: dark sweep over the body, green corner dot when ready
+  if (u.skillCd > 0) {
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.beginPath(); ctx.moveTo(X, Y);
+    ctx.arc(X, Y, s * 0.9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, u.skillCd / heroSkillCd(u))); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = '9px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
+    ctx.fillText(Math.ceil(u.skillCd), X + s - 5, Y + s - 6);
+  } else {
+    ctx.fillStyle = '#6f6';
+    ctx.beginPath(); ctx.arc(X + s - 3, Y + s - 3, 3.5, 0, Math.PI * 2); ctx.fill();
+  }
+  if (u.doubleShots > 0) {
+    ctx.fillStyle = '#9cf';
+    for (let i = 0; i < u.doubleShots; i++) ctx.fillRect(X - s + 2 + i * 5, Y + s - 5, 3, 3);
+  }
+  // item icons down the left edge (13 px, colour + letters); right click one on the selected hero to unequip
+  u.items.forEach((k, i) => { const [ix, iy] = heroItemPos(u, i); drawItemIcon(itemDef(k), k, ix, iy, ITEM_ICON_R, true); });
+  ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
+  hpBar(X - s, Y + s + 2, 2 * s, u.hp / heroMaxHp(u));
+  drawStatus(X + s + 4, Y - s + 2, u);
+}
+// passive status markers: burn (orange), slow (ice blue), mark (purple), stun (yellow)
+const STATUS = [['burnT', '#ff7a2a'], ['slowT', '#8fd8ff'], ['markT', '#c07bff'], ['stunT', '#ffe066']];
+function drawStatus(X, Y, u) {
+  let i = 0;
+  for (const [k, col] of STATUS) if (u[k] > 0) {
+    ctx.fillStyle = col; ctx.strokeStyle = '#000';
+    ctx.beginPath(); ctx.arc(X, Y + i * 7, 2.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); i++;
+  }
+}
+const ITEM_ICON_R = 6.5;
+function heroItemPos(u, i) {
+  const [ux, uy] = unitPos(u);
+  return [cx(ux) - 15, cx(uy) - 13.5 + i * 13.5];
+}
+
+// ---------------- slimes ----------------
+// radius grows with the square root of power; big ones also get wider (chunky), capped to fit a tile
+const slimeRadius = p => Math.min(TILE * 0.42, 7 + Math.sqrt(p) * 2.5);
+const MERGE_SLIDE = 0.18, MERGE_JIGGLE = 0.55; // seconds (game time) of the merge animation
+
+// one blob with its bottom centre at (X, base); w/h from radius and squash
+function drawBlob(X, base, r, sx, sy, side, dir, blink, outline, lw) {
+  const w = r * sx, h = r * 1.6 * sy;
+  ctx.beginPath();
+  ctx.moveTo(X - w, base);
+  ctx.bezierCurveTo(X - w * 1.08, base - h * 0.72, X - w * 0.55, base - h, X, base - h);
+  ctx.bezierCurveTo(X + w * 0.55, base - h, X + w * 1.08, base - h * 0.72, X + w, base);
+  ctx.quadraticCurveTo(X, base + r * 0.2, X - w, base);
+  ctx.closePath();
+  ctx.fillStyle = SIDE_COLOR[side]; ctx.fill();
+  ctx.strokeStyle = outline; ctx.lineWidth = lw; ctx.stroke(); ctx.lineWidth = 1;
+  // darker belly and a glossy highlight
+  ctx.fillStyle = 'rgba(0,0,0,0.16)';
+  ctx.beginPath(); ctx.ellipse(X, base - h * 0.12, w * 0.8, h * 0.16, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.45)';
+  ctx.beginPath(); ctx.ellipse(X - w * 0.42, base - h * 0.74, w * 0.16, h * 0.1, -0.6, 0, Math.PI * 2); ctx.fill();
+  // eyes
+  const e = Math.max(1.7, r * 0.15), ey = base - h * 0.74;
+  for (const sgn of [-1, 1]) {
+    const ex = X + sgn * w * 0.3 + dir * w * 0.1;
+    if (blink) { ctx.strokeStyle = '#111'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(ex - e, ey); ctx.lineTo(ex + e, ey); ctx.stroke(); ctx.lineWidth = 1; continue; }
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(ex, ey, e, e * 1.2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(ex + dir * e * 0.35, ey + e * 0.15, e * 0.55, 0, Math.PI * 2); ctx.fill();
+  }
+  return h;
+}
+
+function drawSlime(u) {
+  const [ux, uy] = unitPos(u);
+  const X = cx(ux), Y = cx(uy), r = slimeRadius(u.power);
+  const chunk = Math.min(0.22, Math.log10(u.power) * 0.11); // keeps growing wider after the radius cap
+  let sx = 1 + chunk, sy = 1 - chunk * 0.4, lift = 0;
+  const wob = Math.sin(time * 3.2 + u.id * 1.7) * 0.05; // idle wobble
+  sx += wob; sy -= wob;
+  let dir = u.side === PLAYER ? 1 : -1;
+  const working = u.work && !u.moving, wph = (time * 2.6 + u.id * 0.31) % 1;
+  if (working) { const k = Math.sin(wph * Math.PI * 2); sy -= 0.14 * k; sx += 0.14 * k; lift = Math.max(0, k) * 2.5; } // hoeing bob
+  if (u.moving) { // one hop per tile: stretch in the air, squash at take-off and landing
+    const k = Math.min(1, u.moving.t / u.moving.total), s = Math.sin(k * Math.PI);
+    const up = heights[u.moving.y][u.moving.x] > heights[u.y][u.x];
+    const edge = Math.max(0, 1 - Math.min(k, 1 - k) / 0.18);
+    lift = s * (up ? 3 : 7);
+    sy += 0.18 * s - 0.22 * edge; sx += -0.1 * s + 0.2 * edge;
+    if (up) { sy *= 0.8; sx *= 1.12; } // climbing: flatter
+    if (u.moving.x !== u.x) dir = Math.sign(u.moving.x - u.x);
+  }
+  const base = Y + r * 0.75;
+  const ma = u.mergeAt !== undefined ? time - u.mergeAt : 99;
+  const blink = ((time + u.id * 0.77) % 4.3) < 0.12;
+  const sel = u === selected;
+  const outline = sel ? '#ffe066' : u.mode === 'hold' ? '#fff' : SIDE_DARK[u.side], lw = sel ? 3 : 1.5;
+  // shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  ctx.beginPath(); ctx.ellipse(X, base + 1, r * sx * (1 - lift / 30), r * 0.25, 0, 0, Math.PI * 2); ctx.fill();
+  let h;
+  if (ma < MERGE_SLIDE) { // two slimes slide together
+    const f = 1 - ma / MERGE_SLIDE, [p1, p2] = u.mergeP, r1 = slimeRadius(p1), r2 = slimeRadius(p2);
+    const off = f * (r1 + r2) * 0.55;
+    drawBlob(X - off * r2 / (r1 + r2), base, r1, 0.92, 1.05, u.side, 1, false, SIDE_DARK[u.side], 1.5);
+    h = drawBlob(X + off * r1 / (r1 + r2), base, r2, 0.92, 1.05, u.side, -1, false, SIDE_DARK[u.side], 1.5);
+    h = Math.max(h, r1 * 1.5);
+  } else {
+    if (ma < MERGE_SLIDE + MERGE_JIGGLE) { // ...and jiggle into one
+      const a = ma - MERGE_SLIDE, j = Math.exp(-a * 6) * Math.sin(a * 30) * 0.28;
+      sx += j; sy -= j;
+    }
+    h = drawBlob(X, base - lift, r, sx, sy, u.side, dir, blink, outline, lw);
+  }
+  if (working) { // dust from tilling, gold sparks from building
+    const col = u.work === 'house' ? '#ffd24a' : '#a07a4a';
+    ctx.fillStyle = col; ctx.globalAlpha = 0.8 * (1 - wph);
+    for (const sgn of [-1, 1]) { ctx.beginPath(); ctx.arc(X + sgn * (r * 0.9 + wph * 6), base - wph * 6, 1.6 + wph * 1.6, 0, Math.PI * 2); ctx.fill(); }
+    ctx.globalAlpha = 1;
+  }
+  // power number on the body, outlined so it reads on both colours
+  const fs = Math.round(7 + r * 0.3);
+  ctx.font = 'bold ' + fs + 'px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const ny = base - lift - h * 0.3;
+  ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 2.5; ctx.strokeText(u.power, X, ny);
+  ctx.fillStyle = '#fff'; ctx.fillText(u.power, X, ny); ctx.lineWidth = 1;
+  ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
+  hpBar(X - 10, base - lift - h - 6, 20, u.hp / (u.power * HP_PER_POWER));
+  drawStatus(X + 13, base - lift - h - 4, u);
+}
+
+// ---------------- fields and houses ----------------
+// Field: dark furrows over the height colour (still readable), crops that grow in stages; half-tilled tiles show
+// the furrows drawn so far.
+const CROP_COLOR = ['#9be06a', '#5fc04a', '#e8c84a'];
+function drawFieldTile(x, y) {
+  const i = y * COLS + x, X = x * TILE, Y = y * TILE;
+  if (tileKind[i] === FIELD) {
+    ctx.fillStyle = 'rgba(80,52,22,0.38)'; ctx.fillRect(X + 2, Y + 2, TILE - 4, TILE - 4);
+    ctx.fillStyle = 'rgba(50,30,10,0.55)';
+    for (let k = 0; k < 4; k++) ctx.fillRect(X + 5, Y + 9 + k * 8, TILE - 10, 2.5);
+    const age = time - fieldAt[i], stage = Math.min(3, Math.floor(age / CROP_GROW_STEP)), grow = Math.min(1, age / 0.4);
+    if (stage === 0) { // seeds
+      ctx.fillStyle = 'rgba(230,210,150,0.9)';
+      for (let k = 0; k < 4; k++) for (let j = 0; j < 4; j++) ctx.fillRect(X + 8 + j * 8, Y + 8 + k * 8, 1.6, 1.6);
+    } else { // sprouts -> green -> golden, swaying a little
+      const hgt = (stage === 1 ? 3 : stage === 2 ? 5 : 6) * grow;
+      ctx.strokeStyle = CROP_COLOR[stage - 1]; ctx.lineWidth = stage === 3 ? 2 : 1.5;
+      ctx.beginPath();
+      for (let k = 0; k < 4; k++) for (let j = 0; j < 4; j++) {
+        const bx = X + 8 + j * 8, by = Y + 9 + k * 8, sw = Math.sin(time * 2 + x + y * 0.7 + j) * (stage - 1) * 0.6;
+        ctx.moveTo(bx, by); ctx.lineTo(bx + sw, by - hgt);
+      }
+      ctx.stroke(); ctx.lineWidth = 1;
+      if (stage === 3) { ctx.fillStyle = '#ffe27a'; for (let k = 0; k < 4; k++) for (let j = 0; j < 4; j++) ctx.fillRect(X + 7 + j * 8 + Math.sin(time * 2 + x + y * 0.7 + j) * 1.2, Y + 9 + k * 8 - 7, 2, 2.4); }
+    }
+  } else if (tillP[i] > 0) {
+    const f = tillP[i] / TILL_TIME, rows = 4;
+    ctx.fillStyle = 'rgba(80,52,22,' + (0.1 + 0.25 * f) + ')'; ctx.fillRect(X + 2, Y + 2, TILE - 4, TILE - 4);
+    ctx.fillStyle = 'rgba(50,30,10,0.55)';
+    for (let k = 0; k < rows; k++) { const w = Math.max(0, Math.min(1, f * rows - k)) * (TILE - 10); if (w > 0) ctx.fillRect(X + 5, Y + 9 + k * 8, w, 2.5); }
+  }
+}
+function drawHouse(h) {
+  const X = cx(h.x), Y = cx(h.y) + 2, vil = inVillage(h), age = time - h.builtAt;
+  const pop = age < 0.35 ? 1 + Math.sin(age / 0.35 * Math.PI) * 0.25 : 1; // pops up when finished
+  ctx.save(); ctx.translate(X, Y + 12); ctx.scale(pop, pop); ctx.translate(-X, -(Y + 12));
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(X, Y + 12, 15, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+  if (vil) { // village: a little fence and a second, smaller hut behind
+    ctx.fillStyle = '#d8c79c'; ctx.fillRect(X + 3, Y - 9, 11, 8);
+    ctx.fillStyle = SIDE_DARK[h.side]; ctx.beginPath(); ctx.moveTo(X + 1, Y - 9); ctx.lineTo(X + 8.5, Y - 16); ctx.lineTo(X + 16, Y - 9); ctx.fill();
+    ctx.strokeStyle = '#a58a5a'; ctx.lineWidth = 1.2; ctx.beginPath();
+    ctx.moveTo(X - 17, Y + 9); ctx.lineTo(X + 17, Y + 9);
+    for (let k = -16; k <= 16; k += 6) { ctx.moveTo(X + k, Y + 11); ctx.lineTo(X + k, Y + 5); }
+    ctx.stroke(); ctx.lineWidth = 1;
+  }
+  ctx.fillStyle = '#e8d6a8'; ctx.fillRect(X - 10, Y - 4, 18, 14);           // walls
+  ctx.strokeStyle = '#6a5636'; ctx.strokeRect(X - 10 + 0.5, Y - 4 + 0.5, 17, 13);
+  ctx.fillStyle = '#5a3d22'; ctx.fillRect(X - 3, Y + 2, 5, 8);              // door
+  ctx.fillStyle = 'rgba(255,220,120,' + (0.55 + 0.3 * Math.sin(time * 3 + h.id)) + ')'; ctx.fillRect(X + 3, Y, 3.5, 3.5); // lit window
+  ctx.fillStyle = SIDE_COLOR[h.side];                                       // roof in the owner's colour
+  ctx.beginPath(); ctx.moveTo(X - 13, Y - 3); ctx.lineTo(X - 1, Y - 14); ctx.lineTo(X + 11, Y - 3); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = SIDE_DARK[h.side]; ctx.stroke();
+  ctx.fillStyle = '#6a5636'; ctx.fillRect(X + 4, Y - 13, 3, 6);              // chimney with a puff of smoke
+  const sp = (time * 0.5 + h.id * 0.37) % 1;
+  ctx.globalAlpha = 0.5 * (1 - sp); ctx.fillStyle = '#ddd';
+  ctx.beginPath(); ctx.arc(X + 5.5 + sp * 4, Y - 15 - sp * 10, 1.5 + sp * 2.5, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+  ctx.restore();
+  if (h.hp < h.maxHp) hpBar(X - 12, Y + 13, 24, h.hp / h.maxHp);
+  // next slime: a thin bar under the house
+  ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(X - 12, Y + 17, 24, 2);
+  ctx.fillStyle = SIDE_COLOR[h.side]; ctx.fillRect(X - 12, Y + 17, 24 * (1 - Math.max(0, h.spawnT) / HOUSE_SPAWN_INTERVAL), 2);
+}
+// a house going up: scaffold that fills in from the ground
+function drawHouseFrame(x, y, f, side) {
+  const X = cx(x), Y = cx(y) + 2, top = Y + 10 - 24 * f;
+  ctx.strokeStyle = '#a58a5a'; ctx.lineWidth = 1.5;
+  ctx.strokeRect(X - 10 + 0.5, Y - 4 + 0.5, 17, 13);
+  ctx.beginPath(); ctx.moveTo(X - 13, Y - 3); ctx.lineTo(X - 1, Y - 14); ctx.lineTo(X + 11, Y - 3); ctx.stroke(); ctx.lineWidth = 1;
+  ctx.save(); ctx.beginPath(); ctx.rect(X - 14, top, 28, Y + 10 - top); ctx.clip();
+  ctx.fillStyle = '#e8d6a8'; ctx.fillRect(X - 10, Y - 4, 18, 14);
+  ctx.fillStyle = side >= 0 ? SIDE_COLOR[side] : '#999';
+  ctx.beginPath(); ctx.moveTo(X - 13, Y - 3); ctx.lineTo(X - 1, Y - 14); ctx.lineTo(X + 11, Y - 3); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = '#000'; ctx.fillRect(X - 12, Y + 13, 24, 3); ctx.fillStyle = '#ffd24a'; ctx.fillRect(X - 12, Y + 13, 24 * f, 3);
+}
+
+// ---------------- vats (barracks) ----------------
+function roundRectPath(x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function drawVat(b) {
+  const X = cx(b.x), Y = cx(b.y), frac = b.hp / b.maxHp;
+  // tub body
+  roundRectPath(X - 16, Y - 8, 32, 22, 6);
+  ctx.fillStyle = b.alive ? '#30343d' : '#2a2a2a'; ctx.fill();
+  ctx.strokeStyle = b.alive ? SIDE_DARK[b.side] : '#555'; ctx.lineWidth = 2; ctx.stroke(); ctx.lineWidth = 1;
+  // bands
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+  ctx.beginPath(); ctx.moveTo(X - 15, Y + 3); ctx.lineTo(X + 15, Y + 3); ctx.stroke();
+  // rim and slime surface
+  ctx.fillStyle = b.alive ? '#1c1f25' : '#222';
+  ctx.beginPath(); ctx.ellipse(X, Y - 8, 16, 6, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = b.alive ? SIDE_COLOR[b.side] : '#555'; ctx.lineWidth = 2; ctx.stroke(); ctx.lineWidth = 1;
+  if (b.alive) {
+    const wob = Math.sin(time * 2.5 + b.id) * 0.8;
+    ctx.fillStyle = SIDE_COLOR[b.side];
+    ctx.beginPath(); ctx.ellipse(X, Y - 7.5, 13 + wob, 4 - wob * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.beginPath(); ctx.ellipse(X - 5, Y - 9, 4, 1.2, 0, 0, Math.PI * 2); ctx.fill();
+    // drips over the rim and rising bubbles
+    ctx.fillStyle = SIDE_COLOR[b.side];
+    ctx.beginPath(); ctx.ellipse(X + 9, Y - 3, 2.2, 4 + Math.sin(time * 1.3 + b.id) * 1.5, 0, 0, Math.PI * 2); ctx.fill();
+    for (let i = 0; i < 3; i++) {
+      const p = (time * 0.6 + i / 3 + b.id * 0.13) % 1;
+      ctx.globalAlpha = 1 - p;
+      ctx.beginPath(); ctx.arc(X - 7 + i * 7, Y - 9 - p * 12, 1.5 + (1 - p) * 1.5, 0, Math.PI * 2);
+      ctx.strokeStyle = SIDE_COLOR[b.side]; ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    // low HP: blink red (real time so it also shows while paused)
+    if (frac < 0.3) {
+      const a = 0.12 + 0.3 * (0.5 + 0.5 * Math.sin(rt * 10));
+      roundRectPath(X - 18, Y - 16, 36, 32, 7);
+      ctx.fillStyle = 'rgba(255,40,40,' + a + ')'; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,80,80,' + (a + 0.3) + ')'; ctx.lineWidth = 2; ctx.stroke(); ctx.lineWidth = 1;
+    }
+    hpBar(X - 16, Y + 16, 32, frac);
+    if (b.blocked) { // ground lost: grey lid with a slash, no spawns
+      ctx.fillStyle = 'rgba(40,40,40,0.7)'; ctx.beginPath(); ctx.ellipse(X, Y - 8, 16, 6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#ffcc44'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X - 7, Y - 12); ctx.lineTo(X + 7, Y - 4); ctx.stroke(); ctx.lineWidth = 1;
+    }
+    if (b.capT > 0) { // capture bar in the attacker's colour
+      ctx.fillStyle = '#000'; ctx.fillRect(X - 16, Y - 21, 32, 4);
+      ctx.fillStyle = SIDE_COLOR[b.capBy]; ctx.fillRect(X - 16, Y - 21, 32 * Math.min(1, b.capT / VAT_CAPTURE_TIME), 4);
+    }
+  } else {
+    ctx.strokeStyle = '#777'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(X - 6, Y - 2); ctx.lineTo(X + 6, Y + 10); ctx.moveTo(X + 6, Y - 2); ctx.lineTo(X - 6, Y + 10); ctx.stroke();
+    ctx.lineWidth = 1;
+  }
+  if (b === heroSpawnBarracks()) { // new heroes appear here
+    ctx.fillStyle = '#ffd24a'; ctx.font = 'bold 10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('H', b.x * TILE + TILE - 5, b.y * TILE + 7); ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
+  }
+}
+
+// ---------------- hover readout ----------------
+// tile under the mouse: outline + height; with a player hero selected, the tiles it could hit from there (height bonus included)
+function drawHover() {
+  if (!mouseTile || !inBounds(mouseTile.x, mouseTile.y) || boxing) return;
+  const { x: mx, y: my } = mouseTile, hh = heights[my][mx];
+  const h = selected && selected.isHero && selected.side === PLAYER ? selected : null;
+  if (h && !aiming) {
+    const inR = (x, y) => inBounds(x, y) && cheb(mx, my, x, y) <= rangeAt(h, mx, my, x, y);
+    ctx.fillStyle = 'rgba(255,224,102,0.10)';
+    ctx.strokeStyle = 'rgba(255,224,102,0.55)'; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (inR(x, y)) {
+      ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
+      if (!inR(x, y - 1)) { ctx.moveTo(x * TILE, y * TILE); ctx.lineTo(x * TILE + TILE, y * TILE); }
+      if (!inR(x, y + 1)) { ctx.moveTo(x * TILE, y * TILE + TILE); ctx.lineTo(x * TILE + TILE, y * TILE + TILE); }
+      if (!inR(x - 1, y)) { ctx.moveTo(x * TILE, y * TILE); ctx.lineTo(x * TILE, y * TILE + TILE); }
+      if (!inR(x + 1, y)) { ctx.moveTo(x * TILE + TILE, y * TILE); ctx.lineTo(x * TILE + TILE, y * TILE + TILE); }
+    }
+    ctx.stroke(); ctx.lineWidth = 1;
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2;
+  ctx.strokeRect(mx * TILE + 1, my * TILE + 1, TILE - 2, TILE - 2); ctx.lineWidth = 1;
+  const fi = my * COLS + mx;
+  const label = '높이 ' + hh + (houseAt(mx, my) ? ' \u00b7 집' : tileKind[fi] === FIELD ? ' \u00b7 밭' : tillP[fi] > 0 ? ' \u00b7 갈고 있음' : '') + (h && !aiming ? '  사거리 ' + rangeAt(h, mx, my, mx, my) + (hh > 0 ? '+' : '') : '');
+  ctx.font = 'bold 11px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  const w = ctx.measureText(label).width + 6, lx = Math.min(canvas.width - w, mx * TILE + 2), ly = my * TILE + 2;
+  ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(lx, ly, w, 14);
+  ctx.fillStyle = '#fff'; ctx.fillText(label, lx + 3, ly + 1.5);
+  ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
+}
+
+// Components: round in their color. Finished items: square split in the two component colors, gold edge.
+function drawItemIcon(def, key, x, y, r, label) {
+  ctx.strokeStyle = '#000'; ctx.lineWidth = 1;
+  if (isComponent(key)) {
+    ctx.fillStyle = def.color;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  } else {
+    const [a, b] = def.parts.map(p => COMPONENTS[p].color);
+    ctx.fillStyle = a; ctx.fillRect(x - r, y - r, r, 2 * r);
+    ctx.fillStyle = b; ctx.fillRect(x, y - r, r, 2 * r);
+    ctx.strokeStyle = '#ffd24a'; ctx.strokeRect(x - r, y - r, 2 * r, 2 * r);
+  }
+  if (label) {
+    ctx.fillStyle = '#111'; ctx.font = 'bold 8px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(def.abbr, x, y + 0.5); ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
+  }
+}
+
+function hpBar(x, y, w, frac) {
+  ctx.fillStyle = '#000'; ctx.fillRect(x, y, w, 3);
+  ctx.fillStyle = frac > 0.5 ? '#6f6' : frac > 0.25 ? '#fc4' : '#f44';
+  ctx.fillRect(x, y, w * Math.max(0, Math.min(1, frac)), 3);
+}
+
+function updateHud() {
+  const m = Math.floor(time / 60), s = Math.floor(time % 60);
+  document.getElementById('time').textContent = m + ':' + String(s).padStart(2, '0');
+  const p = document.getElementById('paused');
+  p.textContent = (gameOver ? (gameOver === 'win' ? '승리' : '패배') : paused ? '일시정지' : '진행 중') + ' \u00b7 ' + speed + '배';
+  p.className = paused || speed > 1 ? 'on' : '';
+  const c = document.getElementById('cooldown');
+  c.textContent = terrainCd > 0 ? terrainCd.toFixed(1) + '초' : '준비됨';
+  c.className = terrainCd > 0 ? '' : 'ready';
+  document.getElementById('pbar').textContent = barracks.filter(b => b.alive && b.side === PLAYER).length;
+  document.getElementById('ebar').textContent = barracks.filter(b => b.alive && b.side === ENEMY).length;
+  document.getElementById('tp').textContent = pct(territoryShare(PLAYER));
+  document.getElementById('te').textContent = pct(territoryShare(ENEMY));
+  document.getElementById('ip').textContent = fmt(incomeOf(PLAYER) / GOLD_INTERVAL);
+  document.getElementById('ie').textContent = fmt(incomeOf(ENEMY) / GOLD_INTERVAL);
+  const ip = incomeParts(PLAYER), ps = v => fmt(v / GOLD_INTERVAL);
+  const ibt = '기본 ' + ps(ip.base) + ' \u00b7 땅 ' + ps(ip.land) + ' \u00b7 밭 ' + ps(ip.field) + ' \u00b7 집 ' + ps(ip.house);
+  const ib = document.getElementById('incb'); if (ib.textContent !== ibt) ib.textContent = ibt;
+  const hn = s => houses.filter(h => h.side === s && h.hp > 0).length;
+  document.getElementById('fp').textContent = fieldN[PLAYER] + ' / ' + hn(PLAYER);
+  document.getElementById('fe').textContent = fieldN[ENEMY] + ' / ' + hn(ENEMY);
+  const nxt = STANCE_CYCLE[(STANCE_CYCLE.indexOf(stance) + 1) % STANCE_CYCLE.length];
+  const sth = '<kbd>W</kbd> 일/전투 비율: ' + STANCE_NAME[stance] + ' <span class="sub">슬라임 ' + pct(WORK_SHARE[stance]) +
+    '가 스스로 밭을 갈고 집을 짓고 땅을 넓힘 (HP 소모), 나머지는 진격. 누르면 ' + (STANCE_NAME[nxt] || '자동') + '.</span>';
+  if (stanceEl.innerHTML !== sth) { stanceEl.innerHTML = sth; }
+  const scls = (stance === 'fight' ? 'fight' : 'farm') + (hintT > 0 ? ' hint' : '');
+  if (stanceEl.className !== scls) stanceEl.className = scls;
+  const sl = selected;
+  document.getElementById('sel').textContent = group ? '영웅 ' + group.length + '명 (타일 클릭)' : !sl ? '-' : sl.isHero
+    ? CHARS[sl.char].name + ' ' + '\u2605'.repeat(sl.star) + ', HP ' + Math.ceil(sl.hp) + ', Q ' +
+      (aiming === sl ? '조준 중' : sl.skillCd > 0 ? sl.skillCd.toFixed(1) + '초' : '준비됨')
+    : '슬라임, 파워 ' + sl.power + ', HP ' + Math.ceil(sl.hp) + ', ' + MODE_NAME[sl.mode];
+  // selected hero's items: icon, name, one-line effect, unequip button
+  const isel = document.getElementById('itemsel');
+  const ihtml = sl && sl.isHero && sl.side === PLAYER
+    ? '<div class="head"><span>' + CHARS[sl.char].name + ' 아이템</span><span>' + sl.items.length + '/' + HERO_ITEM_SLOTS + '칸</span></div>' +
+      (sl.items.length ? sl.items.map((k, i) => '<div class="it">' + miniIcon(k) + '<span><b style="color:' + (COMPONENTS[k] ? COMPONENTS[k].color : '#ffd24a') + '">' +
+        itemDef(k).name + '</b>: ' + itemDef(k).desc + '</span><button data-un="' + i + '" title="보관함으로 되돌리기 (영웅 위 아이콘 우클릭도 됨)">\u21a9</button></div>').join('')
+        : '<div style="color:#889">아이템 없음. 보관함에서 끌어다 놓으세요.</div>') : '';
+  if (isel.innerHTML !== ihtml) isel.innerHTML = ihtml;
+  const msgEl = document.getElementById('msg'), mtext = msgT > 0 ? msgText : '';
+  if (msgEl.textContent !== mtext) msgEl.textContent = mtext;
+  // hero roster: one row per living hero
+  const roster = playerHeroes();
+  const rhtml = roster.length ? roster.map(h => {
+    const f = Math.max(0, h.hp / heroMaxHp(h)), col = f > 0.5 ? '#6f6' : f > 0.25 ? '#fc4' : '#f44';
+    const cd = aiming === h ? '조준' : h.skillCd > 0 ? Math.ceil(h.skillCd) + '초' : 'Q';
+    return '<div class="row' + (h === selected || (group && group.includes(h)) ? ' sel' : '') + '" data-id="' + h.id + '"><span><b style="color:' + CHARS[h.char].color + '">' + HERO_TYPES[h.type].letter +
+      '</b> ' + CHARS[h.char].name + ' <span class="st">' + '\u2605'.repeat(h.star) + '</span></span><span class="hpb"><i style="width:' +
+      Math.round(f * 100) + '%;background:' + col + '"></i></span><span>' + h.items.map(miniIcon).join('') + '</span><span class="q' +
+      (h.skillCd > 0 ? '' : ' ready') + '">' + cd + '</span></div>';
+  }).join('') : '<div class="none">아직 영웅이 없습니다. 아래 상점에서 사세요.</div>';
+  if (rosterEl.innerHTML !== rhtml) rosterEl.innerHTML = rhtml;
+  updateTip();
+  const hb = heroSpawnBarracks();
+  document.getElementById('herobar').textContent = !hb ? '-' : (hb.y < ROWS / 2 ? '위쪽' : '아래쪽') + ' 배럭' + (hb.x > COLS / 2 ? ' (점령)' : '');
+  document.getElementById('benchn').textContent = bench.length + '/' + BENCH_SIZE;
+  benchEls.forEach((el, i) => {
+    const k = bench[i], key = k || '';
+    if (el.dataset.k === key) return;
+    el.dataset.k = key;
+    const d = k && itemDef(k);
+    el.className = 'slot' + (k ? ' full' + (isComponent(k) ? '' : ' fin') : '');
+    el.textContent = d ? d.abbr : '';
+    el.style.background = d ? itemBg(k) : '';
+    el.title = !d ? '' : d.name + ': ' + d.desc + (isComponent(k) ? '\n조합: ' + COMP_KEYS.map(c => '+' + COMPONENTS[c].name + ' = ' + FINISHED[RECIPE[k + '+' + c]].name).join(', ') : '');
+  });
+  document.getElementById('gold').textContent = gold;
+  cardEls.forEach((c, i) => {
+    const t = shop[i] && charKey(shop[i]);
+    c.className = 'card' + (!t ? ' empty' : gold < HERO_COST ? ' poor' : '');
+    if (t) { c.children[0].textContent = HERO_TYPES[CHARS[t].type].letter; c.children[0].style.color = CHARS[t].color;
+             c.children[1].textContent = CHARS[t].name.split(' ')[0] + ' \u2605'; c.children[1].title = CHARS[t].name; }
+  });
+  document.getElementById('reroll').disabled = gold < REROLL_COST || !!gameOver;
+  const rtx = confirmRetreat ? '한 번 더 누르면 후퇴' : '후퇴 (패배로 런 종료, 보상은 받음)';
+  if (retreatEl.textContent !== rtx) retreatEl.textContent = rtx;
+  retreatEl.disabled = !!gameOver;
+}
+
+// shop cards are built once so clicks are not lost to per-frame rebuilds
+const cardEls = [];
+for (let i = 0; i < SHOP_SIZE; i++) {
+  const c = document.createElement('div');
+  c.className = 'card';
+  c.innerHTML = '<span class="l"></span><span class="n"></span><span class="k">' + (i + 1) + '</span>';
+  c.addEventListener('click', () => buyHero(i));
+  c.addEventListener('mouseenter', () => { hoverCard = i; });
+  c.addEventListener('mouseleave', () => { if (hoverCard === i) hoverCard = null; });
+  document.getElementById('cards').appendChild(c);
+  cardEls.push(c);
+}
+
+// roster rows and unequip buttons are rebuilt when their content changes, so they listen through their containers
+const rosterEl = document.getElementById('roster');
+rosterEl.addEventListener('mousedown', e => {
+  const row = e.target.closest('.row');
+  if (!row) return;
+  e.preventDefault();
+  const h = units.find(u => u.id === +row.dataset.id && u.hp > 0);
+  if (h) selectHero(h);
+});
+document.getElementById('itemsel').addEventListener('mousedown', e => {
+  const b = e.target.closest('button[data-un]');
+  if (!b || !selected) return;
+  e.preventDefault();
+  unequipItem(selected, +b.dataset.un);
+});
+const miniIcon = k => '<span class="mini' + (isComponent(k) ? ' c' : ' f') + '" style="background:' + itemBg(k) + '" title="' + itemDef(k).name + '">' + itemDef(k).abbr + '</span>';
+
+// ---------------- tooltips ----------------
+let hoverCard = null;
+const tipEl = document.getElementById('tip');
+const fmt = v => (Math.round(v * 10) / 10).toString();
+const SKILL_TEXT = {
+  spear: h => '도발: ' + SPEAR_TAUNT_RADIUS + '타일 안의 적이 ' + fmt(SPEAR_TAUNT_TIME * skillPow(h)) + '초 동안 이 영웅을 공격',
+  archer: h => '다음 ' + Math.round(ARCHER_DOUBLE_SHOTS * skillPow(h)) + '발이 두 번 맞힘',
+  mage: h => '폭발: 최대 ' + MAGE_BLAST_RANGE + '타일 떨어진 3x3에 ' + fmt(MAGE_BLAST_DMG * starMult(h) * skillPow(h)) + ' 피해',
+  knight: h => KNIGHT_DASH_TILES + '타일 돌진, 착지 지점 옆에 ' + fmt(heroDmg(h) * KNIGHT_DASH_DMG_MULT * skillPow(h)) + ' 피해, 넉백',
+};
+const sideName = s => s === PLAYER ? '내' : '적';
+const MODE_NAME = { hold: '자리 지킴', rally: '집결', march: '진격' };
+function heroTip(h) {
+  const d = HERO_TYPES[h.type], c = CHARS[h.char];
+  return '<b>' + sideName(h.side) + ' ' + c.name + ' ' + '\u2605'.repeat(h.star) + '</b> Lv ' + h.lvl +
+    '\n<b style="color:' + c.color + '">패시브</b> (등급 ' + h.rank + '): ' + passiveText(h.char, h.rank) + '\nHP ' + Math.ceil(h.hp) + ' / ' + Math.ceil(heroMaxHp(h)) +
+    '\n피해 ' + fmt(heroDmg(h)) + ', ' + heroAtk(h).toFixed(2) + '초마다' +
+    '\n사거리 ' + baseRange(h) + ' (여기서 ' + rangeAt(h, h.x, h.y, h.x, h.y) + '+, 대상보다 높은 높이 1당 +1)' +
+    '\n이동 평지 1타일에 ' + fmt(heroMove(h)) + '초' +
+    '\nQ ' + (h.skillCd > 0 ? h.skillCd.toFixed(1) + '초 뒤' : '준비됨') + ' (쿨다운 ' + fmt(heroSkillCd(h)) + '초): ' + SKILL_TEXT[h.type](h) +
+    (h.items && h.items.length ? '\n아이템: ' + h.items.map(k => itemDef(k).name).join(', ') : '');
+}
+function slimeTip(u) {
+  const hs = auraHeroes(u), dmg = u.power * DAMAGE_PER_POWER * auraMult(hs);
+  const atk = hs.some(h => itemCount(h, 'horn')) ? ATTACK_INTERVAL / (1 + RALLY_ATK_SPEED) : ATTACK_INTERVAL;
+  return '<b>' + sideName(u.side) + ' 슬라임, 파워 ' + u.power + '</b>\nHP ' + Math.ceil(u.hp) + ' / ' + u.power * HP_PER_POWER +
+    '\n피해 ' + fmt(dmg) + (hs.length ? ' (영웅 오라)' : '') + ', ' + atk.toFixed(2) + '초마다' +
+    '\n사거리 ' + BASE_RANGE + ' (대상보다 높은 높이 1당 +1)\n명령: ' + MODE_NAME[u.mode] +
+    (u.work ? '\n<b style="color:#b8e07a">' + (u.work === 'house' ? '집 짓는 중' : '밭 가는 중') + '</b>: HP가 줄고 파워도 따라 줄어듭니다' : '') +
+    (u.house ? '\n집에서 태어남' : '');
+}
+function houseTip(h) {
+  const vil = inVillage(h), g = HOUSE_GOLD + (vil ? VILLAGE_GOLD : 0);
+  return '<b>' + sideName(h.side) + ' 집' + (vil ? ' (마을)' : '') + '</b>\nHP ' + Math.ceil(h.hp) + ' / ' + h.maxHp +
+    '\n2초마다 +' + g + '골드' + (vil ? ' (마을 보너스 +' + VILLAGE_GOLD + ')' : ' (집 ' + (VILLAGE_MIN + 1) + '채가 ' + VILLAGE_RADIUS + '타일 안에 모이면 마을: +' + VILLAGE_GOLD + ')') +
+    '\n다음 슬라임 ' + Math.max(0, h.spawnT).toFixed(1) + '초 뒤 (파워 ' + HOUSE_SPAWN_POWER + ', ' + HOUSE_SPAWN_INTERVAL + '초마다)\n적이 공격해 부술 수 있습니다.';
+}
+function tileTip(x, y) {
+  const i = y * COLS + x, o = owner[i];
+  if (buildP[i] > 0) return '<b>집 짓는 중</b> ' + pct(buildP[i] / HOUSE_BUILD_TIME) + '\n일꾼이 쓰러져도 진행은 남습니다.';
+  if (tileKind[i] === FIELD) {
+    const stage = Math.min(3, Math.floor((time - fieldAt[i]) / CROP_GROW_STEP));
+    return '<b>' + sideName(o) + ' 밭</b> (' + ['씨앗', '새싹', '푸른 작물', '황금 작물'][stage] + ')\n밭 ' + FIELDS_PER_GOLD + '개마다 2초에 +1골드 (맨땅은 ' +
+      TERRITORY_TILES_PER_GOLD + '타일마다)\n' + (o === PLAYER ? '내 밭: ' + fieldN[PLAYER] + '개' : '적 밭: ' + fieldN[ENEMY] + '개') +
+      '\n적 유닛이 밟으면 짓밟혀 맨땅이 됩니다.';
+  }
+  if (tillP[i] > 0) return '<b>밭 가는 중</b> ' + pct(tillP[i] / TILL_TIME) + '\n일꾼이 쓰러져도 진행은 남습니다.';
+  return '';
+}
+function vatTip(b) {
+  if (!b.alive) return '<b>' + sideName(b.side) + ' 통</b>\n파괴됨';
+  return '<b>' + sideName(b.side) + ' 슬라임 통</b>\nHP ' + Math.ceil(b.hp) + ' / ' + Math.round(b.maxHp) +
+    '\n다음 슬라임 ' + Math.max(0, b.spawnT).toFixed(1) + '초 뒤, 파워 ' + (b.power + bannerBonus(b)) + ' (' + +b.interval.toFixed(2) + '초마다)' +
+    '\n통의 땅: ' + pct(groundShare(b)) + (b.blocked ? ' - 막힘: 생산 대신 땅을 한 칸씩 되찾음' : '') +
+    (b.capT > 0 ? '\n점령당하는 중: ' + b.capT.toFixed(1) + ' / ' + VAT_CAPTURE_TIME + '초' : '') +
+    (b === heroSpawnBarracks() ? '\n새 영웅이 여기서 나옵니다' : '');
+}
+function dropTip(d) {
+  const def = itemDef(d.item), left = DROP_DRIFT_DELAY - d.age;
+  return '<b>' + def.name + ' 드롭</b>\n' + def.desc + '\n유닛이 지나가면 줍습니다.' +
+    (d.home ? '\n내 통에서 기다리는 중 (보관함 가득 참)' : left > 0 ? '\n' + left.toFixed(1) + '초 뒤 내 통으로 흘러감' : '\n내 통으로 흘러가는 중');
+}
+function cardTip(c) {
+  c = charKey(c);
+  const ch = CHARS[c], d = HERO_TYPES[ch.type], h = { isHero: true, char: c, type: ch.type, star: 1, items: [], lvl: charLvl(c), rank: btRank(charBt(c)) };
+  return '<b>' + ch.name + ' \u2605</b> Lv ' + h.lvl + ' (' + HERO_COST + '골드)\n<b style="color:' + ch.color + '">패시브</b> (등급 ' + h.rank + '): ' +
+    passiveText(c, h.rank) + '\nHP ' + fmt(heroMaxHp(h)) + ', 피해 ' + fmt(heroDmg(h)) + ', ' + fmt(heroAtk(h)) + '초마다\n사거리 ' + d.range +
+    ', 이동 타일당 ' + fmt(heroMove(h)) + '초\nQ (쿨다운 ' + d.skillCd + '초): ' + SKILL_TEXT[ch.type](h) + '\n같은 캐릭터 3명이 합체합니다.';
+}
+// what is under a canvas point: hero > slime > vat > drop
+function hoverTarget(px, py) {
+  let best = null, bd = TILE * 0.6;
+  for (const u of units) if (u.isHero && u.hp > 0) { const [ux, uy] = unitPos(u), d = Math.hypot(cx(ux) - px, cx(uy) - py); if (d < bd) { bd = d; best = u; } }
+  if (best) return heroTip(best);
+  bd = TILE * 0.55;
+  for (const u of units) if (!u.isHero && u.hp > 0) { const [ux, uy] = unitPos(u), d = Math.hypot(cx(ux) - px, cx(uy) - py); if (d < bd) { bd = d; best = u; } }
+  if (best) return slimeTip(best);
+  const tx = Math.floor(px / TILE), ty = Math.floor(py / TILE);
+  const b = barracks.find(b => b.x === tx && b.y === ty);
+  if (b) return vatTip(b);
+  const hs = houseAt(tx, ty);
+  if (hs) return houseTip(hs);
+  const d = drops.find(d => Math.hypot(cx(d.fx) - px, cx(d.fy) + 9 - py) < 13);
+  if (d) return dropTip(d);
+  return inBounds(tx, ty) ? tileTip(tx, ty) : '';
+}
+function updateTip() {
+  let html = '';
+  if (hoverCard !== null && shop[hoverCard]) html = cardTip(shop[hoverCard]);
+  else if (mouseTile && mouseTile.px !== undefined && !boxing && dragItem === null && !dragFlag) html = hoverTarget(mouseTile.px, mouseTile.py);
+  if (!html || !mouseClient) { tipEl.style.display = 'none'; return; }
+  if (tipEl.innerHTML !== html) tipEl.innerHTML = html;
+  tipEl.style.display = 'block';
+  const w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+  tipEl.style.left = Math.min(window.innerWidth - w - 4, mouseClient.x + 16) + 'px';
+  tipEl.style.top = Math.min(window.innerHeight - h - 4, mouseClient.y + 16) + 'px';
+}
+document.getElementById('reroll').addEventListener('click', e => { reroll(); e.currentTarget.blur(); });
+
+const itemBg = k => isComponent(k) ? COMPONENTS[k].color
+  : 'linear-gradient(90deg,' + COMPONENTS[FINISHED[k].parts[0]].color + ' 50%,' + COMPONENTS[FINISHED[k].parts[1]].color + ' 50%)';
+// bench slots are built once too; drag one onto a hero, or click it to give it to the selected hero
+let dragItem = null, dragStart = null;
+const ghost = document.getElementById('ghost');
+const benchEls = [];
+for (let i = 0; i < BENCH_SIZE; i++) {
+  const el = document.createElement('div');
+  el.className = 'slot'; el.dataset.k = '';
+  el.addEventListener('mousedown', e => {
+    if (e.button !== 0 || !bench[i]) return;
+    e.preventDefault();
+    dragItem = i; dragStart = { x: e.clientX, y: e.clientY };
+    ghost.textContent = itemDef(bench[i]).abbr; ghost.style.background = itemBg(bench[i]);
+  });
+  document.getElementById('bench').appendChild(el);
+  benchEls.push(el);
+}
+
+// ---------------- input ----------------
+let dragFlag = null, mouseTile = null;
+// press = where a left click on the map started; it becomes a box select once the mouse travels BOX_DRAG_PX
+let press = null, boxing = false, mouseAt = null, mouseClient = null;
+
+// the living player hero drawn closest to a canvas point (within ~0.7 tile)
+function heroAtPoint(px, py) {
+  let best = null, bd = TILE * 0.7;
+  for (const u of units) if (u.isHero && u.side === PLAYER && u.hp > 0) {
+    const [ux, uy] = unitPos(u), d = Math.hypot(cx(ux) - px, cx(uy) - py);
+    if (d < bd) { bd = d; best = u; }
+  }
+  return best;
+}
+
+function eventTile(e) {
+  const r = canvas.getBoundingClientRect();
+  const px = (e.clientX - r.left) * canvas.width / r.width;
+  const py = (e.clientY - r.top) * canvas.height / r.height;
+  return { px, py, x: Math.floor(px / TILE), y: Math.floor(py / TILE) };
+}
+
+function playerUnitAt(x, y) {
+  let best = null;
+  const rank = u => u.isHero ? 1e9 + u.star : u.power; // heroes win the click over soldiers on the same tile
+  for (const u of units) if (u.side === PLAYER && u.x === x && u.y === y && (!best || rank(u) > rank(best))) best = u;
+  return best;
+}
+
+// right click on an item icon of the selected hero: unequip it
+function tryUnequipAt(px, py) {
+  const h = selected;
+  if (!h || !h.isHero || h.side !== PLAYER) return false;
+  for (let i = 0; i < h.items.length; i++) {
+    const [ix, iy] = heroItemPos(h, i);
+    if (Math.hypot(ix - px, iy - py) <= ITEM_ICON_R + 2) { unequipItem(h, i); return true; }
+  }
+  return false;
+}
+
+// a plain left click on tile (x, y), after the mouse came up without dragging
+function clickTile(x, y) {
+  if (gameOver) return;
+  const u = playerUnitAt(x, y);
+  if (group) {
+    if (u && group.includes(u)) { group = null; selected = null; return; }
+    orderGroup(group, x, y);
+    return;
+  }
+  if (selected) {
+    if (u === selected) { selected = null; return; }
+    selected.mode = 'hold';
+    selected.order = { x, y };
+    return;
+  }
+  if (u) selected = u;
+}
+
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('mousedown', e => {
+  const t = eventTile(e);
+  if (!inBounds(t.x, t.y) || gameOver) return;
+  if (e.button === 2) { if (!tryUnequipAt(t.px, t.py)) editTerrain(t.x, t.y, e.shiftKey ? -1 : 1); return; }
+  if (e.button !== 0) return;
+  if (aiming) { if (castSkill(aiming, t.x, t.y)) aiming = null; return; }
+  // flags take priority so they can always be grabbed
+  for (const b of barracks) if (b.flag && b.alive && Math.hypot(cx(b.flag.x) - t.px, cx(b.flag.y) - t.py) < 14) {
+    dragFlag = b; heroBarracks = b.id; return;
+  }
+  press = t; boxing = false; mouseAt = t;
+});
+canvas.addEventListener('mousemove', e => {
+  const t = eventTile(e);
+  mouseTile = t;
+  if (!dragFlag) return;
+  if (inBounds(t.x, t.y)) dragFlag.flag = { x: t.x, y: t.y };
+});
+canvas.addEventListener('mouseleave', () => { mouseTile = null; });
+window.addEventListener('mousemove', e => {
+  mouseClient = { x: e.clientX, y: e.clientY };
+  if (press) {
+    const t = eventTile(e);
+    mouseAt = { px: Math.max(0, Math.min(canvas.width, t.px)), py: Math.max(0, Math.min(canvas.height, t.py)) };
+    if (!boxing && Math.hypot(t.px - press.px, t.py - press.py) > BOX_DRAG_PX) boxing = true;
+  }
+  if (dragItem === null) return;
+  ghost.style.display = 'block'; ghost.style.left = (e.clientX - 12) + 'px'; ghost.style.top = (e.clientY - 12) + 'px';
+});
+window.addEventListener('mouseup', e => {
+  dragFlag = null;
+  if (press && e.button === 0) {
+    const p = press; press = null;
+    if (boxing) { boxing = false; if (!gameOver) boxSelect(p.px, p.py, mouseAt.px, mouseAt.py); }
+    else clickTile(p.x, p.y);
+  }
+  if (dragItem === null) return;
+  const i = dragItem; dragItem = null; ghost.style.display = 'none';
+  if (e.target === canvas) {
+    const t = eventTile(e), h = heroAtPoint(t.px, t.py);
+    if (h) equipFromBench(h, i);
+  } else if (Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y) < 5 && selected && selected.isHero && selected.side === PLAYER) {
+    equipFromBench(selected, i); // plain click on a slot
+  }
+});
+window.addEventListener('keydown', e => {
+  if (metaScreen) { if (e.code === 'Escape' && metaScreen !== 'menu') showMeta('menu'); return; }
+  if (e.code === 'Space') { e.preventDefault(); if (!gameOver) paused = !paused; }
+  else if (e.code === 'Escape') { if (aiming) aiming = null; else { selected = null; group = null; } }
+  else if (e.code === 'Tab') { e.preventDefault(); if (!gameOver) cycleHero(e.shiftKey ? -1 : 1); }
+  else if (e.code === 'KeyF') speed = speed === 1 ? 2 : 1;
+  else if (e.code === 'KeyR') { if (gameOver) { resultAt = null; showMeta('result'); } else { reset(); renderDeckRow(); } } // restart: same tier, no rewards
+  else if (/^Digit[1-5]$/.test(e.code)) buyHero(+e.code[5] - 1);
+  else if (e.code === 'KeyD') reroll();
+  else if (e.code === 'KeyW') { if (!gameOver) setStance(); }
+  else if (e.code === 'KeyQ' && selected && selected.isHero && !gameOver) {
+    if (selected.type === 'mage' || selected.type === 'knight') aiming = aiming === selected ? null : (selected.skillCd > 0 ? null : selected);
+    else castSkill(selected);
+  }
+});
+
+// ---------------- meta screens (main menu, tiers, collection, deck, upgrades, run result) ----------------
+let metaScreen = null, confirmReset = false, confirmRetreat = false;
+const metaEl = document.getElementById('meta'), metaBox = document.getElementById('metabox');
+const CRY = '\u25C6'; // crystal sign
+const cryTxt = n => '<span class="cry">' + n + ' ' + CRY + '</span>';
+const typeName = c => HERO_TYPES[CHARS[c].type].name;
+const btPips = bt => '<span class="pips" title="돌파 ' + bt + '/' + BT_MAX + ' (1, 3, 5에서 패시브 강화)">' +
+  Array.from({ length: BT_MAX }, (_, i) => '<i class="' + (i < bt ? 'on' : '') + (BT_RANKS.includes(i + 1) ? ' rk' : '') + '"></i>').join('') + '</span>';
+const nextUnlock = bt => BT_RANKS.find(b => b > bt);
+function tierInfo(t) {
+  return '적 통 ' + tierSpawn(t).toFixed(2) + '초마다' + (tierEnemyPower(t) ? ', 슬라임 파워 +' + tierEnemyPower(t) : '') +
+    '<br>적 영웅 ' + tierHeroInterval(t).toFixed(1) + '초마다' +
+    (tierStar2(t) ? ', 2\u2605 ' + pct(tierStar2(t)) : '') + (tierStar3(t) ? ', 3\u2605 ' + pct(tierStar3(t)) : '') +
+    '<br>크리스탈 x' + tierCrystalMult(t);
+}
+function charCard(c, extra, cls) {
+  const ch = CHARS[c], o = save.owned[c], bt = o ? o.bt : 0, rk = btRank(bt), nu = nextUnlock(bt);
+  return '<div class="cc ' + (cls || '') + (o ? '' : ' locked') + '" data-c="' + c + '"><span class="ty">' + typeName(c) + '</span>' +
+    '<span class="nm" style="color:' + ch.color + '">' + HERO_TYPES[ch.type].letter + ' ' + ch.name + '</span><br>' +
+    (o ? 'Lv ' + o.lvl + '/' + LEVEL_MAX + ' &nbsp;' + btPips(bt) : '<span class="note">미보유. 런이 끝난 뒤 뽑기로 얻으세요.</span>') +
+    '<div class="ps">' + passiveText(c, rk) + '</div>' +
+    '<div class="nx">' + (nu ? '돌파 ' + nu + ': ' + passiveText(c, btRank(nu)) : '패시브 최대') + '</div>' + (extra || '') + '</div>';
+}
+function renderMeta() {
+  metaEl.className = metaScreen ? 'on' : '';
+  if (!metaScreen) return;
+  const top = '<div class="bar"><span></span><span>' + cryTxt(save.crystals) + '</span></div>';
+  const back = '<div style="margin-top:14px"><button class="mb" data-act="menu">\u2190 메뉴</button></div>';
+  let h = '';
+  if (metaScreen === 'menu') {
+    h = '<h2>배럭 프로토</h2><div class="sub">슬라임 통, 영웅, 합체, 땅따먹기. 런을 이겨 더 어려운 티어를 여세요. 매 런마다 크리스탈과 영웅 뽑기 ' +
+        PULLS_PER_RUN + '번을 받습니다.</div>' + top +
+      '<button class="mb big" data-act="tiers">\u25B6 플레이 <span class="note">(' + (save.maxTier > 1 ? '티어 1-' + save.maxTier : '티어 1') + ' 열림)</span></button>' +
+      '<button class="mb big" data-act="collection">컬렉션 <span class="note">(캐릭터 ' + ownedCount() + '/' + CHAR_KEYS.length + ')</span></button>' +
+      '<button class="mb big" data-act="deck">덱 <span class="note">(' + save.deck.length + '/' + deckSlots() + '칸)</span></button>' +
+      '<button class="mb big" data-act="upgrades">업그레이드 <span class="note">(슬라임과 통)</span></button>' +
+      '<button class="mb big warn" data-act="reset">' + (confirmReset ? '한 번 더 누르면 모든 진행 삭제' : '저장 초기화') + '</button>' +
+      '<div class="note" style="margin-top:10px">플레이한 런: ' + save.runs + '. 클리어한 티어: ' + (save.cleared.slice().sort((a, b) => a - b).join(', ') || '없음') + '.' +
+      (storageOk ? ' 진행 상황은 이 브라우저에 저장됩니다.' : ' <b style="color:#ff8866">저장소가 막혀 있습니다: 진행 상황은 이 페이지를 닫을 때까지만 유지됩니다.</b>') + '</div>';
+  } else if (metaScreen === 'tiers') {
+    h = '<h2>난이도 티어 선택</h2><div class="sub">티어를 이기면 다음 티어가 열립니다. 내 덱: ' +
+        save.deck.map(c => '<b style="color:' + CHARS[c].color + '">' + CHARS[c].name + '</b>').join(', ') + '.</div>' + top + '<div class="grid5">' +
+      Array.from({ length: TIER_MAX }, (_, i) => i + 1).map(t => '<button class="mb tierb" data-act="tier" data-arg="' + t + '"' + (t > save.maxTier ? ' disabled' : '') +
+        '><b>티어 ' + t + '</b>' + (save.cleared.includes(t) ? ' \u2714' : t > save.maxTier ? ' \uD83D\uDD12' : '') + '<br>' + tierInfo(t) + '</button>').join('') + '</div>' + back;
+  } else if (metaScreen === 'collection') {
+    h = '<h2>컬렉션</h2><div class="sub">레벨: 레벨마다 HP와 피해 +' + pct(LEVEL_BONUS) + ' (최대 ' + LEVEL_MAX + ', 즉 +' + pct(LEVEL_BONUS * (LEVEL_MAX - 1)) +
+        '). 전투 중 3합체는 두 배가 되니 별이 여전히 가장 큰 도약입니다. 뽑기에서 중복이 나오면 돌파가 오르고, 돌파 ' + BT_RANKS.join(', ') +
+        '에서 패시브가 강해집니다. 금색 테두리 점이 그 단계입니다.</div>' + top + '<div class="grid3">' +
+      CHAR_KEYS.map(c => {
+        const o = save.owned[c];
+        if (!o) return charCard(c);
+        const hh = { isHero: true, char: c, type: CHARS[c].type, star: 1, items: [], lvl: o.lvl, rank: btRank(o.bt) };
+        const cost = o.lvl < LEVEL_MAX ? levelCost(o.lvl) : 0;
+        return charCard(c, '<div class="note">1\u2605: HP ' + fmt(heroMaxHp(hh)) + ', 피해 ' + fmt(heroDmg(hh)) + (save.deck.includes(c) ? ' \u00b7 덱에 있음' : '') + '</div>' +
+          (o.lvl < LEVEL_MAX ? '<button class="mb small" data-act="lvl" data-arg="' + c + '"' + (save.crystals < cost ? ' disabled' : '') + '>레벨 업: ' + cost + ' ' + CRY + '</button>'
+                             : '<span class="note">최대 레벨</span>'), save.deck.includes(c) ? 'indeck' : '');
+      }).join('') + '</div>' + back;
+  } else if (metaScreen === 'deck') {
+    h = '<h2>덱</h2><div class="sub">캐릭터를 클릭해 덱에 넣거나 뺍니다. 런 중 상점에는 덱 캐릭터만 나오고, 3합체에는 같은 캐릭터 3명이 필요하니 ' +
+        '덱이 작을수록 합체가 자주 일어납니다. 칸은 컬렉션과 함께 늘어납니다: ' + DECK_MIN_SLOTS + '칸부터 ' + DECK_MAX_SLOTS + '칸까지.</div>' +
+      '<div class="bar"><b>' + save.deck.length + ' / ' + deckSlots() + '칸 사용</b><span>' + cryTxt(save.crystals) + '</span></div><div class="grid3">' +
+      CHAR_KEYS.filter(c => save.owned[c]).map(c => charCard(c, '', 'click' + (save.deck.includes(c) ? ' indeck' : ''))).join('') + '</div>' + back;
+  } else if (metaScreen === 'upgrades') {
+    h = '<h2>업그레이드</h2><div class="sub">모든 런에서 내 슬라임과 통에 적용되는 영구 강화.</div>' + top +
+      Object.entries(UPGRADES).map(([k, u]) => {
+        const l = save.up[k], max = l >= u.max;
+        return '<div class="uprow"><b>' + u.name + '</b><span>' + l + ' / ' + u.max + '</span><span>' + u.desc + ': <b>' + upgradeValue(k, l) + '</b>' +
+          (max ? ' (최대)' : ' \u2192 <b style="color:#9f9">' + upgradeValue(k, l + 1) + '</b>') + '</span>' +
+          (max ? '<span class="note">최대</span>' : '<button class="mb small" data-act="upg" data-arg="' + k + '"' + (save.crystals < u.cost[l] ? ' disabled' : '') + '>구매: ' + u.cost[l] + ' ' + CRY + '</button>') + '</div>';
+      }).join('') + back;
+  } else if (metaScreen === 'result' && lastResult) {
+    const r = lastResult, w = r.rw;
+    h = '<h2 style="color:' + (r.win ? '#ffd24a' : '#ff8866') + '">' + (r.win ? '승리' : '패배') + ' \u00b7 티어 ' + r.tier + '</h2>' +
+      '<div class="sub">시간 ' + Math.floor(r.time / 60) + ':' + String(Math.floor(r.time % 60)).padStart(2, '0') + ', 적 통 피해 ' + pct(r.progress) + '.</div>' + top +
+      '<h3>크리스탈 +' + w.crystals + ' ' + CRY + '</h3><div class="note">(기본 ' + w.base + ' + 시간 ' + w.timePart + ' + 통 피해 ' + w.prog +
+        (w.winPart ? ' + 승리 ' + w.winPart : '') + ') x' + w.mult + ' 티어 보너스</div>' +
+      (r.unlocked ? '<h3 style="color:#9f9">티어 ' + r.unlocked + ' 열림!</h3>' : '') +
+      '<h3>영웅 뽑기</h3><div class="grid3">' + r.pulls.map(p => {
+        const ch = CHARS[p.c];
+        const tag = p.kind === 'new' ? '<span style="color:#9f9">신규!</span>' + (save.deck.includes(p.c) ? ' (덱에 추가됨)' : '')
+          : p.kind === 'bt' ? '돌파 ' + p.bt + (p.unlock ? ' <span style="color:#ff9e5e">패시브 강화!</span>' : '')
+          : '최대 돌파: +' + BT_MAXED_REFUND + ' ' + CRY;
+        return '<div class="cc pull"><div class="nm" style="color:' + ch.color + '">' + HERO_TYPES[ch.type].letter + ' ' + ch.name + '</div><div class="tag">' + tag + '</div>' +
+          '<div class="ps">' + passiveText(p.c, btRank(charBt(p.c))) + '</div></div>';
+      }).join('') + '</div><div style="margin-top:14px">' +
+      '<button class="mb" data-act="tier" data-arg="' + r.tier + '">티어 ' + r.tier + ' 다시 하기</button>' +
+      (r.win && r.tier < TIER_MAX && r.tier + 1 <= save.maxTier ? '<button class="mb" data-act="tier" data-arg="' + (r.tier + 1) + '">다음: 티어 ' + (r.tier + 1) + '</button>' : '') +
+      '<button class="mb" data-act="collection">컬렉션</button><button class="mb" data-act="menu">메뉴</button></div>';
+  }
+  metaBox.innerHTML = h;
+}
+function showMeta(scr) { metaScreen = scr; if (scr !== 'menu') confirmReset = false; renderMeta(); }
+function startRun(t) {
+  if (t < 1 || t > save.maxTier || !save.deck.length) return false;
+  runTier = t; reset(); paused = false; confirmRetreat = false;
+  renderDeckRow(); showMeta(null);
+  return true;
+}
+function metaAction(act, arg) {
+  if (act === 'menu' || act === 'tiers' || act === 'collection' || act === 'deck' || act === 'upgrades') { if (act !== 'menu') confirmReset = false; showMeta(act); return; }
+  if (act === 'tier') { startRun(+arg); return; }
+  if (act === 'lvl') levelUp(arg);
+  else if (act === 'upg') buyUpgrade(arg);
+  else if (act === 'toggle') toggleDeck(arg);
+  else if (act === 'reset') {
+    if (!confirmReset) confirmReset = true;
+    else { confirmReset = false; save = freshSave(); writeSave(); notify('저장이 초기화되었습니다'); }
+  }
+  renderMeta();
+}
+metaBox.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (b && !b.disabled) { metaAction(b.dataset.act, b.dataset.arg); return; }
+  const c = e.target.closest('.cc.click');
+  if (c && metaScreen === 'deck') metaAction('toggle', c.dataset.c);
+});
+// deck characters in the battle HUD
+function renderDeckRow() {
+  document.getElementById('tierv').textContent = '티어 ' + runTier + (save.cleared.includes(runTier) ? ' \u2714' : '');
+  document.getElementById('deckrow').innerHTML = save.deck.map(c => '<span class="dchip" title="' + CHARS[c].name + ': ' + passiveText(c, btRank(charBt(c))) +
+    '"><b style="color:' + CHARS[c].color + '">' + HERO_TYPES[CHARS[c].type].letter + '</b> ' + CHARS[c].name + ' <span style="color:#889">Lv' + charLvl(c) +
+    (charBt(c) ? ' BT' + charBt(c) : '') + '</span></span>').join('');
+}
+const retreatEl = document.getElementById('retreat');
+const stanceEl = document.getElementById('stance');
+stanceEl.addEventListener('click', e => { e.currentTarget.blur(); if (!gameOver && !metaScreen) setStance(); });
+retreatEl.addEventListener('click', e => {
+  e.currentTarget.blur();
+  if (gameOver || metaScreen) return;
+  if (!confirmRetreat) { confirmRetreat = true; retreatEl.textContent = '한 번 더 누르면 후퇴'; return; }
+  retreat();
+});
+function retreat() { confirmRetreat = false; gameOver = 'lose'; endRun(false); }
+
+// ---------------- main loop ----------------
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  rt += dt; shakeT = Math.max(0, shakeT - dt); flashT = Math.max(0, flashT - dt); msgT = Math.max(0, msgT - dt);
+  for (let i = 0; i < speed; i++) if (!paused && !gameOver && !metaScreen) update(dt); // 2x = two normal steps per frame
+  if (gameOver && resultAt !== null && rt >= resultAt && !metaScreen) { resultAt = null; showMeta('result'); }
+  draw();
+  updateHud();
+  requestAnimationFrame(frame);
+}
+
+// Headless self-test: open index.html#autotest (or #autotest=SEED) to simulate ~3.5 minutes and print a summary in the title.
+const autotest = /^#autotest(=(\d+))?$/.exec(location.hash);
+if (autotest) { // seeded random so the run is reproducible
+  let seed = +(autotest[2] || 1);
+  Math.random = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+}
+
+if (autotest) { storageOk = false; save = freshSave(); startStance = 'off'; } // the self-test never touches the real save; old checks run without work
+else loadSave();
+reset();
+renderDeckRow();
+
+if (autotest) {
+  const out = [];
+  for (let i = 0; i < 300; i++) update(0.1);
+  out.push('t30 units=' + units.length + ' maxPower=' + Math.max(0, ...units.filter(u => !u.isHero).map(u => u.power)));
+  // --- heroes: buy, three-hero merge, one skill ---
+  out.push('gold=' + gold);
+  if (gold < HERO_COST * 4) { out.push('topup'); gold = HERO_COST * 4; }
+  shop = ['archer', 'archer', 'archer', 'mage', 'spear'];
+  const a1 = buyHero(0), a2 = buyHero(1), a3 = buyHero(2);
+  const archers = units.filter(u => u.isHero && u.side === PLAYER && u.type === 'archer');
+  out.push('bought=' + [a1, a2, a3].filter(Boolean).length + ' archers=' + archers.map(a => a.star + '*@' + a.x + ',' + a.y).join(';') +
+           ' gold=' + gold);
+  const mage = buyHero(3);
+  // dummy enemy soldier two tiles from the mage to blast
+  const dummy = { id: nextId++, side: ENEMY, power: 5, hp: 5 * HP_PER_POWER, x: mage.x + 2, y: mage.y, moving: null, atkCd: 9, home: 2, mode: 'hold', order: { x: mage.x + 2, y: mage.y } };
+  units.push(dummy);
+  const hp0 = dummy.hp, gold0 = gold;
+  const cast = castSkill(mage, dummy.x, dummy.y);
+  out.push('mageBlast=' + cast + ' dummyHp=' + hp0 + '->' + Math.max(0, dummy.hp) + ' killGold=' + (gold - gold0) + ' cd=' + mage.skillCd);
+  const arc = archers.find(a => a.hp > 0);
+  out.push('archerQ=' + castSkill(arc) + ' shots=' + arc.doubleShots);
+  // spear taunt + knight dash on fresh dummies (free heroes, gold untouched)
+  const sp = makeHero(PLAYER, 'spear', 1, 4, 6), kn = makeHero(PLAYER, 'knight', 1, 4, 8);
+  const d2 = { ...dummy, id: nextId++, hp: 30, x: 6, y: 6, mode: 'march', order: null }, d3 = { ...dummy, id: nextId++, hp: 30, x: 8, y: 8, order: { x: 8, y: 8 } };
+  units.push(d2, d3);
+  out.push('taunt=' + castSkill(sp) + ' tauntT=' + d2.tauntT + ' goal=' + (goalOf(d2) === sp ? 'spear' : 'other'));
+  const dash = castSkill(kn, 9, 8);
+  out.push('dash=' + dash + ' knight@' + kn.x + ',' + kn.y + ' d3@' + d3.x + ',' + d3.y + ' hp=' + d3.hp);
+  aiming = mage; mouseTile = { x: 5, y: 5 }; draw(); aiming = kn; draw(); aiming = null;
+  // --- items: enemy hero drop, pickup, equip, combine ---
+  const eh = makeHero(ENEMY, 'spear', 1, 6, 1);
+  dealDamage(kn, eh, 999);
+  const dropOk = drops.length === 1 && drops[0].x === 6 && drops[0].y === 1;
+  drops[0].item = 'sword';
+  const bench0 = bench.length;
+  kn.x = 6; kn.y = 1; pickupDrops();
+  out.push('heroDrop=' + dropOk + ' pickup=' + (drops.length === 0 && bench.length === bench0 + 1) + ' bench=' + bench.join(','));
+  const dmg0 = heroDmg(kn), hpMax0 = heroMaxHp(kn);
+  const eq1 = equipFromBench(kn, bench.indexOf('sword'));
+  out.push('equip=' + eq1 + ' dmg=' + dmg0 + '->' + heroDmg(kn));
+  bench.push('bow');
+  const eq2 = equipFromBench(kn, bench.indexOf('bow'));
+  out.push('combine=' + eq2 + ' items=' + kn.items.join(',') + ' atk=' + heroAtk(kn).toFixed(2));
+  // Rapid Blade: hits 3 on a dummy, third one strikes twice
+  const d4 = { ...dummy, id: nextId++, hp: 999, x: 7, y: 1, order: { x: 7, y: 1 } }; units.push(d4);
+  kn.hits = 0; for (let i = 0; i < 3; i++) attack(kn, d4);
+  out.push('rapidDmg=' + (999 - d4.hp).toFixed(1) + ' expect=' + (heroDmg(kn) * 4).toFixed(1));
+  // more combines on a fresh hero: plate + plate -> Bulwark, staff, staff -> Archmage Orb; slots full refuses
+  bench.push('plate', 'plate', 'staff', 'staff', 'sword', 'bow');
+  for (let i = 0; i < 4; i++) equipFromBench(sp, 0);
+  const sp1 = equipFromBench(sp, 0), sp2 = equipFromBench(sp, 0); // sword (3rd slot), bow combines with the sword
+  out.push('spear items=' + sp.items.join(',') + ' sp1=' + sp1 + ' sp2=' + sp2 + ' hp=' + sp.hp + '/' + heroMaxHp(sp) + ' cd=' + heroSkillCd(sp).toFixed(1));
+  bench.push('plate');
+  out.push('full=' + equipFromBench(sp, bench.length - 1) + ' bench=' + bench.length);
+  bench.pop();
+  // --- unequip: finished item back to the bench as it is, onto another hero; HP follows max HP; full bench refuses ---
+  const benchU = bench.length, spMax0 = heroMaxHp(sp);
+  const unB = unequipItem(sp, sp.items.indexOf('bulwark'));
+  const unOk = unB === 'bulwark' && bench[bench.length - 1] === 'bulwark' && bench.length === benchU + 1 && !sp.items.includes('bulwark');
+  const hpOk = sp.hp <= heroMaxHp(sp) + 1e-9 && heroMaxHp(sp) < spMax0;
+  const uh = makeHero(PLAYER, 'archer', 1, 3, 9);
+  const reEq = equipFromBench(uh, bench.indexOf('bulwark'));
+  const unR = unequipItem(kn, kn.items.indexOf('rapid'));
+  const knEmpty = kn.items.length === 0 && bench.includes('rapid');
+  while (bench.length < BENCH_SIZE) bench.push('sword');
+  const spItems = sp.items.join(',');
+  const unFull = unequipItem(sp, 0);
+  out.push('unequip=' + unB + ' ok=' + unOk + ' hpOk=' + hpOk + ' regive=' + reEq + '>' + uh.items.join(',') + ' knight=' + unR + ' empty=' + knEmpty +
+           ' fullBench=' + unFull + ' kept=' + (sp.items.join(',') === spItems) + ' msg=' + msgText);
+  // --- selection: Tab cycle, group move to distinct tiles next to the target, box select ---
+  const t1 = cycleHero(1), t2 = cycleHero(1);
+  const grp = [sp, kn, uh];
+  orderGroup(grp, 10, 12);
+  const gTiles = grp.map(h => h.order.x + ',' + h.order.y);
+  const gOk = new Set(gTiles).size === 3 && grp.every(h => cheb(h.order.x, h.order.y, 10, 12) <= 1) && grp.some(h => h.order.x === 10 && h.order.y === 12);
+  const bx0 = Math.min(sp.x, kn.x), bx1 = Math.max(sp.x, kn.x), by0 = Math.min(sp.y, kn.y), by1 = Math.max(sp.y, kn.y);
+  const boxIn = playerHeroes().filter(h => h.x >= bx0 && h.x <= bx1 && h.y >= by0 && h.y <= by1).length;
+  const boxed = boxSelect(cx(bx1) + 5, cx(by1) + 5, cx(bx0) - 5, cx(by0) - 5).length === boxIn && boxIn >= 2 ? 'ok' : 'bad';
+  out.push('tab=' + (t1 !== t2 && t1 && t2 ? 'ok' : 'bad') + ' group=' + gOk + '@' + gTiles.join(';') + ' boxed=' + boxed + '/' + boxIn + ' groupSel=' + (group ? group.length : 0));
+  mouseTile = { x: 12, y: 6, px: cx(12), py: cx(6) }; draw(); updateHud(); group = null; selected = null; mouseTile = null;
+  uh.hp = 0; units = units.filter(u => u.hp > 0); bench = [];
+  // --- stranded drop: lies still for DROP_DRIFT_DELAY s, then drifts to the nearest friendly vat and is picked up there ---
+  const dropsKeep = drops; drops = [];
+  addDrop(9, 3, 'bow'); const dd = drops[0];
+  for (let i = 0; i < Math.round((DROP_DRIFT_DELAY - 0.5) / 0.1); i++) updateDrops(0.1);
+  const still = dd.fx === 9 && dd.fy === 3;
+  for (let i = 0; i < 20; i++) updateDrops(0.1);
+  const moved = dd.fx < 9 && Math.abs(dd.fy - 3) < 1e-9;
+  let driftT = 0; while (drops.length && driftT < 60) { updateDrops(0.1); driftT += 0.1; }
+  const homeOk = drops.length === 0 && bench.length === 1 && bench[0] === 'bow';
+  // full bench: it waits at the vat
+  bench = []; while (bench.length < BENCH_SIZE) bench.push('plate');
+  addDrop(2, 3, 'staff'); for (let i = 0; i < 120; i++) updateDrops(0.1);
+  const waits = drops.length === 1 && drops[0].home === true;
+  out.push('drift still=' + still + ' moved=' + moved + ' home=' + homeOk + ' after=' + driftT.toFixed(1) + 's fullWaits=' + waits);
+  drops = dropsKeep; bench = [];
+  // Barracks Banner next to the top barracks: +1 spawn power there
+  const bh = makeHero(PLAYER, 'mage', 1, 2, 4); giveItem(bh, 'staff'); giveItem(bh, 'plate');
+  spawn(barracks[0]); const bannerPow = units[units.length - 1].power; units.pop();
+  spawn(barracks[1]); const plainPow = units[units.length - 1].power; units.pop();
+  out.push('banner=' + bh.items.join(',') + ' pow=' + bannerPow + '/' + plainPow);
+  // dead hero returns items to the ground
+  dealDamage(eh, bh, 999);
+  out.push('deathDrops=' + drops.map(d => d.item).join(',')); drops = [];
+  // flag choice: dragging the bottom flag moves hero arrivals there
+  heroBarracks = 1; gold += HERO_COST; shop[0] = 'knight';
+  const bk = buyHero(0);
+  out.push('heroAtBottom=' + (bk && bk.y >= 8) + '@' + (bk && bk.x + ',' + bk.y));
+  heroBarracks = 0;
+  draw(); updateHud();
+  for (const u of [d2, d3, d4, sp, kn, bk]) if (u) u.hp = 0; units = units.filter(u => u.hp > 0); bench = [];
+  editTerrain(12, 6, -1); out.push('terrain=' + heights[6][12] + ' cd=' + terrainCd);
+  const mine = units.filter(u => u.side === PLAYER && u.home === 0).pop(); // freshest soldier of the top barracks
+  // park one soldier on the top rally flag: later soldiers rally there and merge into it
+  if (mine) { selected = mine; mine.mode = 'hold'; mine.order = { ...barracks[0].flag }; }
+  // territory income brings enemy heroes sooner (around 28 s instead of 40 s): clear them and restart the timer so an
+  // early raid on the flag does not decide this rally-merge check
+  for (const u of units) if (u.isHero && u.side === ENEMY) u.hp = 0;
+  units = units.filter(u => u.hp > 0); enemyHeroT = 0;
+  // from here the test player spends gold like a simple player: buy the first card, reroll an empty shop
+  // and puts bench items on its first hero
+  let picked = 0, combined = 0;
+  const spend = () => {
+    const i = shop.findIndex(Boolean); if (i < 0) reroll(); else if (gold >= HERO_COST) buyHero(i);
+    const h = units.find(u => u.isHero && u.side === PLAYER && u.items.length < HERO_ITEM_SLOTS);
+    if (h && bench.length) { picked++; const r = equipFromBench(h, 0); if (r && !isComponent(r)) combined++; }
+  };
+  for (let i = 0; i < 300; i++) { update(0.1); spend(); }
+  out.push('heldPower=' + (selected ? selected.power : 'dead'));
+  if (selected) selected.order = { x: 21, y: 3 }; // send the blob next to an enemy barracks
+  for (let i = 0; i < 1500 && !gameOver; i++) { update(0.1); spend(); }
+  out.push('t=' + time.toFixed(0) + ' over=' + gameOver + ' barracksHp=' + barracks.map(b => Math.max(0, b.hp)).join('/'));
+  const hs = units.filter(u => u.isHero);
+  out.push('heroes P=' + hs.filter(h => h.side === PLAYER).map(h => HERO_TYPES[h.type].letter + h.star).join(',') +
+           ' E=' + hs.filter(h => h.side === ENEMY).map(h => HERO_TYPES[h.type].letter + h.star).join(',') + ' gold=' + gold);
+  const fh = sd => fieldN[sd] + '/' + houses.filter(h => h.side === sd).length;
+  out.push('farmInSim fields/houses P=' + fh(PLAYER) + ' E=' + fh(ENEMY) + ' income P/E=' + incomeOf(PLAYER) + '/' + incomeOf(ENEMY));
+  out.push('itemsEquipped=' + picked + ' combined=' + combined + ' bench=' + bench.length + ' drops=' + drops.length);
+  draw(); updateHud();
+  // ==================== meta layer ====================
+  // passives on dummies (fresh heroes far from everything, rank 0 / level 1)
+  units = units.filter(u => !u.isHero); selected = null; group = null; aiming = null;
+  const pdummy = (x, y, hp) => { const d = { id: nextId++, side: ENEMY, power: 50, hp: hp || 150, x, y, moving: null, atkCd: 9, home: 2, mode: 'hold', order: { x, y } }; units.push(d); return d; };
+  const fire = makeHero(PLAYER, 'spear_fire', 1, 12, 0), fd = pdummy(13, 0);
+  attack(fire, fd); const fHp = fd.hp; for (let i = 0; i < 10; i++) updateUnit(fd, 0.1);
+  const burnOk = fd.burnT > 0 && fd.hp < fHp;
+  const frost = makeHero(PLAYER, 'spear_frost', 1, 12, 2), sd = pdummy(13, 2); attack(frost, sd);
+  const stone = makeHero(PLAYER, 'spear_stone', 1, 15, 0), sHp = stone.hp; dealDamage(fd, stone, 10);
+  const blood = makeHero(PLAYER, 'mage_blood', 1, 15, 2); blood.hp = 5; attack(blood, pdummy(16, 2));
+  const iron = makeHero(PLAYER, 'knight_iron', 1, 18, 0), id4 = pdummy(19, 0); iron.hits = 0; for (let i = 0; i < 4; i++) attack(iron, id4);
+  const wind = makeHero(PLAYER, 'archer_wind', 1, 18, 2), wt = pdummy(19, 2), wb = pdummy(20, 2); attack(wind, wt);
+  out.push('passives burn=' + burnOk + ' slow=' + sd.slowAmt + ' armor=' + (sHp - stone.hp) + '/10 lifesteal=' + (blood.hp > 5) +
+           ' stun=' + (id4.stunT > 0) + ' pierce=' + (wb.hp < 150));
+  for (const u of units) if (u.isHero || u.power === 50) u.hp = 0; units = units.filter(u => u.hp > 0);
+  // merge needs three of the same character: three different archers do not merge, three Storm Archers do
+  save.owned.archer_storm = save.owned.archer_storm || { lvl: 1, bt: 0 }; save.owned.archer_shadow = save.owned.archer_shadow || { lvl: 1, bt: 0 };
+  const mx = [makeHero(PLAYER, 'archer_wind', 1, 12, 0), makeHero(PLAYER, 'archer_storm', 1, 13, 0), makeHero(PLAYER, 'archer_shadow', 1, 14, 0)];
+  mergeHeroes(); const mixedStars = mx.map(h => h.star + (h.hp > 0 ? '' : 'x')).join('');
+  const sm = [makeHero(PLAYER, 'archer_storm', 1, 12, 2), makeHero(PLAYER, 'archer_storm', 1, 13, 2), makeHero(PLAYER, 'archer_storm', 1, 14, 2)];
+  mergeHeroes(); const sameStar = Math.max(...sm.filter(h => h.hp > 0).map(h => h.star));
+  out.push('mergeMixed=' + mixedStars + ' mergeSame=' + sameStar + '\u2605');
+  for (const u of units) if (u.isHero) u.hp = 0; units = units.filter(u => u.hp > 0);
+  save = freshSave(); // meta checks start from a fresh save
+  // 1) run end with rewards (the scripted run is cut short by a retreat if it has not ended)
+  const c0 = save.crystals;
+  const res = gameOver ? endRun(gameOver === 'win') : (retreat(), lastResult);
+  out.push('runEnd win=' + res.win + ' progress=' + pct(res.progress) + ' crystals=' + c0 + '->' + save.crystals + ' (' + res.rw.crystals + ' + refunds)' +
+           ' pulls=' + res.pulls.map(p => CHARS[p.c].name + ':' + p.kind).join(',') + ' runs=' + save.runs + ' again=' + (endRun(false) === res));
+  // 2) a pull of an owned character: duplicate -> breakthrough; BT 1 unlocks passive rank 1
+  save.owned.spear_fire.bt = 0;
+  const bt0 = charBt('spear_fire'), v0 = passiveVal(makeHero(PLAYER, 'spear_fire', 1, 12, 0));
+  const pr = pullChar('spear_fire'), v1 = passiveVal(makeHero(PLAYER, 'spear_fire', 1, 12, 2));
+  save.owned.spear_fire.bt = BT_MAX; const cMax = save.crystals, prMax = pullChar('spear_fire');
+  out.push('dupPull=' + pr.kind + ' bt=' + bt0 + '->' + pr.bt + ' unlock=' + pr.unlock + ' passive=' + v0 + '->' + v1 +
+           ' atBT5=' + prMax.kind + ' +' + (save.crystals - cMax));
+  save.owned.spear_fire.bt = pr.bt;
+  // 3) level up with crystals: +4% HP and damage; max level 1-star stays well under a level 1 2-star
+  save.crystals += 2000;
+  const hA = makeHero(PLAYER, 'archer_wind', 1, 12, 4), cl = save.crystals;
+  const lv = levelUp('archer_wind'), lvNow = charLvl('archer_wind'), hB = makeHero(PLAYER, 'archer_wind', 1, 13, 4);
+  const poor = (() => { const keep = save.crystals; save.crystals = 0; const r = levelUp('archer_wind'); save.crystals = keep; return r; })();
+  save.owned.archer_wind.lvl = LEVEL_MAX; const h10 = makeHero(PLAYER, 'archer_wind', 1, 14, 4);
+  save.owned.archer_wind.lvl = 1; const h2s = makeHero(PLAYER, 'archer_wind', 2, 15, 4);
+  out.push('levelUp=' + lv + ' lvl=' + lvNow + ' cost=' + (cl - save.crystals) + ' hp=' + fmt(heroMaxHp(hA)) + '->' + fmt(heroMaxHp(hB)) +
+           ' poorRefused=' + !poor + ' lv10x1\u2605=' + fmt(heroMaxHp(h10)) + '/' + fmt(heroDmg(h10)) + ' lv1x2\u2605=' + fmt(heroMaxHp(h2s)) + '/' + fmt(heroDmg(h2s)));
+  save.owned.archer_wind.lvl = 2;
+  for (const u of units) if (u.isHero) u.hp = 0; units = units.filter(u => u.hp > 0);
+  // 4) deck: a new character joins the deck while a slot is free; swap one out; the shop only offers deck characters
+  const slots4 = deckSlots(), np = pullChar('archer_storm'), slots5 = deckSlots();
+  const inDeck = save.deck.includes('archer_storm');
+  const outOk = toggleDeck('mage_blood'), inAgain = toggleDeck('mage_blood'), extra = toggleDeck(CHAR_KEYS.find(c => !save.owned[c])); // any character not owned (the run's pulls vary by seed)
+  for (const c of save.deck.slice()) if (c !== 'archer_storm') toggleDeck(c); // shrink the deck to one character...
+  const lastOne = toggleDeck('archer_storm');                                    // ...which cannot be removed
+  toggleDeck('spear_fire');
+  let shopOk = true; for (let i = 0; i < 50; i++) { rollShop(); if (shop.some(c => !save.deck.includes(c))) shopOk = false; }
+  out.push('deck pull=' + np.kind + ' slots=' + slots4 + '->' + slots5 + ' autoAdd=' + inDeck + ' out=' + outOk + ' in=' + inAgain +
+           ' notOwned=' + extra + ' keepLast=' + !lastOne + ' deck=' + save.deck.join(',') + ' shopOnlyDeck=' + shopOk);
+  // 5) upgrades: shown current -> next, applied to the next run
+  const upTxt = upgradeValue('spawn', 0) + '->' + upgradeValue('spawn', 1);
+  const ups = [buyUpgrade('power'), buyUpgrade('spawn'), buyUpgrade('vat'), buyUpgrade('vat')];
+  // 6) tier: win tier 1 -> tier 2 unlocks; tier 3 stays locked; tier 2 enemy vats are faster
+  const locked3 = startRun(3);
+  startRun(1);
+  const pv = barracks[0];
+  out.push('upgrades ' + ups.join(',') + ' ' + upTxt + ' vat power=' + pv.power + ' every=' + pv.interval.toFixed(1) + 's hp=' + pv.maxHp);
+  for (const b of barracks) if (b.side === ENEMY) b.hp = 0;
+  update(0.1);
+  const winRes = lastResult, winOver = gameOver;
+  const tier2 = startRun(2), eInt = barracks[2].interval, eHero = tierHeroInterval(2);
+  out.push('tierWin over=' + winOver + ' res=' + winRes.win + ' unlocked=' + winRes.unlocked + ' maxTier=' + save.maxTier + ' start3=' + locked3 + ' start2=' + tier2 +
+           ' t2 vats=' + eInt.toFixed(2) + 's hero=' + eHero.toFixed(1) + 's t10 vats=' + tierSpawn(10).toFixed(2) + 's star2/3=' + pct(tierStar2(10)) + '/' + pct(tierStar3(10)) +
+           ' cryMult=' + tierCrystalMult(10));
+  // tier 10 enemy heroes: count stars over many spawns
+  runTier = 10; reset(); const st = [0, 0, 0, 0];
+  for (let i = 0; i < 40; i++) { enemyHeroT = tierHeroInterval(10); update(0.01); const e = units.filter(u => u.isHero && u.side === ENEMY).pop(); if (e) { st[e.star]++; e.hp = 0; } units = units.filter(u => u.hp > 0); }
+  out.push('t10 enemyStars 1/2/3=' + st.slice(1).join('/'));
+  // 7) save: JSON round trip, broken data is repaired, storage blocked does not throw
+  const rt1 = JSON.stringify(sanitizeSave(JSON.parse(JSON.stringify(save)))) === JSON.stringify(save);
+  const junk = sanitizeSave({ crystals: 'x', owned: { nope: {}, mage_sun: { lvl: 99, bt: -3 } }, deck: ['nope', 'mage_sun', 'mage_sun'], maxTier: 50 });
+  writeSave();
+  out.push('save roundTrip=' + rt1 + ' junk=' + junk.crystals + ',' + junk.owned.mage_sun.lvl + ',' + junk.owned.mage_sun.bt + ',' + junk.deck.join('+') + ',' + junk.maxTier);
+  // 8) every meta screen renders
+  lastResult = res;
+  for (const scr of ['menu', 'tiers', 'collection', 'deck', 'upgrades', 'result']) showMeta(scr);
+  const scrOk = metaBox.innerHTML.includes('영웅 뽑기');
+  showMeta('deck'); metaBox.querySelector('.cc.click').click(); showMeta(null);
+  runTier = 1; reset(); renderDeckRow();
+  out.push('screens=' + scrOk + ' hudDeck=' + document.getElementById('deckrow').children.length + ' tierHud=' + document.getElementById('tierv').textContent);
+  draw(); updateHud();
+  // ==================== territory ====================
+  runTier = 1; reset(); for (const b of barracks) b.spawnT = 999; // no spawns while we set things up
+  const tslime = (side, x, y, power) => { const u = { id: nextId++, side, power: power || 1, hp: (power || 1) * HP_PER_POWER, x, y, moving: null, atkCd: 9, home: side === PLAYER ? 0 : 2, mode: 'hold', order: { x, y } }; units.push(u); return u; };
+  // 1) start: each vat's 3x3 is its side's, the rest is unowned
+  const start = terr.slice(), startOk = ownerAt(1, 3) === PLAYER && ownerAt(22, 11) === ENEMY && ownerAt(12, 0) === -1;
+  // 2) stepping on an unowned tile claims it (and flashes)
+  const st1 = tslime(PLAYER, 12, 0); update(0.1);
+  const stepOk = ownerAt(12, 0) === PLAYER && time - capAt[12] < CAPTURE_FLASH;
+  // 3) walking through an enemy tile flips it: a slime walks 11,1 -> 14,1 over enemy tiles
+  for (let x = 11; x <= 14; x++) owner[1 * COLS + x] = ENEMY;
+  const walker = tslime(PLAYER, 11, 1); walker.order = { x: 14, y: 1 };
+  for (let i = 0; i < 30; i++) update(0.1);
+  const walkOk = [11, 12, 13, 14].every(x => ownerAt(x, 1) === PLAYER) && walker.x === 14;
+  // a tile with both sides on it does not change hands
+  owner[5 * COLS + 12] = ENEMY; const bothA = tslime(PLAYER, 12, 5), bothB = tslime(ENEMY, 12, 5); update(0.1);
+  const bothOk = ownerAt(12, 5) === ENEMY;
+  for (const u of [st1, walker, bothA, bothB]) u.hp = 0; units = units.filter(u => u.hp > 0);
+  // 4) income rises with territory: gold over 10 s with the start land vs with 4 more rows
+  const goldOver10 = () => { const g = gold; for (let i = 0; i < 100; i++) update(0.1); return gold - g; };
+  const inc0 = incomeOf(PLAYER), g0 = goldOver10();
+  for (let y = 6; y < 10; y++) for (let x = 3; x < 21; x++) owner[y * COLS + x] = PLAYER;
+  countTerritory(); const inc1 = incomeOf(PLAYER), g1 = goldOver10();
+  const eInc0 = incomeOf(ENEMY), eh0 = enemyHeroT;
+  for (let y = 6; y < 10; y++) for (let x = 3; x < 21; x++) owner[y * COLS + x] = ENEMY;
+  countTerritory(); const eInc1 = incomeOf(ENEMY); update(GOLD_INTERVAL);
+  const eHeroFaster = enemyHeroT - eh0 > GOLD_INTERVAL; // the extra enemy gold pushed its hero timer on
+  out.push('territory start=' + start.join('/') + ' startOk=' + startOk + ' step=' + stepOk + ' walkFlip=' + walkOk + ' bothStay=' + bothOk +
+           ' income=' + inc0 + '->' + inc1 + '/' + GOLD_INTERVAL + 's gold10s=' + g0 + '->' + g1 + ' enemyIncome=' + eInc0 + '->' + eInc1 + ' enemyHeroSooner=' + eHeroFaster);
+  // 5) vat flip: 6 weak but sturdy player slimes on the top enemy vat's ground block its spawns, then capture it after VAT_CAPTURE_TIME s
+  runTier = 1; reset(); for (const b of barracks) b.spawnT = 999;
+  const ev = barracks[2];
+  const sq = [[21, 2], [21, 3], [21, 4], [22, 2], [22, 4], [23, 2]].map(([x, y]) => { const u = tslime(PLAYER, x, y, 1); u.hp = 999; return u; });
+  update(0.1);
+  const blockedOk = ev.blocked && ev.side === ENEMY;
+  ev.spawnT = 0.05; const n0 = units.length; update(0.1); const noSpawn = units.length === n0; // blocked: oozes back a tile instead of spawning
+  let flipT = 0.2; while (ev.side === ENEMY && flipT < 6) { update(0.1); flipT += 0.1; }
+  const flipOk = ev.side === PLAYER && ev.alive && groundShare(ev) === 1 && !ev.blocked && !!ev.flag;
+  for (const u of sq) u.hp = 0; units = units.filter(u => u.hp > 0);
+  ev.spawnT = 0.05; update(0.1); const spawned = units.some(u => !u.isHero && u.side === PLAYER && u.home === ev.id);
+  // an empty blocked vat oozes back: enemy vat whose ground is all ours, nobody around
+  const ev2 = barracks[3]; forGround(ev2, 1, (x, y) => { owner[y * COLS + x] = PLAYER; }); update(0.1);
+  let oozes = 0; for (let i = 0; i < 6; i++) { ev2.spawnT = 0.05; update(0.1); oozes++; if (!ev2.blocked) break; }
+  out.push('vatFlip blocked=' + blockedOk + ' noSpawn=' + noSpawn + ' flip=' + flipOk + ' after=' + flipT.toFixed(1) + 's spawnsForUs=' + spawned +
+           ' oozeBack=' + !ev2.blocked + ' in=' + oozes + ' spawns');
+  // 6) territory win: hold 70% for 10 s (not 9 s); and the enemy can win the same way
+  runTier = 1; reset(); for (const b of barracks) b.spawnT = 999;
+  owner.fill(PLAYER); for (const b of barracks) if (b.side === ENEMY) forGround(b, 1, (x, y) => { owner[y * COLS + x] = ENEMY; });
+  countTerritory(); const share = territoryShare(PLAYER);
+  for (let i = 0; i < 90; i++) update(0.1);
+  const notYet = !gameOver;
+  for (let i = 0; i < 15 && !gameOver; i++) update(0.1);
+  const twin = gameOver + '/' + overBy + '@' + time.toFixed(1) + 's';
+  const rewarded = lastResult && lastResult.win === true;
+  runTier = 1; reset(); for (const b of barracks) b.spawnT = 999;
+  owner.fill(ENEMY); for (const b of barracks) if (b.side === PLAYER) forGround(b, 1, (x, y) => { owner[y * COLS + x] = PLAYER; });
+  countTerritory(); for (let i = 0; i < 105 && !gameOver; i++) update(0.1);
+  out.push('territoryWin share=' + pct(share) + ' notAt9s=' + notYet + ' over=' + twin + ' rewarded=' + rewarded + ' enemyHold=' + gameOver + '/' + overBy);
+  draw(); updateHud();
+  // ==================== farming and building (개척) ====================
+  const steps = (sec) => { for (let i = 0; i < Math.round(sec / 0.1); i++) update(0.1); };
+  const own = (side, x0, y0, x1, y1) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) owner[y * COLS + x] = side; countTerritory(); };
+  const clearUnits = () => { units = []; selected = null; };
+  runTier = 1; reset(); for (const b of barracks) b.spawnT = 999;
+  enemyHeroT = -9999; // no enemy heroes wandering into the checks
+  own(PLAYER, 4, 4, 9, 9);
+  // 1) no workers (self-test 'off'): a held slime on its own plain land does nothing
+  const w1 = tslime(PLAYER, 5, 5, 2);
+  steps(4);
+  const offOk = stance === 'off' && tileKind[5 * COLS + 5] === PLAIN && tillP[5 * COLS + 5] === 0 && w1.hp === 6 && w1.power === 2;
+  // 2) everyone works ('all', so the check does not depend on which ids are workers): it tills its tile into a field in TILL_TIME s, paying TILL_TIME x TILL_HP_PER_SEC HP; power follows HP down
+  setStance('all'); const tillHp0 = w1.hp;
+  let tillT = 0; while (tileKind[5 * COLS + 5] !== FIELD && tillT < 10) { update(0.1); tillT += 0.1; }
+  const tillOk = tileKind[5 * COLS + 5] === FIELD && Math.abs(tillHp0 - w1.hp - TILL_TIME * TILL_HP_PER_SEC) < 0.11 && w1.power === Math.ceil(w1.hp / HP_PER_POWER - 1e-9);
+  const tillTxt = 'till=' + tillOk + '@' + tillT.toFixed(1) + 's hp=' + tillHp0 + '->' + fmt(w1.hp) + ' power=2->' + w1.power + ' fields=' + fieldN[PLAYER];
+  // the held slime stays put on its field (nothing left to do there); toggling back to 전투 stops work at once
+  const w2 = tslime(PLAYER, 7, 5, 1); update(0.3); const w2Working = w2.work === 'till';
+  setStance('off'); const p7 = tillP[5 * COLS + 7]; steps(1);
+  const stanceStop = w2.work === null && tillP[5 * COLS + 7] === p7 && Math.abs(w2.hp - (3 - 0.3 * TILL_HP_PER_SEC)) < 1e-6;
+  setStance('all');
+  // 3) field income: 5 fields = +1 gold per GOLD_INTERVAL on top of land; gold floats off a field
+  clearUnits();
+  for (const [x, y] of [[4, 4], [5, 4], [6, 4], [4, 5]]) { tileKind[y * COLS + x] = FIELD; fieldAt[y * COLS + x] = time; }
+  countTerritory();
+  const fp = incomeParts(PLAYER), fg = (() => { const g = gold; steps(10); return gold - g; })();
+  const coinFx = effects.some(e => e.text === '+' + fp.field && e.color === '#ffd24a');
+  const incomeTxt = 'fieldIncome fields=' + fieldN[PLAYER] + ' parts=' + fp.base + '/' + fp.land + '/' + fp.field + '/' + fp.house + ' gold10s=' + fg + ' coinFx=' + coinFx;
+  // 4) a marching slime in 개척 walks to nearby work by itself
+  const wm = tslime(PLAYER, 8, 8, 1); wm.mode = 'march'; wm.order = null; steps(0.2);
+  const seekOk = wm.work === 'till' || !!wm.moving;
+  clearUnits(); for (let i = 0; i < tillP.length; i++) tillP[i] = 0;
+  // 5) house: a power 5 slime on own plain land next to a field builds one, paying HOUSE_POWER_COST power; the house adds gold and spawns
+  const hb = tslime(PLAYER, 7, 6, 5); // with a field right next to it
+  tileKind[6 * COLS + 6] = FIELD; countTerritory();
+  const hInc0 = incomeOf(PLAYER);
+  let hT = 0; while (!houseAt(7, 6) && hT < 8) { update(0.1); hT += 0.1; }
+  const house = houseAt(7, 6);
+  const houseOk = !!house && hb.power === 5 - HOUSE_POWER_COST && Math.abs(hb.hp - (15 - HOUSE_POWER_COST * HP_PER_POWER)) < 0.11 && incomeOf(PLAYER) === hInc0 + HOUSE_GOLD;
+  const nearOk = !canBuild(PLAYER, 8, 6) && !canBuild(PLAYER, 7, 9); // too close to the house / no field next to it
+  hb.hp = 0; units = units.filter(u => u.hp > 0); setStance('off'); // stop new slimes from working so the spawn is easy to see
+  house.spawnT = 0.05; steps(0.1);
+  const hSpawn = units.find(u => u.house === house.id);
+  const spawnOk = !!hSpawn && hSpawn.power === HOUSE_SPAWN_POWER && hSpawn.side === PLAYER;
+  const houseTxt = 'house=' + houseOk + '@' + hT.toFixed(1) + 's builder=5->' + hb.power + ' income=' + hInc0 + '->' + incomeOf(PLAYER) + ' spacing=' + nearOk + ' spawn=' + spawnOk;
+  // hover tooltips for a field and a house, and the HUD breakdown
+  clearUnits();
+  mouseTile = { x: 5, y: 5, px: cx(5), py: cx(5) + 12 }; const ftip = hoverTarget(mouseTile.px, mouseTile.py);
+  mouseTile = { x: 7, y: 6, px: cx(7), py: cx(6) + 12 }; const htip = hoverTarget(mouseTile.px, mouseTile.py);
+  clearUnits(); draw(); updateHud(); mouseTile = null;
+  const tipOk = ftip.includes('밭') && htip.includes('집') && document.getElementById('incb').textContent.includes('집 0.5');
+  // 6) trampling: an enemy slime stepping on a player field turns it back to plain land and takes it
+  const tr = tslime(ENEMY, 4, 4, 1); tr.hp = 999; update(0.1);
+  const trampleOk = tileKind[4 * COLS + 4] === PLAIN && ownerAt(4, 4) === ENEMY && fieldN[PLAYER] === 6 - 1;
+  // 7) house destroyed: an enemy slime next to it attacks it down; its gold goes, the tile can be taken again
+  tr.order = { x: 8, y: 7 }; tr.power = 30;
+  house.spawnT = 999; // no fresh defenders popping out
+  let dT = 0; while (houses.length && dT < 20) { update(0.1); dT += 0.1; }
+  const destroyOk = houses.length === 0 && incomeParts(PLAYER).house === 0;
+  tr.order = { x: 7, y: 6 }; steps(2);
+  const retaken = ownerAt(7, 6) === ENEMY;
+  const destroyTxt = 'trample=' + trampleOk + ' houseDestroyed=' + destroyOk + '@' + dT.toFixed(1) + 's retaken=' + retaken;
+  clearUnits();
+  // 8) overwork: a power 1 slime (3 HP) keeps tilling until it collapses; its work stays on the tile for the next one
+  setStance('all');
+  own(PLAYER, 12, 0, 14, 0); for (const x of [12, 13, 14]) tileKind[x] = PLAIN;
+  const ow = tslime(PLAYER, 12, 0, 1); ow.order = null; ow.mode = 'march';
+  const tilled0 = fieldN[PLAYER];
+  let owT = 0; while (ow.hp > 0 && owT < 20) { update(0.1); owT += 0.1; }
+  const leftover = [12, 13, 14].reduce((n, x) => n + tillP[x], 0);
+  const owOk = ow.hp <= 0 && !!ow.overworked && !units.includes(ow);
+  const owTxt = 'overwork died=' + (ow.hp <= 0) + '@' + owT.toFixed(1) + 's fields+' + (fieldN[PLAYER] - tilled0) + ' leftover=' + fmt(leftover) + 's ok=' + owOk;
+  // a worker that dies mid-field leaves its progress: a 2.5 HP slime pays out after 2.5 / TILL_HP_PER_SEC s of a field
+  own(PLAYER, 16, 0, 16, 0); tileKind[16] = PLAIN; tillP[16] = 0;
+  const half = tslime(PLAYER, 16, 0, 1); half.hp = TILL_TIME * TILL_HP_PER_SEC * 0.5; steps(TILL_TIME * 0.5 + 0.3);
+  const kept = half.hp <= 0 && tillP[16] > TILL_TIME * 0.4 && tillP[16] < TILL_TIME;
+  const fin = tslime(PLAYER, 16, 0, 1); steps(TILL_TIME * 0.5 + 0.3);
+  const finished = tileKind[16] === FIELD;
+  // 9) enemy AI farms when no player unit is near (its workers: WORK_SHARE.auto of the slimes), and stops when one comes next to it
+  clearUnits();
+  own(ENEMY, 16, 10, 19, 12); for (let y = 10; y <= 12; y++) for (let x = 16; x <= 19; x++) { tileKind[y * COLS + x] = PLAIN; tillP[y * COLS + x] = 0; }
+  while (!isWorkerId(nextId, WORK_SHARE[ENEMY_STANCE])) nextId++;
+  const ew = tslime(ENEMY, 17, 11, 4); ew.mode = 'march'; ew.order = null;
+  const ef0 = fieldN[ENEMY]; steps(TILL_TIME + 0.5);
+  const enemyFarms = fieldN[ENEMY] > ef0;
+  steps(HOUSE_BUILD_TIME + 3); const enemyHouse = houses.some(h => h.side === ENEMY);
+  // a player unit two tiles off does not stop the work (only a fight right next to it does)
+  const far = tslime(PLAYER, Math.max(0, ew.x - 1 - WORK_SAFE_RADIUS), ew.y, 1); far.hp = 999; far.atkCd = 999;
+  const keepsWorking = wantsWork(ew);
+  far.hp = 0; units = units.filter(u => u.hp > 0);
+  const spy = tslime(PLAYER, Math.max(0, ew.x - WORK_SAFE_RADIUS), ew.y, 1); spy.hp = 999; spy.atkCd = 999;
+  const enemyStops = !wantsWork(ew);
+  const enemyTxt = 'enemyAI farms=' + enemyFarms + ' house=' + enemyHouse + ' notStoppedAt' + (WORK_SAFE_RADIUS + 1) + '=' + keepsWorking + ' stopsNextToPlayer=' + enemyStops;
+  clearUnits(); draw(); updateHud();
+  out.push('farm stanceOff=' + offOk + ' ' + tillTxt + ' working=' + w2Working + ' stanceStop=' + stanceStop + ' seek=' + seekOk);
+  out.push(incomeTxt + ' tips=' + tipOk);
+  out.push(houseTxt + ' | ' + destroyTxt);
+  out.push(owTxt + ' progressKept=' + kept + ' nextFinishes=' + finished + ' | ' + enemyTxt);
+  // idle spot: a slime waiting on its vat looks WORK_IDLE_SEEK_RADIUS tiles out, a marching one only WORK_SEEK_RADIUS
+  runTier = 1; reset(); for (const b of barracks) b.spawnT = 999; enemyHeroT = -9999; setStance('all');
+  for (const [x, y] of [[0, 2], [1, 2], [2, 2], [0, 3], [2, 3], [0, 4], [1, 4], [2, 4]]) tileKind[y * COLS + x] = FIELD; // vat ground already farmed
+  own(PLAYER, 5, 3, 5, 3);
+  const iv = tslime(PLAYER, 1, 3, 1); iv.mode = 'march'; iv.order = null; iv.home = 0;
+  const ivFind = findWork(iv); iv.x = 6; iv.y = 7; const mvFind = findWork(iv); iv.x = 1; iv.y = 3;
+  const idleOk = !!ivFind && ivFind.x === 5 && ivFind.y === 3 && !mvFind;
+  // the real game starts in 개척 with the hint up (the self-test itself starts its old checks in 전투)
+  startStance = DEFAULT_STANCE; reset(); const realStart = stance + '/' + (hintT > 0); draw(); updateHud();
+  const btnHint = document.getElementById('stance').className;
+  startStance = 'off';
+  // the same worker rule for both sides: share of workers among 1000 ids per bias; the enemy uses the default
+  const shareOf = st => { let n = 0; for (let id = 1; id <= 1000; id++) if (isWorkerId(id, WORK_SHARE[st])) n++; return n / 10 + '%'; };
+  const shares = STANCE_CYCLE.map(st => STANCE_NAME[st] + ' ' + shareOf(st)).join(',') + ' enemy=' + shareOf(ENEMY_STANCE);
+  // a worker with nothing to till walks out to claim unowned land next to its own, then tills it
+  runTier = 1; reset(); for (const b of barracks) b.spawnT = 999; enemyHeroT = -9999; setStance('all');
+  for (let i = 0; i < owner.length; i++) if (owner[i] === PLAYER && !barracksAt(i % COLS, (i / COLS) | 0)) tileKind[i] = FIELD;
+  countTerritory(); const land0 = terr[PLAYER];
+  const ex = tslime(PLAYER, 2, 3, 3); ex.mode = 'march'; ex.order = null; ex.home = 0;
+  steps(6);
+  const expandOk = terr[PLAYER] > land0 && (fieldN[PLAYER] > 16 || houses.some(h => h.side === PLAYER)); // the claimed tile became a field or a house
+  out.push('expand land=' + land0 + '->' + terr[PLAYER] + ' fields=16->' + fieldN[PLAYER] + ' houses=' + houses.length + ' ok=' + expandOk + ' | workers ' + shares);
+  out.push('idleSeek=' + idleOk + ' defaultStance=' + realStart + ' button=' + btnHint);
+  // 10) a real game with no input (default 자동) from the start: how much land turns into fields and houses in 90 s with nobody attacking
+  runTier = 1; reset(); for (const b of barracks) if (b.side === ENEMY) b.spawnT = 999; enemyHeroT = -999;
+  setStance(DEFAULT_STANCE); steps(90);
+  out.push('auto90s fields=' + fieldN[PLAYER] + ' houses=' + houses.filter(h => h.side === PLAYER).length + ' land=' + terr[PLAYER] +
+           ' income=' + fmt(incomeOf(PLAYER) / GOLD_INTERVAL) + '/s slimes=' + units.filter(u => u.side === PLAYER).length + ' gold=' + gold);
+  // 11) the same with a live enemy (no heroes bought; the self-test's save has the upgrades bought above): both sides run the same rule
+  runTier = 1; reset(); setStance(DEFAULT_STANCE); steps(90);
+  out.push('auto90sVsAI fields P/E=' + fieldN[PLAYER] + '/' + fieldN[ENEMY] + ' houses P/E=' + houses.filter(h => h.side === PLAYER).length + '/' +
+           houses.filter(h => h.side === ENEMY).length + ' vats P/E=' + barracks.filter(b => b.alive && b.side === PLAYER).length + '/' +
+           barracks.filter(b => b.alive && b.side === ENEMY).length + ' land P/E=' + terr[PLAYER] + '/' + terr[ENEMY] + ' over=' + gameOver + ' gold=' + gold);
+  draw(); updateHud();
+  runTier = 1; reset(); draw(); updateHud();
+  document.title = 'AUTOTEST OK ' + out.join(' | ');
+} else {
+  showMeta('menu');
+  requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

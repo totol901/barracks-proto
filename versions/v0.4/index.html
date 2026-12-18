@@ -1,0 +1,1724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Barracks Proto</title>
+<style>
+  body { margin: 0; background: #1b1d22; color: #ddd; font: 13px/1.4 system-ui, sans-serif; display: flex; align-items: flex-start; gap: 14px; padding: 14px; }
+  canvas { background: #000; cursor: crosshair; display: block; border: 1px solid #444; }
+  #hud { width: 250px; }
+  #hud h1 { font-size: 16px; margin: 0 0 8px; }
+  .stat { display: flex; justify-content: space-between; padding: 2px 0; border-bottom: 1px solid #2c2f36; }
+  .stat b { color: #fff; }
+  .legend { margin-top: 10px; font-size: 12px; color: #aab; }
+  .legend li { margin-bottom: 3px; }
+  .legend ul { padding-left: 16px; margin: 4px 0; }
+  kbd { background: #333; border: 1px solid #555; border-radius: 3px; padding: 0 4px; font-size: 11px; }
+  #paused.on { color: #ffcc44; }
+  #cooldown.ready { color: #6f6; }
+  #gold { color: #ffd24a; }
+  #shop { margin-top: 10px; }
+  #shop .head { display: flex; justify-content: space-between; margin-bottom: 4px; }
+  #cards { display: flex; gap: 4px; }
+  .card { flex: 1; background: #2a2e38; border: 1px solid #555; border-radius: 4px; padding: 4px 0; text-align: center; cursor: pointer; user-select: none; }
+  .card:hover { border-color: #ffd24a; }
+  .card .l { font: bold 16px system-ui; color: #fff; display: block; }
+  .card .n { font-size: 10px; color: #aab; display: block; }
+  .card .k { font-size: 10px; color: #777; }
+  .card.poor { opacity: 0.5; }
+  .card.empty { visibility: hidden; }
+  #reroll { margin-top: 4px; width: 100%; background: #2a2e38; color: #ddd; border: 1px solid #555; border-radius: 4px; padding: 3px; cursor: pointer; font: 12px system-ui; }
+  #reroll:disabled { opacity: 0.5; cursor: default; }
+  #benchbox { margin-top: 10px; }
+  #benchbox .head { display: flex; justify-content: space-between; margin-bottom: 4px; }
+  #bench { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; }
+  .slot { height: 26px; background: #22252d; border: 1px dashed #444; border-radius: 4px; text-align: center; font: bold 11px/26px system-ui; color: #111; user-select: none; }
+  .slot.full { border: 1px solid #000; cursor: grab; }
+  .slot.full.fin { outline: 1px solid #ffd24a; }
+  #itemsel { font-size: 12px; color: #ccd; min-height: 16px; padding: 2px 0; border-bottom: 1px solid #2c2f36; }
+  #itemsel div { margin: 1px 0; }
+  #ghost { position: fixed; pointer-events: none; width: 24px; height: 24px; border-radius: 4px; font: bold 11px/24px system-ui; text-align: center; color: #111; border: 1px solid #000; display: none; z-index: 9; }
+  table.recipes { border-collapse: collapse; font-size: 11px; margin: 4px 0; }
+  table.recipes td { padding: 1px 3px; border-bottom: 1px solid #2c2f36; vertical-align: top; }
+  table.recipes td:first-child { white-space: nowrap; color: #ddd; }
+  #tip { position: fixed; pointer-events: none; background: rgba(18,20,26,0.96); border: 1px solid #5a6070; border-radius: 4px; padding: 4px 7px;
+         font-size: 12px; line-height: 1.45; color: #dde; max-width: 270px; display: none; z-index: 10; white-space: pre-line; }
+  #tip b { color: #fff; }
+  #msg { color: #ff8866; font-size: 12px; min-height: 0; }
+  #rosterbox { margin-top: 10px; }
+  #rosterbox .head, #itemsel .head { display: flex; justify-content: space-between; margin-bottom: 3px; }
+  #roster { max-height: 300px; overflow-y: auto; }
+  #roster .row { display: grid; grid-template-columns: 84px 1fr 48px 34px; gap: 4px; align-items: center; padding: 2px 3px; cursor: pointer;
+                 border-radius: 3px; font-size: 11px; user-select: none; border: 1px solid transparent; }
+  #roster .row:hover { background: #2a2e38; }
+  #roster .row.sel { background: #3a3520; border-color: #ffd24a; }
+  #roster .row .st { color: #ffd24a; }
+  #roster .row .q { text-align: right; color: #aab; }
+  #roster .row .q.ready { color: #6f6; }
+  #roster .none { font-size: 11px; color: #778; }
+  .hpb { height: 5px; background: #000; border: 1px solid #333; } .hpb i { display: block; height: 100%; }
+  .mini { display: inline-block; width: 14px; height: 14px; border-radius: 3px; font: bold 8px/14px system-ui; text-align: center; color: #111;
+          margin-right: 2px; vertical-align: middle; border: 1px solid #000; box-sizing: border-box; }
+  .mini.c { border-radius: 50%; } .mini.f { border-color: #ffd24a; }
+  #itemsel .it { display: grid; grid-template-columns: 18px 1fr 20px; gap: 4px; align-items: center; margin: 2px 0; }
+  #itemsel button { background: #2a2e38; color: #ddd; border: 1px solid #555; border-radius: 3px; padding: 0; width: 20px; height: 18px; cursor: pointer; font: 12px system-ui; }
+  #itemsel button:hover { border-color: #ffd24a; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+  <h1>Barracks Proto</h1>
+  <div class="stat"><span>Time</span><b id="time">0:00</b></div>
+  <div class="stat"><span>State</span><b id="paused">running</b></div>
+  <div class="stat"><span>Terrain lever</span><b id="cooldown">ready</b></div>
+  <div class="stat"><span>Your vats (barracks)</span><b id="pbar">2</b></div>
+  <div class="stat"><span>Enemy vats</span><b id="ebar">2</b></div>
+  <div class="stat"><span>Selected</span><b id="sel">-</b></div>
+  <div id="itemsel"></div>
+  <div id="msg"></div>
+  <div id="rosterbox">
+    <div class="head"><b>Your heroes</b><span style="font-size:11px;color:#889"><kbd>Tab</kbd> cycle, click to select</span></div>
+    <div id="roster"></div>
+  </div>
+  <div class="stat"><span>New heroes at</span><b id="herobar">top barracks</b></div>
+  <div class="stat"><span>Gold</span><b id="gold">0</b></div>
+  <div id="shop">
+    <div class="head"><b>Hero shop</b><span><span id="r-cost"></span>g each</span></div>
+    <div id="cards"></div>
+    <button id="reroll"><kbd>D</kbd> reroll (<span id="r-reroll"></span>g)</button>
+  </div>
+  <div id="benchbox">
+    <div class="head"><b>Item bench</b><span id="benchn">0/8</span></div>
+    <div id="bench"></div>
+    <div style="font-size:11px;color:#889;margin-top:3px">Drag a component onto your hero (works paused). Click a slot to give it to the selected hero.</div>
+  </div>
+  <div id="ghost"></div>
+  <div id="tip"></div>
+  <div class="legend">
+    <b>Controls</b>
+    <ul>
+      <li>Click your slime or hero, then click a tile: it goes there and holds.</li>
+      <li>Drag on the ground: box-select your heroes. Then click a tile: they go together, each to the nearest free tile.</li>
+      <li><kbd>Tab</kbd> next hero (<kbd>Shift</kbd>+<kbd>Tab</kbd> back), or click a roster row.</li>
+      <li>Drag a flag: rally point for that vat.</li>
+      <li><kbd>Right click</kbd> raise tile, <kbd>Shift</kbd>+<kbd>Right click</kbd> lower tile.</li>
+      <li><kbd>Space</kbd> pause, <kbd>F</kbd> speed 1x / 2x, <kbd>Esc</kbd> deselect / cancel aim, <kbd>R</kbd> restart.</li>
+      <li><kbd>1</kbd>-<kbd>5</kbd> or click a card: buy hero. <kbd>D</kbd> reroll. Works while paused.</li>
+      <li><kbd>Q</kbd> selected hero's skill. Mage and Knight: Q, then click a tile.</li>
+      <li>Unequip: <kbd>Right click</kbd> an item icon on the selected hero, or its &#8617; button above. Goes back to the bench.</li>
+      <li>Hover anything for its numbers. The tile under the mouse shows its height; with a hero selected, the shaded area is what it could hit from there.</li>
+    </ul>
+    <b>Heroes</b>
+    <ul>
+      <li><b>S</b> Spear: tank. Q taunts enemies within <span id="r-taunt"></span> tiles for <span id="r-tauntt"></span>s.</li>
+      <li><b>A</b> Archer: range 3 (+height). Q: next <span id="r-dbl"></span> shots hit twice.</li>
+      <li><b>M</b> Mage: slow, splashes around the target. Q: blast on a tile.</li>
+      <li><b>K</b> Knight: fast. Q: dash <span id="r-dash"></span> tiles, knock back.</li>
+      <li>Slimes within <span id="r-aura"></span> tiles of a hero deal +<span id="r-aurab"></span>% damage (ring).</li>
+      <li>3 same type + star heroes, two of them next to the middle one: merge to star+1 (max 3). Each star doubles HP and damage.</li>
+      <li>Gold: +1 every <span id="r-gold"></span>s, + power of each enemy slime you kill.</li>
+      <li>Enemy gets a random hero every <span id="r-ehero"></span>s; enemy heroes march.</li>
+      <li>New heroes appear at the vat whose flag you dragged last (gold H).</li>
+    </ul>
+    <b>Items</b>
+    <ul>
+      <li>Drops: enemy hero always, enemy slime of power 5+ <span id="r-dropc"></span>%, enemy vat once below half HP. Walk any unit over it to pick it up. Left alone for <span id="r-drift"></span>s, a drop drifts to your nearest vat and is picked up there.</li>
+      <li>Hero: 3 slots. A second component combines with the first into a finished item. Unequipped items go back to the bench as they are.</li>
+      <li id="r-comps"></li>
+    </ul>
+    <table class="recipes" id="recipes"></table>
+    <b>Rules</b>
+    <ul>
+      <li>Vats (barracks) spawn a power-1 slime every <span id="r-spawn"></span>s. A vat blinks red under 30% HP.</li>
+      <li>Same-side slimes on one tile merge: power adds up.</li>
+      <li>Range = 1 + 1 per height level above target.</li>
+      <li>Hit = power dmg. HP = power x <span id="r-hp"></span>.</li>
+      <li>Each step uphill adds <span id="r-up"></span>s of delay.</li>
+      <li>Destroy both enemy barracks to win.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+// ==================== TUNING CONSTANTS ====================
+const COLS = 24, ROWS = 14, TILE = 40;
+const MAX_HEIGHT = 3;
+const SPAWN_INTERVAL = 3.0;      // seconds between soldiers per barracks
+const SPAWN_POWER = 1;           // power of a freshly spawned soldier
+const MERGE_ENABLED = true;      // same-side soldiers on one tile merge
+const MERGE_POWER_CAP = Infinity;// no cap by default
+const BASE_RANGE = 1;            // attack range in tiles (Chebyshev distance)
+const RANGE_PER_HEIGHT = 1;      // extra range per height level above target
+const HP_PER_POWER = 3;          // soldier HP = power * this
+const DAMAGE_PER_POWER = 1;      // damage per hit = power * this
+const ATTACK_INTERVAL = 1.0;     // seconds between hits
+const MOVE_TIME = 0.6;           // seconds per tile on flat / downhill
+const UPHILL_DELAY = 0.6;        // extra seconds per height step up
+const BARRACKS_HP = 40;
+const TERRAIN_COOLDOWN = 5.0;    // seconds between terrain edits (game time)
+
+// ---- heroes ----
+// hp/dmg are 1-star values; atk = seconds between attacks; move = seconds per flat tile (uphill adds UPHILL_DELAY per step)
+const HERO_TYPES = {
+  spear:  { name: 'Spear',  letter: 'S', hp: 36, dmg: 2, range: 1, atk: 1.0, move: 0.7, skillCd: 12 },
+  archer: { name: 'Archer', letter: 'A', hp: 14, dmg: 2, range: 3, atk: 1.0, move: 0.6, skillCd: 10 },
+  mage:   { name: 'Mage',   letter: 'M', hp: 14, dmg: 3, range: 2, atk: 2.5, move: 0.7, skillCd: 14, splash: 1 },
+  knight: { name: 'Knight', letter: 'K', hp: 22, dmg: 3, range: 1, atk: 1.0, move: 0.3, skillCd: 8 },
+};
+const HERO_STAR_MULT = 2;        // HP and damage multiplier per extra star
+const HERO_MAX_STAR = 3;
+const HERO_AURA_RANGE = 2;       // tiles (Chebyshev) for the leader aura
+const HERO_AURA_BONUS = 0.5;     // +50% soldier damage inside the aura
+const SPEAR_TAUNT_RADIUS = 3;    // tiles
+const SPEAR_TAUNT_TIME = 3.0;    // seconds
+const ARCHER_DOUBLE_SHOTS = 3;   // next N shots hit twice
+const MAGE_SPLASH_FRACTION = 1.0;// splash damage (normal attack) as a fraction of the hit
+const MAGE_BLAST_DMG = 8;        // skill damage at 1 star (scales with stars)
+const MAGE_BLAST_RADIUS = 1;     // tiles around the clicked tile (1 = 3x3)
+const MAGE_BLAST_RANGE = 6;      // max distance from the mage to the clicked tile
+const KNIGHT_DASH_TILES = 3;
+const KNIGHT_DASH_DMG_MULT = 2;  // dash hit = knight damage x this, to enemies next to the landing tile
+const KNIGHT_KNOCKBACK = 1;      // tiles pushed away
+// ---- gold and shop ----
+const START_GOLD = 3;
+const GOLD_INTERVAL = 2.0;       // +1 gold every this many seconds (game time)
+const HERO_COST = 3;
+const REROLL_COST = 1;
+const SHOP_SIZE = 5;
+// ---- enemy heroes ----
+const ENEMY_HERO_INTERVAL = 40;  // seconds between enemy 1-star heroes
+// ---- items ----
+const BENCH_SIZE = 8;
+const HERO_ITEM_SLOTS = 3;
+const SOLDIER_DROP_POWER = 5;    // enemy soldiers of this power or more may drop a component
+const SOLDIER_DROP_CHANCE = 0.3;
+// component stats; finished items keep the stats of both their components
+const SWORD_DMG = 0.3;           // +30% hero damage per sword
+const BOW_SPEED = 0.3;           // +30% attack speed per bow
+const STAFF_POWER = 0.25;        // +25% skill effect per staff
+const STAFF_CD = 0.15;           // -15% skill cooldown per staff
+const PLATE_HP = 0.4;            // +40% max HP per plate
+// finished item effects
+const GIANT_BONUS = 0.6;         // Giant Slayer: +60% damage to power 5+ soldiers and heroes
+const GIANT_MIN_POWER = 5;
+const RAPID_EVERY = 3;           // Rapid Blade: every 3rd hit strikes twice
+const SPELL_EDGE_MULT = 2;       // Spell Edge: burst = hero damage x this, enemies within 1 tile, on skill cast
+const THORN_REFLECT = 0.5;       // Thorn Mail: reflects 50% of damage from adjacent attackers
+const LONG_SHOT_RANGE = 1;       // Long Shot: +1 range
+const QUICK_CD_MULT = 0.5;       // Quick Charm: skill cooldown x this
+const RALLY_AURA_RANGE = 1;      // Rally Horn: aura radius +1
+const RALLY_ATK_SPEED = 0.4;     // Rally Horn: soldiers in its aura attack 40% faster
+const ORB_MULT = 2;              // Archmage Orb: skill effect x2
+const BANNER_POWER = 1;          // Barracks Banner: nearest friendly barracks spawns +1 power
+const BULWARK_HP = 0.6;          // Bulwark: +60% max HP on top of its two plates
+const BULWARK_RANGE = 2;         // Bulwark: soldiers within this many tiles...
+const BULWARK_REDUCE = 0.25;     // ...take 25% less damage
+// ---- feel (controls, readability, feedback; no balance effect) ----
+const DROP_DRIFT_DELAY = 8;      // seconds a drop lies untouched before it drifts home
+const DROP_DRIFT_SPEED = 0.5;    // tiles per second toward the nearest friendly vat
+const DMG_NUMBER_MIN = 3;        // floating damage numbers only for hits this big or bigger
+const BOX_DRAG_PX = 6;           // mouse travel that turns a left click into a box select
+const SLIME_POP_POWER = 10;      // slime merges at this power or more get a pop
+// ==========================================================
+
+const PLAYER = 0, ENEMY = 1;
+const SIDE_COLOR = ['#3d8bff', '#ff4b4b'];
+const SIDE_DARK = ['#1d4a99', '#992222'];
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+canvas.width = COLS * TILE;
+canvas.height = ROWS * TILE;
+
+document.getElementById('r-spawn').textContent = SPAWN_INTERVAL;
+document.getElementById('r-hp').textContent = HP_PER_POWER;
+document.getElementById('r-up').textContent = UPHILL_DELAY;
+for (const [id, v] of Object.entries({ 'r-taunt': SPEAR_TAUNT_RADIUS, 'r-tauntt': SPEAR_TAUNT_TIME, 'r-dbl': ARCHER_DOUBLE_SHOTS,
+  'r-dash': KNIGHT_DASH_TILES, 'r-aura': HERO_AURA_RANGE, 'r-aurab': Math.round(HERO_AURA_BONUS * 100), 'r-gold': GOLD_INTERVAL,
+  'r-ehero': ENEMY_HERO_INTERVAL, 'r-cost': HERO_COST, 'r-reroll': REROLL_COST })) document.getElementById(id).textContent = v;
+const HERO_KEYS = Object.keys(HERO_TYPES);
+
+// ---------------- item definitions ----------------
+const COMPONENTS = {
+  sword: { name: 'Sword', abbr: 'Sw', color: '#ff7a59', desc: '+' + SWORD_DMG * 100 + '% damage' },
+  bow:   { name: 'Bow',   abbr: 'Bo', color: '#7ddc6f', desc: '+' + BOW_SPEED * 100 + '% attack speed' },
+  staff: { name: 'Staff', abbr: 'St', color: '#c77dff', desc: '+' + STAFF_POWER * 100 + '% skill power, -' + STAFF_CD * 100 + '% skill cooldown' },
+  plate: { name: 'Plate', abbr: 'Pl', color: '#b0b8c8', desc: '+' + PLATE_HP * 100 + '% HP' },
+};
+const COMP_KEYS = Object.keys(COMPONENTS);
+const FINISHED = {
+  giant:  { parts: ['sword', 'sword'], name: 'Giant Slayer',    abbr: 'GS', desc: '+' + GIANT_BONUS * 100 + '% damage to heroes and power ' + GIANT_MIN_POWER + '+ slimes' },
+  rapid:  { parts: ['sword', 'bow'],   name: 'Rapid Blade',     abbr: 'RB', desc: 'every ' + RAPID_EVERY + 'rd hit strikes twice' },
+  edge:   { parts: ['sword', 'staff'], name: 'Spell Edge',      abbr: 'SE', desc: 'skill also bursts ' + SPELL_EDGE_MULT + 'x damage on enemies next to the hero' },
+  thorn:  { parts: ['sword', 'plate'], name: 'Thorn Mail',      abbr: 'TM', desc: 'reflects ' + THORN_REFLECT * 100 + '% of damage from adjacent attackers' },
+  long:   { parts: ['bow', 'bow'],     name: 'Long Shot',       abbr: 'LS', desc: '+' + LONG_SHOT_RANGE + ' range' },
+  quick:  { parts: ['bow', 'staff'],   name: 'Quick Charm',     abbr: 'QC', desc: 'skill cooldown halved' },
+  horn:   { parts: ['bow', 'plate'],   name: 'Rally Horn',      abbr: 'RH', desc: 'aura +' + RALLY_AURA_RANGE + ' tile, slimes in it attack ' + RALLY_ATK_SPEED * 100 + '% faster' },
+  orb:    { parts: ['staff', 'staff'], name: 'Archmage Orb',    abbr: 'AO', desc: 'skill effect x' + ORB_MULT },
+  banner: { parts: ['staff', 'plate'], name: 'Barracks Banner', abbr: 'BB', desc: 'nearest friendly barracks spawns +' + BANNER_POWER + ' power while this hero lives' },
+  bulwark:{ parts: ['plate', 'plate'], name: 'Bulwark',         abbr: 'BW', desc: '+' + BULWARK_HP * 100 + '% more HP, slimes within ' + BULWARK_RANGE + ' take ' + BULWARK_REDUCE * 100 + '% less damage' },
+};
+const RECIPE = {};
+for (const [k, f] of Object.entries(FINISHED)) { RECIPE[f.parts[0] + '+' + f.parts[1]] = k; RECIPE[f.parts[1] + '+' + f.parts[0]] = k; }
+const itemDef = k => COMPONENTS[k] || FINISHED[k];
+const partsOf = k => COMPONENTS[k] ? [k] : FINISHED[k].parts;
+const isComponent = k => !!COMPONENTS[k];
+const compCount = (h, c) => h.items ? h.items.reduce((n, k) => n + partsOf(k).filter(p => p === c).length, 0) : 0;
+const itemCount = (h, k) => h.items ? h.items.filter(i => i === k).length : 0;
+
+document.getElementById('r-dropc').textContent = Math.round(SOLDIER_DROP_CHANCE * 100);
+document.getElementById('r-drift').textContent = DROP_DRIFT_DELAY;
+document.getElementById('r-comps').innerHTML = COMP_KEYS.map(k => '<b>' + COMPONENTS[k].name + '</b> ' + COMPONENTS[k].desc).join('. ') + '.';
+document.getElementById('recipes').innerHTML = Object.values(FINISHED).map(f =>
+  '<tr><td>' + f.parts.map(p => COMPONENTS[p].name).join(' + ') + '</td><td><b>' + f.name + '</b>: ' + f.desc + '</td></tr>').join('');
+
+// ---------------- state ----------------
+let heights, barracks, units, effects, time, paused, terrainCd, selected, gameOver, nextId, fieldCache;
+let gold, goldT, shop, enemyHeroT, aiming, drops, bench, heroBarracks;
+// presentation only: group selection, game speed, real-time clock for shake / flash / blink, notices
+let group = null, speed = 1, rt = 0, shakeT = 0, shakeAmp = 0, flashT = 0, fxSeq = 0, msgText = '', msgT = 0;
+
+function makeDefaultMap() {
+  const h = [];
+  for (let y = 0; y < ROWS; y++) {
+    const row = [];
+    for (let x = 0; x < COLS; x++) {
+      let v = 1;
+      // hill in the middle
+      const d = Math.hypot(x - 11.5, (y - 6) * 1.2);
+      if (d <= 1.6) v = 3; else if (d <= 3.4) v = 2;
+      // valley along the bottom side
+      if (y >= 11 && x >= 4 && x <= 19) v = 0;
+      if (y === 10 && x >= 6 && x <= 17) v = 0;
+      row.push(v);
+    }
+    h.push(row);
+  }
+  return h;
+}
+
+function reset() {
+  heights = makeDefaultMap();
+  barracks = [
+    { side: PLAYER, x: 1, y: 3 }, { side: PLAYER, x: 1, y: 11 },
+    { side: ENEMY, x: 22, y: 3 }, { side: ENEMY, x: 22, y: 11 },
+  ].map((b, i) => ({ ...b, id: i, isBarracks: true, hp: BARRACKS_HP, alive: true, spawnT: SPAWN_INTERVAL * 0.5,
+                     flag: b.side === PLAYER ? { x: b.x + 2, y: b.y } : null }));
+  units = []; effects = [];
+  time = 0; paused = false; terrainCd = 0; selected = null; group = null; gameOver = null; nextId = 1;
+  fieldCache = new Map();
+  gold = START_GOLD; goldT = 0; enemyHeroT = 0; aiming = null;
+  drops = []; bench = []; heroBarracks = 0;
+  rollShop();
+}
+
+const inBounds = (x, y) => x >= 0 && y >= 0 && x < COLS && y < ROWS;
+const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
+const stepCost = (ax, ay, bx, by) => MOVE_TIME + Math.max(0, heights[by][bx] - heights[ay][ax]) * UPHILL_DELAY;
+const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+// Time-to-goal field (reverse Dijkstra) so soldiers prefer cheap paths around hills.
+function fieldTo(gx, gy) {
+  const key = gx + ',' + gy;
+  if (fieldCache.has(key)) return fieldCache.get(key);
+  const dist = new Float64Array(COLS * ROWS).fill(Infinity);
+  const done = new Uint8Array(COLS * ROWS);
+  dist[gy * COLS + gx] = 0;
+  for (;;) {
+    let best = -1;
+    for (let i = 0; i < dist.length; i++) if (!done[i] && dist[i] < Infinity && (best < 0 || dist[i] < dist[best])) best = i;
+    if (best < 0) break;
+    done[best] = 1;
+    const bx = best % COLS, by = (best / COLS) | 0;
+    for (const [dx, dy] of DIRS) {
+      const ax = bx + dx, ay = by + dy;
+      if (!inBounds(ax, ay)) continue;
+      const nd = dist[best] + stepCost(ax, ay, bx, by);
+      if (nd < dist[ay * COLS + ax]) dist[ay * COLS + ax] = nd;
+    }
+  }
+  fieldCache.set(key, dist);
+  return dist;
+}
+
+const baseRange = u => u.isHero ? HERO_TYPES[u.type].range + itemCount(u, 'long') * LONG_SHOT_RANGE : BASE_RANGE;
+// range of unit u if it stood on (fx, fy), against a target on (tx, ty)
+const rangeAt = (u, fx, fy, tx, ty) => baseRange(u) + Math.max(0, heights[fy][fx] - heights[ty][tx]) * RANGE_PER_HEIGHT;
+function rangeOf(u, tx, ty) { return rangeAt(u, u.x, u.y, tx, ty); }
+function unitStepCost(u, ax, ay, bx, by) {
+  if (!u.isHero) return stepCost(ax, ay, bx, by);
+  return HERO_TYPES[u.type].move + Math.max(0, heights[by][bx] - heights[ay][ax]) * UPHILL_DELAY;
+}
+
+// ---------------- heroes ----------------
+const starMult = h => Math.pow(HERO_STAR_MULT, h.star - 1);
+const heroMaxHp = h => HERO_TYPES[h.type].hp * starMult(h) * (1 + compCount(h, 'plate') * PLATE_HP + itemCount(h, 'bulwark') * BULWARK_HP);
+const heroDmg = h => HERO_TYPES[h.type].dmg * starMult(h) * (1 + compCount(h, 'sword') * SWORD_DMG);
+const heroAtk = h => HERO_TYPES[h.type].atk / (1 + compCount(h, 'bow') * BOW_SPEED);
+const heroSkillCd = h => HERO_TYPES[h.type].skillCd * Math.max(0.2, 1 - compCount(h, 'staff') * STAFF_CD) * Math.pow(QUICK_CD_MULT, itemCount(h, 'quick'));
+const skillPow = h => (1 + compCount(h, 'staff') * STAFF_POWER) * Math.pow(ORB_MULT, itemCount(h, 'orb'));
+const auraRange = h => HERO_AURA_RANGE + itemCount(h, 'horn') * RALLY_AURA_RANGE;
+const barracksAt = (x, y) => barracks.some(b => b.x === x && b.y === y);
+
+function makeHero(side, type, star, x, y) {
+  const h = { id: nextId++, side, isHero: true, type, star, hp: 0, x, y, moving: null, atkCd: 0, skillCd: 0,
+              doubleShots: 0, tauntT: 0, tauntBy: null, home: -1, items: [], hits: 0,
+              mode: side === PLAYER ? 'hold' : 'march', order: side === PLAYER ? { x, y } : null };
+  h.hp = heroMaxHp(h);
+  units.push(h);
+  return h;
+}
+
+// Free tile = in bounds, no barracks, no hero (soldiers just walk through). Prefers tiles toward the enemy.
+function freeTileNear(b) {
+  const fwd = b.side === PLAYER ? 1 : -1;
+  for (let r = 1; r <= 4; r++) {
+    const cand = [];
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r) cand.push([dx, dy]);
+    cand.sort((p, q) => (q[0] * fwd - p[0] * fwd) || (Math.abs(p[1]) - Math.abs(q[1])) || (p[1] - q[1]));
+    for (const [dx, dy] of cand) {
+      const x = b.x + dx, y = b.y + dy;
+      if (inBounds(x, y) && !barracksAt(x, y) && !units.some(u => u.isHero && u.hp > 0 && u.x === x && u.y === y)) return { x, y };
+    }
+  }
+  return null;
+}
+
+function rollShop() { shop = []; for (let i = 0; i < SHOP_SIZE; i++) shop.push(HERO_KEYS[Math.floor(Math.random() * HERO_KEYS.length)]); }
+
+function buyHero(i) {
+  if (gameOver || !shop[i] || gold < HERO_COST) return null;
+  const b = heroSpawnBarracks();
+  const t = b && freeTileNear(b);
+  if (!t) return null;
+  gold -= HERO_COST;
+  const h = makeHero(PLAYER, shop[i], 1, t.x, t.y);
+  shop[i] = null;
+  effects.push({ ring: true, x: t.x, y: t.y, side: PLAYER, t: 0.5 });
+  mergeHeroes();
+  units = units.filter(u => u.hp > 0);
+  return h;
+}
+
+// the barracks whose rally flag was dragged last (default the top one); falls back to any living one
+function heroSpawnBarracks() {
+  const b = barracks[heroBarracks];
+  return b && b.alive ? b : barracks.find(b => b.alive && b.side === PLAYER);
+}
+
+// ---------------- items ----------------
+// x, y = tile it lies on (for pickup); fx, fy = exact position while it drifts; age = seconds untouched
+function addDrop(x, y, item) {
+  drops.push({ x, y, fx: x, fy: y, age: 0, item: item || COMP_KEYS[Math.floor(Math.random() * COMP_KEYS.length)] });
+}
+
+// Stranded drops: after DROP_DRIFT_DELAY s they drift toward the nearest friendly vat and are picked up there.
+function updateDrops(dt) {
+  for (const d of drops) {
+    d.age += dt;
+    if (d.age < DROP_DRIFT_DELAY) continue;
+    let best = null, bd = Infinity;
+    for (const b of barracks) if (b.alive && b.side === PLAYER) { const k = Math.hypot(b.x - d.fx, b.y - d.fy); if (k < bd) { bd = k; best = b; } }
+    if (!best) continue;
+    const step = DROP_DRIFT_SPEED * dt;
+    if (bd <= step) { d.fx = best.x; d.fy = best.y; d.home = true; }
+    else { d.fx += (best.x - d.fx) / bd * step; d.fy += (best.y - d.fy) / bd * step; d.home = false; }
+    d.x = Math.round(d.fx); d.y = Math.round(d.fy);
+  }
+  drops = drops.filter(d => {
+    if (!d.home || bench.length >= BENCH_SIZE) return true; // a full bench leaves it waiting at the vat
+    bench.push(d.item);
+    effects.push({ text: '+' + itemDef(d.item).name, x: d.x, y: d.y, t: 1.0, max: 1.0, color: itemDef(d.item).color || '#ffd24a' });
+    effects.push({ burst: true, x: d.x, y: d.y, t: 0.5, max: 0.5, color: itemDef(d.item).color || '#ffd24a' });
+    return false;
+  });
+}
+
+// short notice in the HUD (and over a unit, if given)
+function notify(text, u) {
+  msgText = text; msgT = 2.0;
+  if (u) effects.push({ text, x: u.x, y: u.y, t: 1.0, max: 1.0, color: '#ff8866' });
+}
+
+// Take item i off a player hero back to the bench. Finished items stay finished. Refused with a full bench.
+// HP: the hero loses the max HP the item gave (never dropping below 1 from this), so equip/unequip is neutral.
+function unequipItem(h, i) {
+  if (!h || !h.isHero || h.side !== PLAYER || h.hp <= 0 || gameOver || i < 0 || i >= h.items.length) return null;
+  if (bench.length >= BENCH_SIZE) { notify('Bench full', h); return null; }
+  const max0 = heroMaxHp(h);
+  const [k] = h.items.splice(i, 1);
+  bench.push(k);
+  const max1 = heroMaxHp(h);
+  h.hp = Math.min(max1, Math.max(Math.min(h.hp, 1), h.hp - (max0 - max1)));
+  effects.push({ text: '-' + itemDef(k).name, x: h.x, y: h.y, t: 0.9, max: 0.9, color: '#aab' });
+  return k;
+}
+
+// Give an item to a hero. A component combines with the first plain component the hero holds;
+// otherwise it takes a free slot. Returns the resulting item key, or null if the hero has no room.
+function giveItem(h, key) {
+  if (!h || !h.isHero || h.hp <= 0 || h.side !== PLAYER) return null;
+  const hp0 = heroMaxHp(h);
+  let result = null;
+  const ci = isComponent(key) ? h.items.findIndex(isComponent) : -1;
+  if (ci >= 0) { result = RECIPE[h.items[ci] + '+' + key]; h.items[ci] = result; }
+  else if (h.items.length < HERO_ITEM_SLOTS) { result = key; h.items.push(key); }
+  else return null;
+  h.hp = Math.min(heroMaxHp(h), h.hp + Math.max(0, heroMaxHp(h) - hp0));
+  const fin = !isComponent(result);
+  effects.push({ text: itemDef(result).name + (fin && isComponent(key) ? '!' : ''), x: h.x, y: h.y, t: fin ? 1.6 : 1.0, max: fin ? 1.6 : 1.0,
+                 color: fin ? '#ffd24a' : COMPONENTS[result].color });
+  if (fin) effects.push({ burst: true, x: h.x, y: h.y, t: 0.7, max: 0.7, color: '#ffd24a', colors: FINISHED[result].parts.map(p => COMPONENTS[p].color), n: 14 });
+  return result;
+}
+
+function equipFromBench(h, i) {
+  if (i < 0 || i >= bench.length || gameOver) return null;
+  const r = giveItem(h, bench[i]);
+  if (r) bench.splice(i, 1);
+  return r;
+}
+
+// any living player unit standing on a drop picks it up while the bench has room
+function pickupDrops() {
+  if (!drops.length) return;
+  drops = drops.filter(d => {
+    if (bench.length >= BENCH_SIZE) return true;
+    if (!units.some(u => u.side === PLAYER && u.hp > 0 && u.x === d.x && u.y === d.y)) return true;
+    bench.push(d.item);
+    effects.push({ text: '+' + itemDef(d.item).name, x: d.x, y: d.y, t: 1.0, max: 1.0, color: itemDef(d.item).color || '#ffd24a' });
+    return false;
+  });
+}
+
+// returned items (from merged or dead heroes): bench first, then the ground
+function returnItems(list, x, y) {
+  for (const k of list) { if (bench.length < BENCH_SIZE) bench.push(k); else addDrop(x, y, k); }
+}
+
+function bannerBonus(b) {
+  let n = 0;
+  for (const h of units) if (h.isHero && h.hp > 0 && h.side === b.side && itemCount(h, 'banner')) {
+    let best = null, bd = Infinity;
+    for (const o of barracks) if (o.alive && o.side === h.side) { const d = Math.hypot(o.x - h.x, o.y - h.y); if (d < bd) { bd = d; best = o; } }
+    if (best === b) n += itemCount(h, 'banner') * BANNER_POWER;
+  }
+  return n;
+}
+
+function reroll() {
+  if (gameOver || gold < REROLL_COST) return false;
+  gold -= REROLL_COST; rollShop(); return true;
+}
+
+function dealDamage(src, t, dmg, reflected) {
+  if (t.hp <= 0) return;
+  // Bulwark: soldiers near a friendly Bulwark hero take less damage
+  if (!t.isHero && !t.isBarracks && units.some(h => h.isHero && h.hp > 0 && h.side === t.side && itemCount(h, 'bulwark') &&
+                                                     cheb(h.x, h.y, t.x, t.y) <= BULWARK_RANGE)) dmg *= 1 - BULWARK_REDUCE;
+  t.hp -= dmg;
+  if (dmg >= DMG_NUMBER_MIN) { // floating damage number (presentation only)
+    const [px, py] = t.isBarracks ? [t.x, t.y] : unitPos(t);
+    effects.push({ dmgNum: Math.round(dmg), x: px, y: py, t: 0.65, max: 0.65, side: t.side, j: (fxSeq++ % 5) - 2 });
+  }
+  // Thorn Mail: reflect part of the damage from an adjacent attacker
+  if (!reflected && t.isHero && itemCount(t, 'thorn') && !src.isBarracks && src.hp > 0 && src.side !== t.side && cheb(src.x, src.y, t.x, t.y) <= 1) {
+    dealDamage(t, src, dmg * THORN_REFLECT * itemCount(t, 'thorn'), true);
+    effects.push({ x1: t.x, y1: t.y, x2: src.x, y2: src.y, side: t.side, t: 0.25, w: 2, color: '#ff7a59' });
+  }
+  if (t.isBarracks) {
+    if (t.side === ENEMY && !t.dropped && t.hp < BARRACKS_HP / 2) { t.dropped = true; addDrop(Math.max(0, t.x - 1), t.y); }
+    return;
+  }
+  if (t.hp > 0) return;
+  if (src.side === PLAYER && t.side === ENEMY && !t.isHero) gold += t.power;
+  if (t.side === ENEMY && (t.isHero || (t.power >= SOLDIER_DROP_POWER && Math.random() < SOLDIER_DROP_CHANCE))) addDrop(t.x, t.y);
+  if (t.isHero && t.side === PLAYER && t.items.length) { for (const k of t.items) addDrop(t.x, t.y, k); t.items = []; }
+}
+
+// heroes whose leader aura covers this soldier
+const auraHeroes = u => units.filter(h => h.isHero && h.hp > 0 && h.side === u.side && cheb(h.x, h.y, u.x, u.y) <= auraRange(h));
+function auraBoosted(u) { return auraHeroes(u).length > 0; }
+
+function attack(u, t) {
+  let dmg, hits = 1, atkCd = ATTACK_INTERVAL;
+  if (u.isHero) {
+    dmg = heroDmg(u);
+    if (itemCount(u, 'giant') && (t.isHero || (!t.isBarracks && t.power >= GIANT_MIN_POWER))) dmg *= 1 + GIANT_BONUS * itemCount(u, 'giant');
+    if (u.doubleShots > 0) { u.doubleShots--; hits = 2; }
+    u.hits = (u.hits || 0) + 1;
+    if (itemCount(u, 'rapid') && u.hits % RAPID_EVERY === 0) hits++;
+    atkCd = heroAtk(u);
+  } else {
+    const hs = auraHeroes(u);
+    dmg = u.power * DAMAGE_PER_POWER * (hs.length ? 1 + HERO_AURA_BONUS : 1);
+    if (hs.some(h => itemCount(h, 'horn'))) atkCd = ATTACK_INTERVAL / (1 + RALLY_ATK_SPEED);
+  }
+  for (let i = 0; i < hits; i++) dealDamage(u, t, dmg);
+  u.atkCd = atkCd;
+  effects.push({ x1: u.x, y1: u.y, x2: t.x, y2: t.y, side: u.side, t: 0.25, w: u.isHero ? hits * 2 : 1 });
+  const splash = u.isHero && HERO_TYPES[u.type].splash;
+  if (splash) {
+    for (const e of units) if (e !== t && e.side !== u.side && e.hp > 0 && cheb(e.x, e.y, t.x, t.y) <= splash)
+      dealDamage(u, e, dmg * MAGE_SPLASH_FRACTION);
+    effects.push({ blast: true, x: t.x, y: t.y, r: splash, side: u.side, t: 0.3 });
+  }
+}
+
+// Returns true when the skill fired. (tx, ty) is the clicked tile for Mage and Knight.
+function castSkill(h, tx, ty) {
+  if (!h || h.hp <= 0 || h.skillCd > 0 || gameOver) return false;
+  if (h.type === 'spear') {
+    for (const e of units) if (e.side !== h.side && e.hp > 0 && cheb(e.x, e.y, h.x, h.y) <= SPEAR_TAUNT_RADIUS) {
+      e.tauntT = SPEAR_TAUNT_TIME * skillPow(h); e.tauntBy = h;
+    }
+    effects.push({ blast: true, x: h.x, y: h.y, r: SPEAR_TAUNT_RADIUS, side: h.side, t: 0.6, color: '#ffb347' });
+  } else if (h.type === 'archer') {
+    h.doubleShots = Math.round(ARCHER_DOUBLE_SHOTS * skillPow(h));
+    effects.push({ ring: true, x: h.x, y: h.y, side: h.side, t: 0.5 });
+  } else if (h.type === 'mage') {
+    if (tx === undefined || cheb(h.x, h.y, tx, ty) > MAGE_BLAST_RANGE) return false;
+    const dmg = MAGE_BLAST_DMG * starMult(h) * skillPow(h);
+    for (const e of units) if (e.side !== h.side && e.hp > 0 && cheb(e.x, e.y, tx, ty) <= MAGE_BLAST_RADIUS) dealDamage(h, e, dmg);
+    for (const b of barracks) if (b.alive && b.side !== h.side && cheb(b.x, b.y, tx, ty) <= MAGE_BLAST_RADIUS) dealDamage(h, b, dmg);
+    effects.push({ x1: h.x, y1: h.y, x2: tx, y2: ty, side: h.side, t: 0.4, w: 3 });
+    effects.push({ blast: true, x: tx, y: ty, r: MAGE_BLAST_RADIUS, side: h.side, t: 0.7, color: '#c77dff' });
+  } else if (h.type === 'knight') {
+    if (tx === undefined) return false;
+    const dx = Math.sign(tx - h.x), dy = Math.sign(ty - h.y);
+    if (!dx && !dy) return false;
+    let nx = h.x, ny = h.y;
+    for (let i = 0; i < KNIGHT_DASH_TILES && (nx !== tx || ny !== ty); i++) {
+      const ax = nx + dx, ay = ny + dy;
+      if (!inBounds(ax, ay) || barracksAt(ax, ay)) break;
+      nx = ax; ny = ay;
+    }
+    if (nx === h.x && ny === h.y) return false;
+    effects.push({ x1: h.x, y1: h.y, x2: nx, y2: ny, side: h.side, t: 0.5, w: 6, color: '#ffe066' });
+    h.x = nx; h.y = ny; h.moving = null;
+    if (h.mode === 'hold') h.order = { x: nx, y: ny };
+    for (const e of units) if (e.side !== h.side && e.hp > 0 && cheb(e.x, e.y, nx, ny) <= 1) {
+      dealDamage(h, e, heroDmg(h) * KNIGHT_DASH_DMG_MULT * skillPow(h));
+      const kx = Math.sign(e.x - nx) || dx, ky = Math.sign(e.y - ny) || dy;
+      for (let i = 0; i < KNIGHT_KNOCKBACK; i++) {
+        const ax = e.x + kx, ay = e.y + ky;
+        if (!inBounds(ax, ay) || barracksAt(ax, ay)) break;
+        e.x = ax; e.y = ay;
+      }
+      e.moving = null;
+    }
+    effects.push({ blast: true, x: nx, y: ny, r: 1, side: h.side, t: 0.4, color: '#ffe066' });
+  }
+  if (itemCount(h, 'edge')) { // Spell Edge burst around the hero
+    const dmg = heroDmg(h) * SPELL_EDGE_MULT * itemCount(h, 'edge');
+    for (const e of units) if (e.side !== h.side && e.hp > 0 && cheb(e.x, e.y, h.x, h.y) <= 1) dealDamage(h, e, dmg);
+    effects.push({ blast: true, x: h.x, y: h.y, r: 1, side: h.side, t: 0.5, color: '#ff7a59' });
+  }
+  h.skillCd = heroSkillCd(h);
+  return true;
+}
+
+// Three same-side, same-type, same-star heroes: the middle one has the other two within 1 tile (Chebyshev).
+function mergeHeroes() {
+  for (const c of units) {
+    if (!c.isHero || c.hp <= 0 || c.moving || c.star >= HERO_MAX_STAR) continue;
+    const mates = units.filter(o => o !== c && o.isHero && o.hp > 0 && !o.moving && o.side === c.side &&
+                                    o.type === c.type && o.star === c.star && cheb(o.x, o.y, c.x, c.y) <= 1);
+    if (mates.length < 2) continue;
+    const gone = mates.slice(0, 2);
+    for (const g of gone) {
+      g.hp = 0; g.merged = true;
+      effects.push({ x1: g.x, y1: g.y, x2: c.x, y2: c.y, side: c.side, t: 0.8, w: 4, color: '#ffd24a' });
+      if (selected === g) selected = c;
+      if (aiming === g) aiming = null;
+    }
+    c.star++;
+    const back = [];
+    for (const g of gone) for (const k of g.items) if (!giveItem(c, k)) back.push(k);
+    for (const g of gone) g.items = [];
+    returnItems(back, c.x, c.y);
+    c.hp = heroMaxHp(c);
+    c.skillCd = Math.min(c.skillCd, ...gone.map(g => g.skillCd));
+    c.doubleShots = Math.max(c.doubleShots, ...gone.map(g => g.doubleShots));
+    effects.push({ heroMerge: true, x: c.x, y: c.y, star: c.star, t: 1.2, max: 1.2 });
+    // star-up: flash and screen shake (lighter for the enemy's)
+    if (c.side === PLAYER) { flashT = 0.25; shake(0.45, 7); } else shake(0.25, 3);
+  }
+}
+
+function spawn(b) {
+  const power = SPAWN_POWER + bannerBonus(b);
+  const u = {
+    id: nextId++, side: b.side, power, hp: power * HP_PER_POWER,
+    x: b.x, y: b.y, moving: null, atkCd: 0, home: b.id,
+    mode: b.flag && (b.flag.x !== b.x || b.flag.y !== b.y) ? 'rally' : 'march', order: null,
+  };
+  units.push(u);
+}
+
+function nearestEnemyBarracks(u) {
+  let best = null, bd = Infinity;
+  for (const b of barracks) if (b.alive && b.side !== u.side) {
+    const d = Math.hypot(b.x - u.x, b.y - u.y);
+    if (d < bd) { bd = d; best = b; }
+  }
+  return best;
+}
+
+function findTarget(u) {
+  if (u.tauntT > 0) {
+    const t = u.tauntBy;
+    if (t && t.hp > 0 && cheb(u.x, u.y, t.x, t.y) <= rangeOf(u, t.x, t.y)) return t;
+  }
+  let best = null, bd = Infinity;
+  for (const e of units) if (e.side !== u.side && e.hp > 0) {
+    const d = cheb(u.x, u.y, e.x, e.y);
+    if (d <= rangeOf(u, e.x, e.y) && d < bd) { bd = d; best = e; }
+  }
+  if (best) return best;
+  for (const b of barracks) if (b.alive && b.side !== u.side) {
+    const d = cheb(u.x, u.y, b.x, b.y);
+    if (d <= rangeOf(u, b.x, b.y) && d < bd) { bd = d; best = b; }
+  }
+  return best;
+}
+
+function goalOf(u) {
+  if (u.mode === 'hold') return u.order;
+  if (u.tauntT > 0 && u.tauntBy && u.tauntBy.hp > 0) return u.tauntBy;
+  if (u.mode === 'rally') {
+    const f = barracks[u.home].flag;
+    if (u.x === f.x && u.y === f.y) u.mode = 'march'; else return f;
+  }
+  return nearestEnemyBarracks(u);
+}
+
+function updateUnit(u, dt) {
+  u.atkCd = Math.max(0, u.atkCd - dt);
+  if (u.tauntT > 0) { u.tauntT -= dt; if (u.tauntT <= 0 || !u.tauntBy || u.tauntBy.hp <= 0) { u.tauntT = 0; u.tauntBy = null; } }
+  if (u.isHero) u.skillCd = Math.max(0, u.skillCd - dt);
+  // finish an in-progress step
+  let arrived = false;
+  if (u.moving) {
+    u.moving.t += dt;
+    if (u.moving.t >= u.moving.total) { u.x = u.moving.x; u.y = u.moving.y; u.moving = null; arrived = true; }
+  }
+  // attack whatever is in range (from the tile we stand on logically)
+  const target = findTarget(u);
+  if (target && u.atkCd <= 0) attack(u, target);
+  // enemy heroes fire their skill as soon as it is ready and something is in range
+  if (u.isHero && u.side === ENEMY && target && u.skillCd <= 0 && !u.moving && target.hp > 0) castSkill(u, target.x, target.y);
+  // stand still for the tick we arrive, so soldiers passing a friendly tile get a chance to merge
+  if (u.moving || arrived) return;
+  // marching / rallying soldiers stop to fight; held soldiers follow their order regardless
+  if (target && u.mode !== 'hold') return;
+  const g = goalOf(u);
+  if (!g || (g.x === u.x && g.y === u.y)) return;
+  const field = fieldTo(g.x, g.y);
+  let best = null, bv = field[u.y * COLS + u.x];
+  for (const [dx, dy] of DIRS) {
+    const nx = u.x + dx, ny = u.y + dy;
+    if (!inBounds(nx, ny)) continue;
+    const v = field[ny * COLS + nx] + unitStepCost(u, u.x, u.y, nx, ny) * 0.001; // tie-break toward cheaper step
+    if (v < bv) { bv = v; best = [nx, ny]; }
+  }
+  if (best) u.moving = { x: best[0], y: best[1], t: 0, total: unitStepCost(u, u.x, u.y, best[0], best[1]) };
+}
+
+const MODE_RANK = { hold: 2, rally: 1, march: 0 };
+function mergeUnits() {
+  if (!MERGE_ENABLED) return;
+  const byTile = new Map();
+  for (const u of units) {
+    if (u.hp <= 0 || u.moving || u.isHero) continue;
+    const key = u.side + ':' + u.x + ',' + u.y;
+    const k = byTile.get(key);
+    if (!k) { byTile.set(key, u); continue; }
+    if (k.power + u.power > MERGE_POWER_CAP) continue;
+    // keeper: the one with the stronger order, else the older one
+    const [keep, gone] = (MODE_RANK[u.mode] > MODE_RANK[k.mode]) ? [u, k] : [k, u];
+    // the drawing slides the two slimes together, then jiggles the new one (see drawSlime)
+    keep.mergeAt = time; keep.mergeP = [keep.power, gone.power];
+    keep.power += gone.power;
+    keep.hp += gone.hp;
+    keep.atkCd = Math.min(keep.atkCd, gone.atkCd);
+    gone.hp = 0; gone.merged = true;
+    if (selected === gone) selected = keep;
+    byTile.set(key, keep);
+    if (keep.power >= SLIME_POP_POWER) { effects.push({ pop: true, x: keep.x, y: keep.y, side: keep.side, t: 0.45, max: 0.45 }); shake(0.12, 2); }
+    else effects.push({ ring: true, x: keep.x, y: keep.y, side: keep.side, t: 0.4 });
+  }
+}
+
+function update(dt) {
+  time += dt;
+  terrainCd = Math.max(0, terrainCd - dt);
+  goldT += dt;
+  while (goldT >= GOLD_INTERVAL) { goldT -= GOLD_INTERVAL; gold++; }
+  enemyHeroT += dt;
+  if (enemyHeroT >= ENEMY_HERO_INTERVAL) {
+    enemyHeroT -= ENEMY_HERO_INTERVAL;
+    const b = barracks.find(b => b.alive && b.side === ENEMY);
+    const t = b && freeTileNear(b);
+    if (t) { makeHero(ENEMY, HERO_KEYS[Math.floor(Math.random() * HERO_KEYS.length)], 1, t.x, t.y);
+             effects.push({ ring: true, x: t.x, y: t.y, side: ENEMY, t: 0.5 }); }
+  }
+  for (const b of barracks) if (b.alive) {
+    b.spawnT -= dt;
+    if (b.spawnT <= 0) { b.spawnT += SPAWN_INTERVAL; spawn(b); }
+  }
+  for (const u of units) if (u.hp > 0) updateUnit(u, dt);
+  for (const b of barracks) if (b.alive && b.hp <= 0) { b.alive = false; b.hp = 0; }
+  mergeUnits();
+  mergeHeroes();
+  units = units.filter(u => u.hp > 0);
+  pickupDrops();
+  updateDrops(dt);
+  if (selected && selected.hp <= 0) selected = null;
+  if (group) { group = group.filter(h => h.hp > 0); if (group.length < 2) { if (!selected && group[0]) selected = group[0]; group = null; } else if (!selected) selected = group[0]; }
+  if (aiming && aiming.hp <= 0) aiming = null;
+  for (const e of effects) e.t -= dt;
+  effects = effects.filter(e => e.t > 0);
+  const alive = s => barracks.some(b => b.alive && b.side === s);
+  if (!alive(ENEMY)) gameOver = 'win';
+  else if (!alive(PLAYER)) gameOver = 'lose';
+}
+
+// ---------------- terrain lever ----------------
+function editTerrain(x, y, delta) {
+  if (terrainCd > 0 || gameOver) return false;
+  const nh = heights[y][x] + delta;
+  if (nh < 0 || nh > MAX_HEIGHT) return false;
+  heights[y][x] = nh;
+  fieldCache.clear();
+  terrainCd = TERRAIN_COOLDOWN;
+  effects.push({ ring: true, x, y, side: -1, t: 0.5 });
+  return true;
+}
+
+// ---------------- selection helpers ----------------
+function shake(t, amp) { shakeAmp = shakeT > 0 ? Math.max(shakeAmp, amp) : amp; shakeT = Math.max(shakeT, t); }
+const playerHeroes = () => units.filter(u => u.isHero && u.side === PLAYER && u.hp > 0).sort((a, b) => a.id - b.id);
+function selectHero(h) { selected = h || null; group = null; aiming = null; }
+
+// Tab: next (or previous) living hero
+function cycleHero(dir) {
+  const hs = playerHeroes();
+  if (!hs.length) return null;
+  const i = hs.indexOf(selected);
+  selectHero(hs[i < 0 ? (dir > 0 ? 0 : hs.length - 1) : (i + dir + hs.length) % hs.length]);
+  return selected;
+}
+
+// Send several heroes to (tx, ty) together: the closest takes the target, the rest the nearest free tiles around it.
+// Free = no barracks, no hero standing or holding there (other than the group itself), not given to another member.
+function orderGroup(hs, tx, ty) {
+  const taken = new Set();
+  for (const u of units) if (u.isHero && u.hp > 0 && !hs.includes(u)) {
+    taken.add(u.x + ',' + u.y);
+    if (u.side === PLAYER && u.mode === 'hold' && u.order) taken.add(u.order.x + ',' + u.order.y);
+  }
+  const cand = [];
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++)
+    if (!barracksAt(x, y)) cand.push({ x, y, d: cheb(x, y, tx, ty) * 100 + Math.hypot(x - tx, y - ty) });
+  cand.sort((a, b) => a.d - b.d);
+  const order = [...hs].sort((a, b) => Math.hypot(a.x - tx, a.y - ty) - Math.hypot(b.x - tx, b.y - ty));
+  for (const h of order) {
+    const c = cand.find(c => !taken.has(c.x + ',' + c.y));
+    if (!c) break;
+    taken.add(c.x + ',' + c.y);
+    h.mode = 'hold'; h.order = { x: c.x, y: c.y };
+  }
+}
+
+// box select in canvas pixels: your heroes whose drawn centre is inside
+function boxSelect(x0, y0, x1, y1) {
+  const [ax, bx] = [Math.min(x0, x1), Math.max(x0, x1)], [ay, by] = [Math.min(y0, y1), Math.max(y0, y1)];
+  const hs = playerHeroes().filter(h => { const [ux, uy] = unitPos(h), X = cx(ux), Y = cx(uy); return X >= ax && X <= bx && Y >= ay && Y <= by; });
+  aiming = null;
+  if (hs.length >= 2) { group = hs; selected = hs[0]; } else selectHero(hs[0]);
+  return hs;
+}
+
+// ---------------- rendering ----------------
+const HEIGHT_COLOR = ['#3a5a3a', '#5d7d45', '#8f8a55', '#b8a77a'];
+
+function unitPos(u) {
+  if (!u.moving) return [u.x, u.y];
+  const k = Math.min(1, u.moving.t / u.moving.total);
+  return [u.x + (u.moving.x - u.x) * k, u.y + (u.moving.y - u.y) * k];
+}
+const cx = x => x * TILE + TILE / 2;
+
+function draw() {
+  ctx.save();
+  if (shakeT > 0) { // screen shake (real time, so it also settles while paused)
+    const a = shakeAmp * Math.min(1, shakeT / 0.3);
+    ctx.translate(Math.sin(rt * 97) * a, Math.cos(rt * 83) * a);
+  }
+  ctx.fillStyle = '#000'; ctx.fillRect(-20, -20, canvas.width + 40, canvas.height + 40);
+  ctx.font = '10px system-ui';
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    const h = heights[y][x];
+    ctx.fillStyle = HEIGHT_COLOR[h];
+    ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+    ctx.strokeRect(x * TILE + 0.5, y * TILE + 0.5, TILE - 1, TILE - 1);
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(h, x * TILE + 3, y * TILE + 2);
+  }
+  drawHover();
+  // barracks, drawn as slime vats
+  for (const b of barracks) drawVat(b);
+  // item drops (drifting ones bob and leave a faint trail toward home)
+  for (const d of drops) {
+    const drifting = d.age >= DROP_DRIFT_DELAY && !d.home;
+    const X = cx(d.fx), Y = cx(d.fy) + 9 - (drifting ? 3 + Math.sin(time * 5 + d.fx) * 2 : 0);
+    if (drifting) { ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.beginPath(); ctx.arc(X, Y, 11, 0, Math.PI * 2); ctx.fill(); }
+    else if (d.age > DROP_DRIFT_DELAY - 2) { // about to drift: soft pulse
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.3 + 0.3 * Math.sin(time * 10)) + ')';
+      ctx.beginPath(); ctx.arc(X, Y, 11, 0, Math.PI * 2); ctx.stroke();
+    }
+    drawItemIcon(itemDef(d.item), d.item, X, Y, 8, true);
+  }
+  // rally flags
+  for (const b of barracks) if (b.flag && b.alive) {
+    const fx = cx(b.flag.x), fy = cx(b.flag.y);
+    ctx.strokeStyle = 'rgba(120,180,255,0.5)'; ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(cx(b.x), cx(b.y)); ctx.lineTo(fx, fy); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = '#fff';
+    ctx.beginPath(); ctx.moveTo(fx - 4, fy + 12); ctx.lineTo(fx - 4, fy - 12); ctx.stroke();
+    ctx.fillStyle = SIDE_COLOR[PLAYER];
+    ctx.beginPath(); ctx.moveTo(fx - 4, fy - 12); ctx.lineTo(fx + 10, fy - 7); ctx.lineTo(fx - 4, fy - 2); ctx.fill();
+  }
+  // order marker for the selected soldier
+  for (const s of group || (selected ? [selected] : [])) if (s.mode === 'hold' && s.order) {
+    ctx.strokeStyle = '#ffe066';
+    ctx.strokeRect(s.order.x * TILE + 3, s.order.y * TILE + 3, TILE - 6, TILE - 6);
+  }
+  // leader aura rings
+  for (const h of units) if (h.isHero) {
+    const [hx, hy] = unitPos(h);
+    ctx.fillStyle = h.side === PLAYER ? 'rgba(61,139,255,0.06)' : 'rgba(255,75,75,0.06)';
+    ctx.strokeStyle = h.side === PLAYER ? 'rgba(120,180,255,0.3)' : 'rgba(255,120,120,0.3)';
+    ctx.beginPath(); ctx.arc(cx(hx), cx(hy), (auraRange(h) + 0.5) * TILE, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+  // skill aiming preview
+  if (aiming && mouseTile && inBounds(mouseTile.x, mouseTile.y)) {
+    const mt = mouseTile;
+    if (aiming.type === 'mage') {
+      const ok = cheb(aiming.x, aiming.y, mt.x, mt.y) <= MAGE_BLAST_RANGE, r = MAGE_BLAST_RADIUS;
+      ctx.fillStyle = ok ? 'rgba(199,125,255,0.3)' : 'rgba(120,120,120,0.3)';
+      ctx.fillRect((mt.x - r) * TILE, (mt.y - r) * TILE, (2 * r + 1) * TILE, (2 * r + 1) * TILE);
+    } else {
+      ctx.strokeStyle = '#ffe066'; ctx.setLineDash([6, 4]); ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx(aiming.x), cx(aiming.y)); ctx.lineTo(cx(mt.x), cx(mt.y)); ctx.stroke();
+      ctx.setLineDash([]); ctx.lineWidth = 1;
+    }
+  }
+  // item drag: highlight the hero under the cursor
+  if (dragItem !== null && mouseTile) {
+    const h = heroAtPoint(mouseTile.px, mouseTile.py);
+    if (h) {
+      const [hx, hy] = unitPos(h);
+      ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(cx(hx), cx(hy), TILE * 0.62, 0, Math.PI * 2); ctx.stroke(); ctx.lineWidth = 1;
+    }
+  }
+  // units: slimes first (small under big), heroes on top so they stand out
+  const slimes = units.filter(u => !u.isHero).sort((a, b) => a.power - b.power);
+  for (const u of slimes) drawSlime(u);
+  for (const u of units) if (u.isHero) drawHero(u);
+  // effects
+  for (const e of effects) {
+    ctx.globalAlpha = Math.min(1, e.t * 4);
+    if (e.dmgNum !== undefined) {
+      const k = 1 - e.t / e.max;
+      ctx.globalAlpha = Math.min(1, e.t * 3);
+      ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.strokeStyle = '#000'; ctx.lineWidth = 2.5;
+      ctx.fillStyle = e.side === ENEMY ? '#fff2a8' : '#ff9a8a';
+      const tx = cx(e.x) + e.j * 5, ty = cx(e.y) - TILE * 0.3 - k * 16;
+      ctx.strokeText(e.dmgNum, tx, ty); ctx.fillText(e.dmgNum, tx, ty);
+      ctx.lineWidth = 1; ctx.font = '10px system-ui';
+    } else if (e.burst) {
+      const k = 1 - e.t / e.max, n = e.n || 10;
+      ctx.globalAlpha = Math.min(1, e.t * 2.5);
+      for (let i = 0; i < n; i++) {
+        const a = i * Math.PI * 2 / n + (i % 2) * 0.3, d = TILE * (0.2 + k * (0.7 + (i % 3) * 0.15));
+        ctx.fillStyle = e.colors ? e.colors[i % e.colors.length] : e.color;
+        ctx.beginPath(); ctx.arc(cx(e.x) + Math.cos(a) * d, cx(e.y) + Math.sin(a) * d, 3 * (1 - k) + 1, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.strokeStyle = e.color; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(cx(e.x), cx(e.y), TILE * (0.3 + k * 0.5), 0, Math.PI * 2); ctx.stroke(); ctx.lineWidth = 1;
+    } else if (e.pop) {
+      const k = 1 - e.t / e.max;
+      ctx.globalAlpha = Math.min(1, e.t * 3);
+      ctx.strokeStyle = SIDE_COLOR[e.side]; ctx.lineWidth = 3 * (1 - k) + 1;
+      ctx.beginPath(); ctx.arc(cx(e.x), cx(e.y), TILE * (0.35 + 0.55 * k), 0, Math.PI * 2); ctx.stroke(); ctx.lineWidth = 1;
+      ctx.fillStyle = SIDE_COLOR[e.side];
+      for (let i = 0; i < 6; i++) { // droplets
+        const a = i * Math.PI / 3 + 0.5, d = TILE * (0.3 + 0.6 * k);
+        ctx.beginPath(); ctx.arc(cx(e.x) + Math.cos(a) * d, cx(e.y) + Math.sin(a) * d - 6 * Math.sin(k * Math.PI), 2.5, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (e.text) {
+      const k = 1 - e.t / e.max;
+      ctx.globalAlpha = Math.min(1, e.t * 2);
+      ctx.fillStyle = e.color || '#fff'; ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
+      const tx = Math.max(50, Math.min(canvas.width - 50, cx(e.x))), ty = Math.max(10, cx(e.y) - TILE * (0.7 + k * 0.6));
+      ctx.strokeText(e.text, tx, ty); ctx.fillText(e.text, tx, ty);
+      ctx.lineWidth = 1; ctx.font = '10px system-ui';
+    } else if (e.heroMerge) {
+      const k = 1 - e.t / e.max; // 0 -> 1
+      ctx.globalAlpha = Math.min(1, e.t * 2);
+      ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(cx(e.x), cx(e.y), TILE * (0.4 + 1.6 * k), 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 8; i++) {
+        const a = i * Math.PI / 4 + k;
+        ctx.beginPath();
+        ctx.moveTo(cx(e.x) + Math.cos(a) * TILE * 0.5, cx(e.y) + Math.sin(a) * TILE * 0.5);
+        ctx.lineTo(cx(e.x) + Math.cos(a) * TILE * (0.8 + k), cx(e.y) + Math.sin(a) * TILE * (0.8 + k));
+        ctx.stroke();
+      }
+      ctx.lineWidth = 1;
+      ctx.fillStyle = '#ffd24a'; ctx.font = 'bold 18px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('\u2605'.repeat(e.star) + ' MERGE', Math.max(60, Math.min(canvas.width - 60, cx(e.x))), Math.max(12, cx(e.y) - TILE * (0.9 + k * 0.6)));
+      ctx.font = '10px system-ui';
+    } else if (e.blast) {
+      ctx.globalAlpha = Math.min(0.6, e.t * 2);
+      ctx.fillStyle = e.color || SIDE_COLOR[e.side];
+      ctx.fillRect((e.x - e.r) * TILE, (e.y - e.r) * TILE, (2 * e.r + 1) * TILE, (2 * e.r + 1) * TILE);
+    } else if (e.ring) {
+      ctx.strokeStyle = e.side < 0 ? '#fff' : SIDE_COLOR[e.side];
+      ctx.beginPath(); ctx.arc(cx(e.x), cx(e.y), TILE * 0.5, 0, Math.PI * 2); ctx.stroke();
+    } else {
+      ctx.strokeStyle = e.color || (e.side === PLAYER ? '#9cf' : '#f99');
+      ctx.lineWidth = e.w || 1;
+      ctx.beginPath(); ctx.moveTo(cx(e.x1), cx(e.y1)); ctx.lineTo(cx(e.x2), cx(e.y2)); ctx.stroke();
+      ctx.lineWidth = 1;
+    }
+    ctx.globalAlpha = 1;
+  }
+  // box select rectangle
+  if (press && boxing && mouseAt) {
+    ctx.fillStyle = 'rgba(255,224,102,0.08)'; ctx.strokeStyle = '#ffe066'; ctx.setLineDash([5, 3]);
+    ctx.fillRect(press.px, press.py, mouseAt.px - press.px, mouseAt.py - press.py);
+    ctx.strokeRect(press.px + 0.5, press.py + 0.5, mouseAt.px - press.px, mouseAt.py - press.py); ctx.setLineDash([]);
+  }
+  ctx.restore();
+  if (flashT > 0) { ctx.fillStyle = 'rgba(255,240,190,' + (flashT / 0.25 * 0.45) + ')'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+  if (speed > 1 && !paused && !gameOver) {
+    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(canvas.width - 44, 4, 40, 18);
+    ctx.fillStyle = '#ffe066'; ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(speed + 'x \u25B6\u25B6', canvas.width - 24, 13); ctx.font = '10px system-ui';
+  }
+  if (paused || gameOver) {
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 32px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const msg = gameOver === 'win' ? 'VICTORY' : gameOver === 'lose' ? 'DEFEAT' : 'PAUSED';
+    ctx.fillText(msg, canvas.width / 2, canvas.height / 2 - 10);
+    ctx.font = '14px system-ui';
+    ctx.fillText(gameOver ? 'Press R to restart' : 'Space to resume (orders still work)', canvas.width / 2, canvas.height / 2 + 22);
+  }
+}
+
+function drawHero(u) {
+  const [ux, uy] = unitPos(u);
+  const X = cx(ux), Y = cx(uy), s = 15, def = HERO_TYPES[u.type];
+  ctx.fillStyle = SIDE_DARK[u.side];
+  ctx.fillRect(X - s, Y - s, 2 * s, 2 * s);
+  ctx.fillStyle = SIDE_COLOR[u.side];
+  ctx.fillRect(X - s + 3, Y - s + 3, 2 * s - 6, 2 * s - 6);
+  const sel = u === selected || (group && group.includes(u));
+  if (sel) { ctx.strokeStyle = 'rgba(255,224,102,0.5)'; ctx.lineWidth = 2; ctx.strokeRect(X - s - 4, Y - s - 4, 2 * s + 8, 2 * s + 8); }
+  ctx.strokeStyle = sel ? '#ffe066' : '#ffd24a';
+  ctx.lineWidth = sel ? 3 : 1.5;
+  ctx.strokeRect(X - s, Y - s, 2 * s, 2 * s); ctx.lineWidth = 1;
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 15px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(def.letter, X, Y + 1);
+  // star pips
+  ctx.fillStyle = '#ffd24a';
+  for (let i = 0; i < u.star; i++) {
+    const px = X + (i - (u.star - 1) / 2) * 8;
+    ctx.beginPath(); ctx.arc(px, Y - s - 4, 3, 0, Math.PI * 2); ctx.fill();
+  }
+  // skill cooldown: dark sweep over the body, green corner dot when ready
+  if (u.skillCd > 0) {
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.beginPath(); ctx.moveTo(X, Y);
+    ctx.arc(X, Y, s * 0.9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, u.skillCd / heroSkillCd(u))); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = '9px system-ui';
+    ctx.fillText(Math.ceil(u.skillCd), X + s - 5, Y + s - 6);
+  } else {
+    ctx.fillStyle = '#6f6';
+    ctx.beginPath(); ctx.arc(X + s - 3, Y + s - 3, 3.5, 0, Math.PI * 2); ctx.fill();
+  }
+  if (u.doubleShots > 0) {
+    ctx.fillStyle = '#9cf';
+    for (let i = 0; i < u.doubleShots; i++) ctx.fillRect(X - s + 2 + i * 5, Y + s - 5, 3, 3);
+  }
+  // item icons down the left edge (13 px, colour + letters); right click one on the selected hero to unequip
+  u.items.forEach((k, i) => { const [ix, iy] = heroItemPos(u, i); drawItemIcon(itemDef(k), k, ix, iy, ITEM_ICON_R, true); });
+  ctx.font = '10px system-ui';
+  hpBar(X - s, Y + s + 2, 2 * s, u.hp / heroMaxHp(u));
+}
+const ITEM_ICON_R = 6.5;
+function heroItemPos(u, i) {
+  const [ux, uy] = unitPos(u);
+  return [cx(ux) - 15, cx(uy) - 13.5 + i * 13.5];
+}
+
+// ---------------- slimes ----------------
+// radius grows with the square root of power; big ones also get wider (chunky), capped to fit a tile
+const slimeRadius = p => Math.min(TILE * 0.42, 7 + Math.sqrt(p) * 2.5);
+const MERGE_SLIDE = 0.18, MERGE_JIGGLE = 0.55; // seconds (game time) of the merge animation
+
+// one blob with its bottom centre at (X, base); w/h from radius and squash
+function drawBlob(X, base, r, sx, sy, side, dir, blink, outline, lw) {
+  const w = r * sx, h = r * 1.6 * sy;
+  ctx.beginPath();
+  ctx.moveTo(X - w, base);
+  ctx.bezierCurveTo(X - w * 1.08, base - h * 0.72, X - w * 0.55, base - h, X, base - h);
+  ctx.bezierCurveTo(X + w * 0.55, base - h, X + w * 1.08, base - h * 0.72, X + w, base);
+  ctx.quadraticCurveTo(X, base + r * 0.2, X - w, base);
+  ctx.closePath();
+  ctx.fillStyle = SIDE_COLOR[side]; ctx.fill();
+  ctx.strokeStyle = outline; ctx.lineWidth = lw; ctx.stroke(); ctx.lineWidth = 1;
+  // darker belly and a glossy highlight
+  ctx.fillStyle = 'rgba(0,0,0,0.16)';
+  ctx.beginPath(); ctx.ellipse(X, base - h * 0.12, w * 0.8, h * 0.16, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.45)';
+  ctx.beginPath(); ctx.ellipse(X - w * 0.42, base - h * 0.74, w * 0.16, h * 0.1, -0.6, 0, Math.PI * 2); ctx.fill();
+  // eyes
+  const e = Math.max(1.7, r * 0.15), ey = base - h * 0.74;
+  for (const sgn of [-1, 1]) {
+    const ex = X + sgn * w * 0.3 + dir * w * 0.1;
+    if (blink) { ctx.strokeStyle = '#111'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(ex - e, ey); ctx.lineTo(ex + e, ey); ctx.stroke(); ctx.lineWidth = 1; continue; }
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(ex, ey, e, e * 1.2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(ex + dir * e * 0.35, ey + e * 0.15, e * 0.55, 0, Math.PI * 2); ctx.fill();
+  }
+  return h;
+}
+
+function drawSlime(u) {
+  const [ux, uy] = unitPos(u);
+  const X = cx(ux), Y = cx(uy), r = slimeRadius(u.power);
+  const chunk = Math.min(0.22, Math.log10(u.power) * 0.11); // keeps growing wider after the radius cap
+  let sx = 1 + chunk, sy = 1 - chunk * 0.4, lift = 0;
+  const wob = Math.sin(time * 3.2 + u.id * 1.7) * 0.05; // idle wobble
+  sx += wob; sy -= wob;
+  let dir = u.side === PLAYER ? 1 : -1;
+  if (u.moving) { // one hop per tile: stretch in the air, squash at take-off and landing
+    const k = Math.min(1, u.moving.t / u.moving.total), s = Math.sin(k * Math.PI);
+    const up = heights[u.moving.y][u.moving.x] > heights[u.y][u.x];
+    const edge = Math.max(0, 1 - Math.min(k, 1 - k) / 0.18);
+    lift = s * (up ? 3 : 7);
+    sy += 0.18 * s - 0.22 * edge; sx += -0.1 * s + 0.2 * edge;
+    if (up) { sy *= 0.8; sx *= 1.12; } // climbing: flatter
+    if (u.moving.x !== u.x) dir = Math.sign(u.moving.x - u.x);
+  }
+  const base = Y + r * 0.75;
+  const ma = u.mergeAt !== undefined ? time - u.mergeAt : 99;
+  const blink = ((time + u.id * 0.77) % 4.3) < 0.12;
+  const sel = u === selected;
+  const outline = sel ? '#ffe066' : u.mode === 'hold' ? '#fff' : SIDE_DARK[u.side], lw = sel ? 3 : 1.5;
+  // shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  ctx.beginPath(); ctx.ellipse(X, base + 1, r * sx * (1 - lift / 30), r * 0.25, 0, 0, Math.PI * 2); ctx.fill();
+  let h;
+  if (ma < MERGE_SLIDE) { // two slimes slide together
+    const f = 1 - ma / MERGE_SLIDE, [p1, p2] = u.mergeP, r1 = slimeRadius(p1), r2 = slimeRadius(p2);
+    const off = f * (r1 + r2) * 0.55;
+    drawBlob(X - off * r2 / (r1 + r2), base, r1, 0.92, 1.05, u.side, 1, false, SIDE_DARK[u.side], 1.5);
+    h = drawBlob(X + off * r1 / (r1 + r2), base, r2, 0.92, 1.05, u.side, -1, false, SIDE_DARK[u.side], 1.5);
+    h = Math.max(h, r1 * 1.5);
+  } else {
+    if (ma < MERGE_SLIDE + MERGE_JIGGLE) { // ...and jiggle into one
+      const a = ma - MERGE_SLIDE, j = Math.exp(-a * 6) * Math.sin(a * 30) * 0.28;
+      sx += j; sy -= j;
+    }
+    h = drawBlob(X, base - lift, r, sx, sy, u.side, dir, blink, outline, lw);
+  }
+  // power number on the body, outlined so it reads on both colours
+  const fs = Math.round(7 + r * 0.3);
+  ctx.font = 'bold ' + fs + 'px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const ny = base - lift - h * 0.3;
+  ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 2.5; ctx.strokeText(u.power, X, ny);
+  ctx.fillStyle = '#fff'; ctx.fillText(u.power, X, ny); ctx.lineWidth = 1;
+  ctx.font = '10px system-ui';
+  hpBar(X - 10, base - lift - h - 6, 20, u.hp / (u.power * HP_PER_POWER));
+}
+
+// ---------------- vats (barracks) ----------------
+function roundRectPath(x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function drawVat(b) {
+  const X = cx(b.x), Y = cx(b.y), frac = b.hp / BARRACKS_HP;
+  // tub body
+  roundRectPath(X - 16, Y - 8, 32, 22, 6);
+  ctx.fillStyle = b.alive ? '#30343d' : '#2a2a2a'; ctx.fill();
+  ctx.strokeStyle = b.alive ? SIDE_DARK[b.side] : '#555'; ctx.lineWidth = 2; ctx.stroke(); ctx.lineWidth = 1;
+  // bands
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+  ctx.beginPath(); ctx.moveTo(X - 15, Y + 3); ctx.lineTo(X + 15, Y + 3); ctx.stroke();
+  // rim and slime surface
+  ctx.fillStyle = b.alive ? '#1c1f25' : '#222';
+  ctx.beginPath(); ctx.ellipse(X, Y - 8, 16, 6, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = b.alive ? SIDE_COLOR[b.side] : '#555'; ctx.lineWidth = 2; ctx.stroke(); ctx.lineWidth = 1;
+  if (b.alive) {
+    const wob = Math.sin(time * 2.5 + b.id) * 0.8;
+    ctx.fillStyle = SIDE_COLOR[b.side];
+    ctx.beginPath(); ctx.ellipse(X, Y - 7.5, 13 + wob, 4 - wob * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.beginPath(); ctx.ellipse(X - 5, Y - 9, 4, 1.2, 0, 0, Math.PI * 2); ctx.fill();
+    // drips over the rim and rising bubbles
+    ctx.fillStyle = SIDE_COLOR[b.side];
+    ctx.beginPath(); ctx.ellipse(X + 9, Y - 3, 2.2, 4 + Math.sin(time * 1.3 + b.id) * 1.5, 0, 0, Math.PI * 2); ctx.fill();
+    for (let i = 0; i < 3; i++) {
+      const p = (time * 0.6 + i / 3 + b.id * 0.13) % 1;
+      ctx.globalAlpha = 1 - p;
+      ctx.beginPath(); ctx.arc(X - 7 + i * 7, Y - 9 - p * 12, 1.5 + (1 - p) * 1.5, 0, Math.PI * 2);
+      ctx.strokeStyle = SIDE_COLOR[b.side]; ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    // low HP: blink red (real time so it also shows while paused)
+    if (frac < 0.3) {
+      const a = 0.12 + 0.3 * (0.5 + 0.5 * Math.sin(rt * 10));
+      roundRectPath(X - 18, Y - 16, 36, 32, 7);
+      ctx.fillStyle = 'rgba(255,40,40,' + a + ')'; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,80,80,' + (a + 0.3) + ')'; ctx.lineWidth = 2; ctx.stroke(); ctx.lineWidth = 1;
+    }
+    hpBar(X - 16, Y + 16, 32, frac);
+  } else {
+    ctx.strokeStyle = '#777'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(X - 6, Y - 2); ctx.lineTo(X + 6, Y + 10); ctx.moveTo(X + 6, Y - 2); ctx.lineTo(X - 6, Y + 10); ctx.stroke();
+    ctx.lineWidth = 1;
+  }
+  if (b === heroSpawnBarracks()) { // new heroes appear here
+    ctx.fillStyle = '#ffd24a'; ctx.font = 'bold 10px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('H', b.x * TILE + TILE - 5, b.y * TILE + 7); ctx.font = '10px system-ui';
+  }
+}
+
+// ---------------- hover readout ----------------
+// tile under the mouse: outline + height; with a player hero selected, the tiles it could hit from there (height bonus included)
+function drawHover() {
+  if (!mouseTile || !inBounds(mouseTile.x, mouseTile.y) || boxing) return;
+  const { x: mx, y: my } = mouseTile, hh = heights[my][mx];
+  const h = selected && selected.isHero && selected.side === PLAYER ? selected : null;
+  if (h && !aiming) {
+    const inR = (x, y) => inBounds(x, y) && cheb(mx, my, x, y) <= rangeAt(h, mx, my, x, y);
+    ctx.fillStyle = 'rgba(255,224,102,0.10)';
+    ctx.strokeStyle = 'rgba(255,224,102,0.55)'; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (inR(x, y)) {
+      ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
+      if (!inR(x, y - 1)) { ctx.moveTo(x * TILE, y * TILE); ctx.lineTo(x * TILE + TILE, y * TILE); }
+      if (!inR(x, y + 1)) { ctx.moveTo(x * TILE, y * TILE + TILE); ctx.lineTo(x * TILE + TILE, y * TILE + TILE); }
+      if (!inR(x - 1, y)) { ctx.moveTo(x * TILE, y * TILE); ctx.lineTo(x * TILE, y * TILE + TILE); }
+      if (!inR(x + 1, y)) { ctx.moveTo(x * TILE + TILE, y * TILE); ctx.lineTo(x * TILE + TILE, y * TILE + TILE); }
+    }
+    ctx.stroke(); ctx.lineWidth = 1;
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2;
+  ctx.strokeRect(mx * TILE + 1, my * TILE + 1, TILE - 2, TILE - 2); ctx.lineWidth = 1;
+  const label = 'h' + hh + (h && !aiming ? '  rng ' + rangeAt(h, mx, my, mx, my) + (hh > 0 ? '+' : '') : '');
+  ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  const w = ctx.measureText(label).width + 6, lx = Math.min(canvas.width - w, mx * TILE + 2), ly = my * TILE + 2;
+  ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(lx, ly, w, 14);
+  ctx.fillStyle = '#fff'; ctx.fillText(label, lx + 3, ly + 1.5);
+  ctx.font = '10px system-ui';
+}
+
+// Components: round in their color. Finished items: square split in the two component colors, gold edge.
+function drawItemIcon(def, key, x, y, r, label) {
+  ctx.strokeStyle = '#000'; ctx.lineWidth = 1;
+  if (isComponent(key)) {
+    ctx.fillStyle = def.color;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  } else {
+    const [a, b] = def.parts.map(p => COMPONENTS[p].color);
+    ctx.fillStyle = a; ctx.fillRect(x - r, y - r, r, 2 * r);
+    ctx.fillStyle = b; ctx.fillRect(x, y - r, r, 2 * r);
+    ctx.strokeStyle = '#ffd24a'; ctx.strokeRect(x - r, y - r, 2 * r, 2 * r);
+  }
+  if (label) {
+    ctx.fillStyle = '#111'; ctx.font = 'bold 8px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(def.abbr, x, y + 0.5); ctx.font = '10px system-ui';
+  }
+}
+
+function hpBar(x, y, w, frac) {
+  ctx.fillStyle = '#000'; ctx.fillRect(x, y, w, 3);
+  ctx.fillStyle = frac > 0.5 ? '#6f6' : frac > 0.25 ? '#fc4' : '#f44';
+  ctx.fillRect(x, y, w * Math.max(0, Math.min(1, frac)), 3);
+}
+
+function updateHud() {
+  const m = Math.floor(time / 60), s = Math.floor(time % 60);
+  document.getElementById('time').textContent = m + ':' + String(s).padStart(2, '0');
+  const p = document.getElementById('paused');
+  p.textContent = (gameOver ? (gameOver === 'win' ? 'won' : 'lost') : paused ? 'PAUSED' : 'running') + ' \u00b7 ' + speed + 'x';
+  p.className = paused || speed > 1 ? 'on' : '';
+  const c = document.getElementById('cooldown');
+  c.textContent = terrainCd > 0 ? terrainCd.toFixed(1) + 's' : 'ready';
+  c.className = terrainCd > 0 ? '' : 'ready';
+  document.getElementById('pbar').textContent = barracks.filter(b => b.alive && b.side === PLAYER).length;
+  document.getElementById('ebar').textContent = barracks.filter(b => b.alive && b.side === ENEMY).length;
+  const sl = selected;
+  document.getElementById('sel').textContent = group ? group.length + ' heroes (click a tile)' : !sl ? '-' : sl.isHero
+    ? HERO_TYPES[sl.type].name + ' ' + '\u2605'.repeat(sl.star) + ', hp ' + Math.ceil(sl.hp) + ', Q ' +
+      (aiming === sl ? 'aiming' : sl.skillCd > 0 ? sl.skillCd.toFixed(1) + 's' : 'ready')
+    : 'slime, power ' + sl.power + ', hp ' + Math.ceil(sl.hp) + ', ' + sl.mode;
+  // selected hero's items: icon, name, one-line effect, unequip button
+  const isel = document.getElementById('itemsel');
+  const ihtml = sl && sl.isHero && sl.side === PLAYER
+    ? '<div class="head"><span>' + HERO_TYPES[sl.type].name + ' items</span><span>' + sl.items.length + '/' + HERO_ITEM_SLOTS + ' slots</span></div>' +
+      (sl.items.length ? sl.items.map((k, i) => '<div class="it">' + miniIcon(k) + '<span><b style="color:' + (COMPONENTS[k] ? COMPONENTS[k].color : '#ffd24a') + '">' +
+        itemDef(k).name + '</b>: ' + itemDef(k).desc + '</span><button data-un="' + i + '" title="Back to the bench (or right click the icon on the hero)">\u21a9</button></div>').join('')
+        : '<div style="color:#889">No items. Drag one from the bench.</div>') : '';
+  if (isel.innerHTML !== ihtml) isel.innerHTML = ihtml;
+  const msgEl = document.getElementById('msg'), mtext = msgT > 0 ? msgText : '';
+  if (msgEl.textContent !== mtext) msgEl.textContent = mtext;
+  // hero roster: one row per living hero
+  const roster = playerHeroes();
+  const rhtml = roster.length ? roster.map(h => {
+    const f = Math.max(0, h.hp / heroMaxHp(h)), col = f > 0.5 ? '#6f6' : f > 0.25 ? '#fc4' : '#f44';
+    const cd = aiming === h ? 'aim' : h.skillCd > 0 ? Math.ceil(h.skillCd) + 's' : 'Q';
+    return '<div class="row' + (h === selected || (group && group.includes(h)) ? ' sel' : '') + '" data-id="' + h.id + '"><span><b>' + HERO_TYPES[h.type].letter +
+      '</b> ' + HERO_TYPES[h.type].name + ' <span class="st">' + '\u2605'.repeat(h.star) + '</span></span><span class="hpb"><i style="width:' +
+      Math.round(f * 100) + '%;background:' + col + '"></i></span><span>' + h.items.map(miniIcon).join('') + '</span><span class="q' +
+      (h.skillCd > 0 ? '' : ' ready') + '">' + cd + '</span></div>';
+  }).join('') : '<div class="none">No heroes yet. Buy one in the shop below.</div>';
+  if (rosterEl.innerHTML !== rhtml) rosterEl.innerHTML = rhtml;
+  updateTip();
+  const hb = heroSpawnBarracks();
+  document.getElementById('herobar').textContent = !hb ? '-' : (hb.y < ROWS / 2 ? 'top' : 'bottom') + ' barracks';
+  document.getElementById('benchn').textContent = bench.length + '/' + BENCH_SIZE;
+  benchEls.forEach((el, i) => {
+    const k = bench[i], key = k || '';
+    if (el.dataset.k === key) return;
+    el.dataset.k = key;
+    const d = k && itemDef(k);
+    el.className = 'slot' + (k ? ' full' + (isComponent(k) ? '' : ' fin') : '');
+    el.textContent = d ? d.abbr : '';
+    el.style.background = d ? itemBg(k) : '';
+    el.title = !d ? '' : d.name + ': ' + d.desc + (isComponent(k) ? '\nCombines: ' + COMP_KEYS.map(c => COMPONENTS[c].name + ' = ' + FINISHED[RECIPE[k + '+' + c]].name).join(', ') : '');
+  });
+  document.getElementById('gold').textContent = gold;
+  cardEls.forEach((c, i) => {
+    const t = shop[i];
+    c.className = 'card' + (!t ? ' empty' : gold < HERO_COST ? ' poor' : '');
+    if (t) { c.children[0].textContent = HERO_TYPES[t].letter; c.children[1].textContent = HERO_TYPES[t].name + ' \u2605'; }
+  });
+  document.getElementById('reroll').disabled = gold < REROLL_COST || !!gameOver;
+}
+
+// shop cards are built once so clicks are not lost to per-frame rebuilds
+const cardEls = [];
+for (let i = 0; i < SHOP_SIZE; i++) {
+  const c = document.createElement('div');
+  c.className = 'card';
+  c.innerHTML = '<span class="l"></span><span class="n"></span><span class="k">' + (i + 1) + '</span>';
+  c.addEventListener('click', () => buyHero(i));
+  c.addEventListener('mouseenter', () => { hoverCard = i; });
+  c.addEventListener('mouseleave', () => { if (hoverCard === i) hoverCard = null; });
+  document.getElementById('cards').appendChild(c);
+  cardEls.push(c);
+}
+
+// roster rows and unequip buttons are rebuilt when their content changes, so they listen through their containers
+const rosterEl = document.getElementById('roster');
+rosterEl.addEventListener('mousedown', e => {
+  const row = e.target.closest('.row');
+  if (!row) return;
+  e.preventDefault();
+  const h = units.find(u => u.id === +row.dataset.id && u.hp > 0);
+  if (h) selectHero(h);
+});
+document.getElementById('itemsel').addEventListener('mousedown', e => {
+  const b = e.target.closest('button[data-un]');
+  if (!b || !selected) return;
+  e.preventDefault();
+  unequipItem(selected, +b.dataset.un);
+});
+const miniIcon = k => '<span class="mini' + (isComponent(k) ? ' c' : ' f') + '" style="background:' + itemBg(k) + '" title="' + itemDef(k).name + '">' + itemDef(k).abbr + '</span>';
+
+// ---------------- tooltips ----------------
+let hoverCard = null;
+const tipEl = document.getElementById('tip');
+const fmt = v => (Math.round(v * 10) / 10).toString();
+const SKILL_TEXT = {
+  spear: h => 'Taunt: enemies within ' + SPEAR_TAUNT_RADIUS + ' tiles attack it for ' + fmt(SPEAR_TAUNT_TIME * skillPow(h)) + 's',
+  archer: h => 'next ' + Math.round(ARCHER_DOUBLE_SHOTS * skillPow(h)) + ' shots hit twice',
+  mage: h => 'Blast ' + fmt(MAGE_BLAST_DMG * starMult(h) * skillPow(h)) + ' dmg on a 3x3, up to ' + MAGE_BLAST_RANGE + ' tiles away',
+  knight: h => 'Dash ' + KNIGHT_DASH_TILES + ' tiles, ' + fmt(heroDmg(h) * KNIGHT_DASH_DMG_MULT * skillPow(h)) + ' dmg next to landing, knock back',
+};
+const sideName = s => s === PLAYER ? 'Your' : 'Enemy';
+function heroTip(h) {
+  const d = HERO_TYPES[h.type];
+  return '<b>' + sideName(h.side) + ' ' + d.name + ' ' + '\u2605'.repeat(h.star) + '</b>\nHP ' + Math.ceil(h.hp) + ' / ' + Math.ceil(heroMaxHp(h)) +
+    '\nDamage ' + fmt(heroDmg(h)) + ' every ' + heroAtk(h).toFixed(2) + 's' +
+    '\nRange ' + baseRange(h) + ' (here ' + rangeAt(h, h.x, h.y, h.x, h.y) + '+, +1 per level above the target)' +
+    '\nMove ' + d.move + 's per flat tile' +
+    '\nQ ' + (h.skillCd > 0 ? 'in ' + h.skillCd.toFixed(1) + 's' : 'ready') + ' (cd ' + fmt(heroSkillCd(h)) + 's): ' + SKILL_TEXT[h.type](h) +
+    (h.items && h.items.length ? '\nItems: ' + h.items.map(k => itemDef(k).name).join(', ') : '');
+}
+function slimeTip(u) {
+  const hs = auraHeroes(u), dmg = u.power * DAMAGE_PER_POWER * (hs.length ? 1 + HERO_AURA_BONUS : 1);
+  const atk = hs.some(h => itemCount(h, 'horn')) ? ATTACK_INTERVAL / (1 + RALLY_ATK_SPEED) : ATTACK_INTERVAL;
+  return '<b>' + sideName(u.side) + ' slime, power ' + u.power + '</b>\nHP ' + Math.ceil(u.hp) + ' / ' + u.power * HP_PER_POWER +
+    '\nHits ' + fmt(dmg) + (hs.length ? ' (hero aura)' : '') + ' every ' + atk.toFixed(2) + 's' +
+    '\nRange ' + BASE_RANGE + ' (+1 per level above the target)\nOrder: ' + u.mode;
+}
+function vatTip(b) {
+  if (!b.alive) return '<b>' + sideName(b.side) + ' vat</b>\nDestroyed';
+  return '<b>' + sideName(b.side) + ' slime vat</b>\nHP ' + Math.ceil(b.hp) + ' / ' + BARRACKS_HP +
+    '\nNext slime in ' + Math.max(0, b.spawnT).toFixed(1) + 's, power ' + (SPAWN_POWER + bannerBonus(b)) + ' (every ' + SPAWN_INTERVAL + 's)' +
+    (b === heroSpawnBarracks() ? '\nNew heroes appear here' : '');
+}
+function dropTip(d) {
+  const def = itemDef(d.item), left = DROP_DRIFT_DELAY - d.age;
+  return '<b>' + def.name + ' drop</b>\n' + def.desc + '\nWalk a unit over it to pick it up.' +
+    (d.home ? '\nWaiting at your vat (bench full)' : left > 0 ? '\nDrifts to your vat in ' + left.toFixed(1) + 's' : '\nDrifting to your vat');
+}
+function cardTip(t) {
+  const d = HERO_TYPES[t], h = { type: t, star: 1, items: [] };
+  return '<b>' + d.name + ' \u2605</b> (' + HERO_COST + 'g)\nHP ' + d.hp + ', damage ' + d.dmg + ' every ' + d.atk + 's\nRange ' + d.range +
+    ', move ' + d.move + 's per tile\nQ (cd ' + d.skillCd + 's): ' + SKILL_TEXT[t](h);
+}
+// what is under a canvas point: hero > slime > vat > drop
+function hoverTarget(px, py) {
+  let best = null, bd = TILE * 0.6;
+  for (const u of units) if (u.isHero && u.hp > 0) { const [ux, uy] = unitPos(u), d = Math.hypot(cx(ux) - px, cx(uy) - py); if (d < bd) { bd = d; best = u; } }
+  if (best) return heroTip(best);
+  bd = TILE * 0.55;
+  for (const u of units) if (!u.isHero && u.hp > 0) { const [ux, uy] = unitPos(u), d = Math.hypot(cx(ux) - px, cx(uy) - py); if (d < bd) { bd = d; best = u; } }
+  if (best) return slimeTip(best);
+  const tx = Math.floor(px / TILE), ty = Math.floor(py / TILE);
+  const b = barracks.find(b => b.x === tx && b.y === ty);
+  if (b) return vatTip(b);
+  const d = drops.find(d => Math.hypot(cx(d.fx) - px, cx(d.fy) + 9 - py) < 13);
+  if (d) return dropTip(d);
+  return '';
+}
+function updateTip() {
+  let html = '';
+  if (hoverCard !== null && shop[hoverCard]) html = cardTip(shop[hoverCard]);
+  else if (mouseTile && mouseTile.px !== undefined && !boxing && dragItem === null && !dragFlag) html = hoverTarget(mouseTile.px, mouseTile.py);
+  if (!html || !mouseClient) { tipEl.style.display = 'none'; return; }
+  if (tipEl.innerHTML !== html) tipEl.innerHTML = html;
+  tipEl.style.display = 'block';
+  const w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+  tipEl.style.left = Math.min(window.innerWidth - w - 4, mouseClient.x + 16) + 'px';
+  tipEl.style.top = Math.min(window.innerHeight - h - 4, mouseClient.y + 16) + 'px';
+}
+document.getElementById('reroll').addEventListener('click', e => { reroll(); e.currentTarget.blur(); });
+
+const itemBg = k => isComponent(k) ? COMPONENTS[k].color
+  : 'linear-gradient(90deg,' + COMPONENTS[FINISHED[k].parts[0]].color + ' 50%,' + COMPONENTS[FINISHED[k].parts[1]].color + ' 50%)';
+// bench slots are built once too; drag one onto a hero, or click it to give it to the selected hero
+let dragItem = null, dragStart = null;
+const ghost = document.getElementById('ghost');
+const benchEls = [];
+for (let i = 0; i < BENCH_SIZE; i++) {
+  const el = document.createElement('div');
+  el.className = 'slot'; el.dataset.k = '';
+  el.addEventListener('mousedown', e => {
+    if (e.button !== 0 || !bench[i]) return;
+    e.preventDefault();
+    dragItem = i; dragStart = { x: e.clientX, y: e.clientY };
+    ghost.textContent = itemDef(bench[i]).abbr; ghost.style.background = itemBg(bench[i]);
+  });
+  document.getElementById('bench').appendChild(el);
+  benchEls.push(el);
+}
+
+// ---------------- input ----------------
+let dragFlag = null, mouseTile = null;
+// press = where a left click on the map started; it becomes a box select once the mouse travels BOX_DRAG_PX
+let press = null, boxing = false, mouseAt = null, mouseClient = null;
+
+// the living player hero drawn closest to a canvas point (within ~0.7 tile)
+function heroAtPoint(px, py) {
+  let best = null, bd = TILE * 0.7;
+  for (const u of units) if (u.isHero && u.side === PLAYER && u.hp > 0) {
+    const [ux, uy] = unitPos(u), d = Math.hypot(cx(ux) - px, cx(uy) - py);
+    if (d < bd) { bd = d; best = u; }
+  }
+  return best;
+}
+
+function eventTile(e) {
+  const r = canvas.getBoundingClientRect();
+  const px = (e.clientX - r.left) * canvas.width / r.width;
+  const py = (e.clientY - r.top) * canvas.height / r.height;
+  return { px, py, x: Math.floor(px / TILE), y: Math.floor(py / TILE) };
+}
+
+function playerUnitAt(x, y) {
+  let best = null;
+  const rank = u => u.isHero ? 1e9 + u.star : u.power; // heroes win the click over soldiers on the same tile
+  for (const u of units) if (u.side === PLAYER && u.x === x && u.y === y && (!best || rank(u) > rank(best))) best = u;
+  return best;
+}
+
+// right click on an item icon of the selected hero: unequip it
+function tryUnequipAt(px, py) {
+  const h = selected;
+  if (!h || !h.isHero || h.side !== PLAYER) return false;
+  for (let i = 0; i < h.items.length; i++) {
+    const [ix, iy] = heroItemPos(h, i);
+    if (Math.hypot(ix - px, iy - py) <= ITEM_ICON_R + 2) { unequipItem(h, i); return true; }
+  }
+  return false;
+}
+
+// a plain left click on tile (x, y), after the mouse came up without dragging
+function clickTile(x, y) {
+  if (gameOver) return;
+  const u = playerUnitAt(x, y);
+  if (group) {
+    if (u && group.includes(u)) { group = null; selected = null; return; }
+    orderGroup(group, x, y);
+    return;
+  }
+  if (selected) {
+    if (u === selected) { selected = null; return; }
+    selected.mode = 'hold';
+    selected.order = { x, y };
+    return;
+  }
+  if (u) selected = u;
+}
+
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('mousedown', e => {
+  const t = eventTile(e);
+  if (!inBounds(t.x, t.y) || gameOver) return;
+  if (e.button === 2) { if (!tryUnequipAt(t.px, t.py)) editTerrain(t.x, t.y, e.shiftKey ? -1 : 1); return; }
+  if (e.button !== 0) return;
+  if (aiming) { if (castSkill(aiming, t.x, t.y)) aiming = null; return; }
+  // flags take priority so they can always be grabbed
+  for (const b of barracks) if (b.flag && b.alive && Math.hypot(cx(b.flag.x) - t.px, cx(b.flag.y) - t.py) < 14) {
+    dragFlag = b; heroBarracks = b.id; return;
+  }
+  press = t; boxing = false; mouseAt = t;
+});
+canvas.addEventListener('mousemove', e => {
+  const t = eventTile(e);
+  mouseTile = t;
+  if (!dragFlag) return;
+  if (inBounds(t.x, t.y)) dragFlag.flag = { x: t.x, y: t.y };
+});
+canvas.addEventListener('mouseleave', () => { mouseTile = null; });
+window.addEventListener('mousemove', e => {
+  mouseClient = { x: e.clientX, y: e.clientY };
+  if (press) {
+    const t = eventTile(e);
+    mouseAt = { px: Math.max(0, Math.min(canvas.width, t.px)), py: Math.max(0, Math.min(canvas.height, t.py)) };
+    if (!boxing && Math.hypot(t.px - press.px, t.py - press.py) > BOX_DRAG_PX) boxing = true;
+  }
+  if (dragItem === null) return;
+  ghost.style.display = 'block'; ghost.style.left = (e.clientX - 12) + 'px'; ghost.style.top = (e.clientY - 12) + 'px';
+});
+window.addEventListener('mouseup', e => {
+  dragFlag = null;
+  if (press && e.button === 0) {
+    const p = press; press = null;
+    if (boxing) { boxing = false; if (!gameOver) boxSelect(p.px, p.py, mouseAt.px, mouseAt.py); }
+    else clickTile(p.x, p.y);
+  }
+  if (dragItem === null) return;
+  const i = dragItem; dragItem = null; ghost.style.display = 'none';
+  if (e.target === canvas) {
+    const t = eventTile(e), h = heroAtPoint(t.px, t.py);
+    if (h) equipFromBench(h, i);
+  } else if (Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y) < 5 && selected && selected.isHero && selected.side === PLAYER) {
+    equipFromBench(selected, i); // plain click on a slot
+  }
+});
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space') { e.preventDefault(); if (!gameOver) paused = !paused; }
+  else if (e.code === 'Escape') { if (aiming) aiming = null; else { selected = null; group = null; } }
+  else if (e.code === 'Tab') { e.preventDefault(); if (!gameOver) cycleHero(e.shiftKey ? -1 : 1); }
+  else if (e.code === 'KeyF') speed = speed === 1 ? 2 : 1;
+  else if (e.code === 'KeyR') reset();
+  else if (/^Digit[1-5]$/.test(e.code)) buyHero(+e.code[5] - 1);
+  else if (e.code === 'KeyD') reroll();
+  else if (e.code === 'KeyQ' && selected && selected.isHero && !gameOver) {
+    if (selected.type === 'mage' || selected.type === 'knight') aiming = aiming === selected ? null : (selected.skillCd > 0 ? null : selected);
+    else castSkill(selected);
+  }
+});
+
+// ---------------- main loop ----------------
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  rt += dt; shakeT = Math.max(0, shakeT - dt); flashT = Math.max(0, flashT - dt); msgT = Math.max(0, msgT - dt);
+  for (let i = 0; i < speed; i++) if (!paused && !gameOver) update(dt); // 2x = two normal steps per frame
+  draw();
+  updateHud();
+  requestAnimationFrame(frame);
+}
+
+// Headless self-test: open index.html#autotest (or #autotest=SEED) to simulate ~3.5 minutes and print a summary in the title.
+const autotest = /^#autotest(=(\d+))?$/.exec(location.hash);
+if (autotest) { // seeded random so the run is reproducible
+  let seed = +(autotest[2] || 1);
+  Math.random = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+}
+
+reset();
+
+if (autotest) {
+  const out = [];
+  for (let i = 0; i < 300; i++) update(0.1);
+  out.push('t30 units=' + units.length + ' maxPower=' + Math.max(0, ...units.filter(u => !u.isHero).map(u => u.power)));
+  // --- heroes: buy, three-hero merge, one skill ---
+  out.push('gold=' + gold);
+  if (gold < HERO_COST * 4) { out.push('topup'); gold = HERO_COST * 4; }
+  shop = ['archer', 'archer', 'archer', 'mage', 'spear'];
+  const a1 = buyHero(0), a2 = buyHero(1), a3 = buyHero(2);
+  const archers = units.filter(u => u.isHero && u.side === PLAYER && u.type === 'archer');
+  out.push('bought=' + [a1, a2, a3].filter(Boolean).length + ' archers=' + archers.map(a => a.star + '*@' + a.x + ',' + a.y).join(';') +
+           ' gold=' + gold);
+  const mage = buyHero(3);
+  // dummy enemy soldier two tiles from the mage to blast
+  const dummy = { id: nextId++, side: ENEMY, power: 5, hp: 5 * HP_PER_POWER, x: mage.x + 2, y: mage.y, moving: null, atkCd: 9, home: 2, mode: 'hold', order: { x: mage.x + 2, y: mage.y } };
+  units.push(dummy);
+  const hp0 = dummy.hp, gold0 = gold;
+  const cast = castSkill(mage, dummy.x, dummy.y);
+  out.push('mageBlast=' + cast + ' dummyHp=' + hp0 + '->' + Math.max(0, dummy.hp) + ' killGold=' + (gold - gold0) + ' cd=' + mage.skillCd);
+  const arc = archers.find(a => a.hp > 0);
+  out.push('archerQ=' + castSkill(arc) + ' shots=' + arc.doubleShots);
+  // spear taunt + knight dash on fresh dummies (free heroes, gold untouched)
+  const sp = makeHero(PLAYER, 'spear', 1, 4, 6), kn = makeHero(PLAYER, 'knight', 1, 4, 8);
+  const d2 = { ...dummy, id: nextId++, hp: 30, x: 6, y: 6, mode: 'march', order: null }, d3 = { ...dummy, id: nextId++, hp: 30, x: 8, y: 8, order: { x: 8, y: 8 } };
+  units.push(d2, d3);
+  out.push('taunt=' + castSkill(sp) + ' tauntT=' + d2.tauntT + ' goal=' + (goalOf(d2) === sp ? 'spear' : 'other'));
+  const dash = castSkill(kn, 9, 8);
+  out.push('dash=' + dash + ' knight@' + kn.x + ',' + kn.y + ' d3@' + d3.x + ',' + d3.y + ' hp=' + d3.hp);
+  aiming = mage; mouseTile = { x: 5, y: 5 }; draw(); aiming = kn; draw(); aiming = null;
+  // --- items: enemy hero drop, pickup, equip, combine ---
+  const eh = makeHero(ENEMY, 'spear', 1, 6, 1);
+  dealDamage(kn, eh, 999);
+  const dropOk = drops.length === 1 && drops[0].x === 6 && drops[0].y === 1;
+  drops[0].item = 'sword';
+  const bench0 = bench.length;
+  kn.x = 6; kn.y = 1; pickupDrops();
+  out.push('heroDrop=' + dropOk + ' pickup=' + (drops.length === 0 && bench.length === bench0 + 1) + ' bench=' + bench.join(','));
+  const dmg0 = heroDmg(kn), hpMax0 = heroMaxHp(kn);
+  const eq1 = equipFromBench(kn, bench.indexOf('sword'));
+  out.push('equip=' + eq1 + ' dmg=' + dmg0 + '->' + heroDmg(kn));
+  bench.push('bow');
+  const eq2 = equipFromBench(kn, bench.indexOf('bow'));
+  out.push('combine=' + eq2 + ' items=' + kn.items.join(',') + ' atk=' + heroAtk(kn).toFixed(2));
+  // Rapid Blade: hits 3 on a dummy, third one strikes twice
+  const d4 = { ...dummy, id: nextId++, hp: 999, x: 7, y: 1, order: { x: 7, y: 1 } }; units.push(d4);
+  kn.hits = 0; for (let i = 0; i < 3; i++) attack(kn, d4);
+  out.push('rapidDmg=' + (999 - d4.hp).toFixed(1) + ' expect=' + (heroDmg(kn) * 4).toFixed(1));
+  // more combines on a fresh hero: plate + plate -> Bulwark, staff, staff -> Archmage Orb; slots full refuses
+  bench.push('plate', 'plate', 'staff', 'staff', 'sword', 'bow');
+  for (let i = 0; i < 4; i++) equipFromBench(sp, 0);
+  const sp1 = equipFromBench(sp, 0), sp2 = equipFromBench(sp, 0); // sword (3rd slot), bow combines with the sword
+  out.push('spear items=' + sp.items.join(',') + ' sp1=' + sp1 + ' sp2=' + sp2 + ' hp=' + sp.hp + '/' + heroMaxHp(sp) + ' cd=' + heroSkillCd(sp).toFixed(1));
+  bench.push('plate');
+  out.push('full=' + equipFromBench(sp, bench.length - 1) + ' bench=' + bench.length);
+  bench.pop();
+  // --- unequip: finished item back to the bench as it is, onto another hero; HP follows max HP; full bench refuses ---
+  const benchU = bench.length, spMax0 = heroMaxHp(sp);
+  const unB = unequipItem(sp, sp.items.indexOf('bulwark'));
+  const unOk = unB === 'bulwark' && bench[bench.length - 1] === 'bulwark' && bench.length === benchU + 1 && !sp.items.includes('bulwark');
+  const hpOk = sp.hp <= heroMaxHp(sp) + 1e-9 && heroMaxHp(sp) < spMax0;
+  const uh = makeHero(PLAYER, 'archer', 1, 3, 9);
+  const reEq = equipFromBench(uh, bench.indexOf('bulwark'));
+  const unR = unequipItem(kn, kn.items.indexOf('rapid'));
+  const knEmpty = kn.items.length === 0 && bench.includes('rapid');
+  while (bench.length < BENCH_SIZE) bench.push('sword');
+  const spItems = sp.items.join(',');
+  const unFull = unequipItem(sp, 0);
+  out.push('unequip=' + unB + ' ok=' + unOk + ' hpOk=' + hpOk + ' regive=' + reEq + '>' + uh.items.join(',') + ' knight=' + unR + ' empty=' + knEmpty +
+           ' fullBench=' + unFull + ' kept=' + (sp.items.join(',') === spItems) + ' msg=' + msgText);
+  // --- selection: Tab cycle, group move to distinct tiles next to the target, box select ---
+  const t1 = cycleHero(1), t2 = cycleHero(1);
+  const grp = [sp, kn, uh];
+  orderGroup(grp, 10, 12);
+  const gTiles = grp.map(h => h.order.x + ',' + h.order.y);
+  const gOk = new Set(gTiles).size === 3 && grp.every(h => cheb(h.order.x, h.order.y, 10, 12) <= 1) && grp.some(h => h.order.x === 10 && h.order.y === 12);
+  const bx0 = Math.min(sp.x, kn.x), bx1 = Math.max(sp.x, kn.x), by0 = Math.min(sp.y, kn.y), by1 = Math.max(sp.y, kn.y);
+  const boxIn = playerHeroes().filter(h => h.x >= bx0 && h.x <= bx1 && h.y >= by0 && h.y <= by1).length;
+  const boxed = boxSelect(cx(bx1) + 5, cx(by1) + 5, cx(bx0) - 5, cx(by0) - 5).length === boxIn && boxIn >= 2 ? 'ok' : 'bad';
+  out.push('tab=' + (t1 !== t2 && t1 && t2 ? 'ok' : 'bad') + ' group=' + gOk + '@' + gTiles.join(';') + ' boxed=' + boxed + '/' + boxIn + ' groupSel=' + (group ? group.length : 0));
+  mouseTile = { x: 12, y: 6, px: cx(12), py: cx(6) }; draw(); updateHud(); group = null; selected = null; mouseTile = null;
+  uh.hp = 0; units = units.filter(u => u.hp > 0); bench = [];
+  // --- stranded drop: lies still for DROP_DRIFT_DELAY s, then drifts to the nearest friendly vat and is picked up there ---
+  const dropsKeep = drops; drops = [];
+  addDrop(9, 3, 'bow'); const dd = drops[0];
+  for (let i = 0; i < Math.round((DROP_DRIFT_DELAY - 0.5) / 0.1); i++) updateDrops(0.1);
+  const still = dd.fx === 9 && dd.fy === 3;
+  for (let i = 0; i < 20; i++) updateDrops(0.1);
+  const moved = dd.fx < 9 && Math.abs(dd.fy - 3) < 1e-9;
+  let driftT = 0; while (drops.length && driftT < 60) { updateDrops(0.1); driftT += 0.1; }
+  const homeOk = drops.length === 0 && bench.length === 1 && bench[0] === 'bow';
+  // full bench: it waits at the vat
+  bench = []; while (bench.length < BENCH_SIZE) bench.push('plate');
+  addDrop(2, 3, 'staff'); for (let i = 0; i < 120; i++) updateDrops(0.1);
+  const waits = drops.length === 1 && drops[0].home === true;
+  out.push('drift still=' + still + ' moved=' + moved + ' home=' + homeOk + ' after=' + driftT.toFixed(1) + 's fullWaits=' + waits);
+  drops = dropsKeep; bench = [];
+  // Barracks Banner next to the top barracks: +1 spawn power there
+  const bh = makeHero(PLAYER, 'mage', 1, 2, 4); giveItem(bh, 'staff'); giveItem(bh, 'plate');
+  spawn(barracks[0]); const bannerPow = units[units.length - 1].power; units.pop();
+  spawn(barracks[1]); const plainPow = units[units.length - 1].power; units.pop();
+  out.push('banner=' + bh.items.join(',') + ' pow=' + bannerPow + '/' + plainPow);
+  // dead hero returns items to the ground
+  dealDamage(eh, bh, 999);
+  out.push('deathDrops=' + drops.map(d => d.item).join(',')); drops = [];
+  // flag choice: dragging the bottom flag moves hero arrivals there
+  heroBarracks = 1; gold += HERO_COST; shop[0] = 'knight';
+  const bk = buyHero(0);
+  out.push('heroAtBottom=' + (bk && bk.y >= 8) + '@' + (bk && bk.x + ',' + bk.y));
+  heroBarracks = 0;
+  draw(); updateHud();
+  for (const u of [d2, d3, d4, sp, kn, bk]) if (u) u.hp = 0; units = units.filter(u => u.hp > 0); bench = [];
+  editTerrain(12, 6, -1); out.push('terrain=' + heights[6][12] + ' cd=' + terrainCd);
+  const mine = units.filter(u => u.side === PLAYER && u.home === 0).pop(); // freshest soldier of the top barracks
+  // park one soldier on the top rally flag: later soldiers rally there and merge into it
+  if (mine) { selected = mine; mine.mode = 'hold'; mine.order = { ...barracks[0].flag }; }
+  // from here the test player spends gold like a simple player: buy the first card, reroll an empty shop
+  // and puts bench items on its first hero
+  let picked = 0, combined = 0;
+  const spend = () => {
+    const i = shop.findIndex(Boolean); if (i < 0) reroll(); else if (gold >= HERO_COST) buyHero(i);
+    const h = units.find(u => u.isHero && u.side === PLAYER && u.items.length < HERO_ITEM_SLOTS);
+    if (h && bench.length) { picked++; const r = equipFromBench(h, 0); if (r && !isComponent(r)) combined++; }
+  };
+  for (let i = 0; i < 300; i++) { update(0.1); spend(); }
+  out.push('heldPower=' + (selected ? selected.power : 'dead'));
+  if (selected) selected.order = { x: 21, y: 3 }; // send the blob next to an enemy barracks
+  for (let i = 0; i < 1500 && !gameOver; i++) { update(0.1); spend(); }
+  out.push('t=' + time.toFixed(0) + ' over=' + gameOver + ' barracksHp=' + barracks.map(b => Math.max(0, b.hp)).join('/'));
+  const hs = units.filter(u => u.isHero);
+  out.push('heroes P=' + hs.filter(h => h.side === PLAYER).map(h => HERO_TYPES[h.type].letter + h.star).join(',') +
+           ' E=' + hs.filter(h => h.side === ENEMY).map(h => HERO_TYPES[h.type].letter + h.star).join(',') + ' gold=' + gold);
+  out.push('itemsEquipped=' + picked + ' combined=' + combined + ' bench=' + bench.length + ' drops=' + drops.length);
+  draw(); updateHud();
+  document.title = 'AUTOTEST OK ' + out.join(' | ');
+} else {
+  requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
