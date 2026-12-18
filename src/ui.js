@@ -228,7 +228,7 @@ function tileTip(x, y) {
     const stage = Math.min(3, Math.floor((time - fieldAt[i]) / CROP_GROW_STEP));
     return '<b>' + sideName(o) + ' 밭</b> (' + ['씨앗', '새싹', '푸른 작물', '황금 작물'][stage] + ')\n밭 ' + FIELDS_PER_GOLD + '개마다 2초에 +1골드 (맨땅은 ' +
       TERRITORY_TILES_PER_GOLD + '타일마다)\n' + (o === PLAYER ? '내 밭: ' + fieldN[PLAYER] + '개' : '적 밭: ' + fieldN[ENEMY] + '개') +
-      '\n집 둘레에 저절로 돋아납니다. 적 유닛이 밟으면 짓밟혀 맨땅이 됩니다.';
+      '\n집 둘레에 저절로 돋아납니다. 적 유닛이 밟으면 짓밟혀 주인 없는 맨땅이 됩니다.';
   }
   if (tillP[i] > 0) return '<b>밭 가는 중</b> ' + pct(tillP[i] / TILL_TIME) + '\n일꾼이 쓰러져도 진행은 남습니다.';
   if (o >= 0 && houseLot(o, x, y) && houseCount(o) < HOUSE_MAX) return '<b>' + sideName(o) + ' 집터</b>\n집 자리로 비워 둡니다 (한 칸 띄운 바둑판, 밭이 돋지 않음).\n일꾼이 HP를 들여 집을 짓습니다.';

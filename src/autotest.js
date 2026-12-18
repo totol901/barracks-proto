@@ -251,14 +251,14 @@ if (autotest) {
   const tslime = (side, x, y, power) => { const u = makeSlime({ id: nextId++, side, hp: (power || 1) * HP_PER_POWER, x, y, moving: null, atkCd: 9, home: side === PLAYER ? 0 : 2, mode: 'hold', order: { x, y } }); units.push(u); return u; };
   // 1) start: each vat's 3x3 is its side's, the rest is unowned
   const start = terr.slice(), startOk = ownerAt(1, 3) === PLAYER && ownerAt(22, 11) === ENEMY && ownerAt(12, 0) === -1;
-  // 2) stepping on an unowned tile claims it (and flashes)
+  // 2) v0.15: stepping on an unowned tile claims nothing (land is only vat ground, houses and fields)
   const st1 = tslime(PLAYER, 12, 0); update(0.1);
-  const stepOk = ownerAt(12, 0) === PLAYER && time - capAt[12] < CAPTURE_FLASH;
-  // 3) walking through an enemy tile flips it: a slime walks 11,1 -> 14,1 over enemy tiles
+  const stepOk = ownerAt(12, 0) === -1;
+  // 3) walking through enemy tiles does not flip them: a slime walks 11,1 -> 14,1 over enemy tiles
   for (let x = 11; x <= 14; x++) owner[1 * COLS + x] = ENEMY;
   const walker = tslime(PLAYER, 11, 1); walker.order = { x: 14, y: 1 };
   for (let i = 0; i < 30; i++) update(0.1);
-  const walkOk = [11, 12, 13, 14].every(x => ownerAt(x, 1) === PLAYER) && walker.x === 14;
+  const walkOk = [11, 12, 13, 14].every(x => ownerAt(x, 1) === ENEMY) && walker.x === 14;
   // a tile with both sides on it does not change hands
   owner[5 * COLS + 12] = ENEMY; const bothA = tslime(PLAYER, 12, 5), bothB = tslime(ENEMY, 12, 5); update(0.1);
   const bothOk = ownerAt(12, 5) === ENEMY;
@@ -272,15 +272,16 @@ if (autotest) {
   for (let y = 6; y < 10; y++) for (let x = 3; x < 21; x++) owner[y * COLS + x] = ENEMY;
   countTerritory(); const eInc1 = incomeOf(ENEMY); update(GOLD_INTERVAL);
   const eHeroFaster = enemyHeroT - eh0 > GOLD_INTERVAL; // the extra enemy gold pushed its hero timer on
-  out.push('territory start=' + start.join('/') + ' startOk=' + startOk + ' step=' + stepOk + ' walkFlip=' + walkOk + ' bothStay=' + bothOk +
+  out.push('territory start=' + start.join('/') + ' startOk=' + startOk + ' stepNoClaim=' + stepOk + ' walkNoFlip=' + walkOk + ' bothStay=' + bothOk +
            ' income=' + inc0 + '->' + inc1 + '/' + GOLD_INTERVAL + 's gold10s=' + g0 + '->' + g1 + ' enemyIncome=' + eInc0 + '->' + eInc1 + ' enemyHeroSooner=' + eHeroFaster);
   // 5) vat flip: 6 weak but sturdy player slimes on the top enemy vat's ground block its spawns, then capture it after VAT_CAPTURE_TIME s
   runTier = 1; reset(); for (const b of barracks) b.spawnT = 999;
   const ev = barracks[2];
   const sq = [[21, 2], [21, 3], [21, 4], [22, 2], [22, 4], [23, 2]].map(([x, y]) => { const u = tslime(PLAYER, x, y, 1); u.hp = 999; return u; });
   update(0.1);
-  const blockedOk = ev.blocked && ev.side === ENEMY;
-  ev.spawnT = 0.05; const n0 = units.length; update(0.1); const noSpawn = units.length === n0; // blocked: oozes back a tile instead of spawning
+  const blockedOk = !ev.blocked && ev.side === ENEMY && ownerAt(21, 3) === ENEMY; // v0.15: standing on the vat ground does not take it
+  ev.spawnT = 0.05; const n0 = units.length; update(0.1); const noSpawn = units.length === n0 + 1; // so the vat still spawns (a defender)
+  units = units.filter(u => u.side === PLAYER); ev.spawnT = 999; // the defender is removed (and no new one comes) so the capture bar can fill
   let flipT = 0.2; while (ev.side === ENEMY && flipT < 6) { update(0.1); flipT += 0.1; }
   const flipOk = ev.side === PLAYER && ev.alive && groundShare(ev) === 1 && !ev.blocked && !!ev.flag;
   for (const u of sq) u.hp = 0; units = units.filter(u => u.hp > 0);
@@ -288,7 +289,7 @@ if (autotest) {
   // an empty blocked vat oozes back: enemy vat whose ground is all ours, nobody around
   const ev2 = barracks[3]; forGround(ev2, 1, (x, y) => { owner[y * COLS + x] = PLAYER; }); update(0.1);
   let oozes = 0; for (let i = 0; i < 6; i++) { ev2.spawnT = 0.05; update(0.1); oozes++; if (!ev2.blocked) break; }
-  out.push('vatFlip blocked=' + blockedOk + ' noSpawn=' + noSpawn + ' flip=' + flipOk + ' after=' + flipT.toFixed(1) + 's spawnsForUs=' + spawned +
+  out.push('vatFlip groundKept=' + blockedOk + ' stillSpawns=' + noSpawn + ' flip=' + flipOk + ' after=' + flipT.toFixed(1) + 's spawnsForUs=' + spawned +
            ' oozeBack=' + !ev2.blocked + ' in=' + oozes + ' spawns');
   // 6) territory win: hold 70% for 10 s (not 9 s); and the enemy can win the same way
   runTier = 1; reset(); for (const b of barracks) b.spawnT = 999;
@@ -418,14 +419,14 @@ if (autotest) {
   const tipOk = ftip.includes('밭') && htip.includes('집') && htip.includes('돋아') && document.getElementById('incb').textContent.includes('집 0.5');
   // 7) trampling: an enemy slime stepping on a player field turns it back to plain land and takes it
   const tr = tslime(ENEMY, 4, 4, 1); tr.hp = 999; update(0.1);
-  const trampleOk = tileKind[4 * COLS + 4] === PLAIN && ownerAt(4, 4) === ENEMY && fieldN[PLAYER] === 6 - 1;
+  const trampleOk = tileKind[4 * COLS + 4] === PLAIN && ownerAt(4, 4) === -1 && fieldN[PLAYER] === 6 - 1; // v0.15: trampled back to neutral
   // 8) house destroyed: an enemy slime next to it attacks it down; its gold goes, the tile can be taken again
   tr.order = { x: 8, y: 6 }; tr.power = 30;
   house.spawnT = 999; // no fresh defenders popping out
   let dT = 0; while (houses.length && dT < 20) { update(0.1); dT += 0.1; }
   const destroyOk = houses.length === 0 && incomeParts(PLAYER).house === 0;
   tr.order = { x: 7, y: 5 }; steps(2);
-  const retaken = ownerAt(7, 5) === ENEMY;
+  const retaken = ownerAt(7, 5) === -1; // v0.15: a destroyed house leaves neutral land, walking does not take it
   const destroyTxt = 'trample=' + trampleOk + ' houseDestroyed=' + destroyOk + '@' + dT.toFixed(1) + 's retaken=' + retaken;
   clearUnits();
   // 9) overwork: a 2 HP worker builds the due first house until it collapses; the work stays on the lot and the next one finishes it
@@ -465,8 +466,8 @@ if (autotest) {
   for (const [x, y] of [[0, 2], [1, 2], [2, 2], [0, 3], [2, 3], [0, 4], [1, 4], [2, 4]]) tileKind[y * COLS + x] = FIELD; // vat ground already farmed
   own(PLAYER, 5, 3, 5, 3); // (5, 3) is a house lot: the first house is due, so even a small worker goes for it
   const iv = tslime(PLAYER, 1, 3, 1); iv.mode = 'march'; iv.order = null; iv.home = 0;
-  const ivFind = findWork(iv); iv.x = 6; iv.y = 7; const mvFind = findWork(iv); iv.x = 1; iv.y = 3;
-  const idleOk = !!ivFind && ivFind.x === 5 && ivFind.y === 3 && !mvFind;
+  const ivFind = findWork(iv); iv.x = 12; iv.y = 7; const mvFind = findWork(iv); iv.x = 1; iv.y = 3;
+  const idleOk = !!ivFind && !mvFind; // v0.15: neutral lots next to own land count, so the vat finds (3, 3) first; the middle of the map has none
   // the real game starts in 개척 with the hint up (the self-test itself starts its old checks in 전투)
   startStance = DEFAULT_STANCE; reset(); const realStart = stance + '/' + (hintT > 0); draw(); updateHud();
   const btnHint = document.getElementById('stance').className;

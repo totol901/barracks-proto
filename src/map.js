@@ -32,12 +32,16 @@ function captureTile(x, y, side) {
   owner[i] = side; capAt[i] = time;
   return true;
 }
-// Every living unit claims the tile it stands on (units only change tile when a step completes, so a walk paints
-// every tile it passes). A tile with both sides standing on it stays as it is.
+// v0.15 (Lord Monarch style): land is yours only where you develop it: vat ground, house tiles and field tiles.
+// Walking claims nothing; an enemy unit stepping on a field tramples it back to neutral plain.
+function trampleField(x, y) {
+  const i = y * COLS + x;
+  tileKind[i] = PLAIN; owner[i] = -1; capAt[i] = time; tillP[i] = 0; buildP[i] = 0;
+  effects.push({ burst: true, x, y, t: 0.5, max: 0.5, color: '#8a6a3a', colors: ['#8a6a3a', '#6fae3f', '#5a4020'], n: 8 });
+  effects.push({ text: '짓밟힘', x, y, t: 0.8, max: 0.8, color: '#d9b77a', small: true });
+}
 function updateTerritory(dt) {
-  const pres = new Uint8Array(COLS * ROWS); // bit 1 = player, bit 2 = enemy
-  for (const u of units) if (u.hp > 0) pres[u.y * COLS + u.x] |= 1 << u.side;
-  for (let i = 0; i < pres.length; i++) if (pres[i] === 1 || pres[i] === 2) captureTile(i % COLS, (i / COLS) | 0, pres[i] - 1);
+  for (const u of units) if (u.hp > 0) { const i = u.y * COLS + u.x; if (tileKind[i] === FIELD && owner[i] >= 0 && owner[i] !== u.side) trampleField(u.x, u.y); }
   // vats: enemy units on the ground with none of the vat's own side fill a capture bar; full = the vat changes sides
   for (const b of barracks) {
     if (!b.alive) { b.capT = 0; b.blocked = false; continue; }
@@ -90,9 +94,12 @@ const canTill = (side, x, y, lotOk) => { const i = y * COLS + x; return owner[i]
 // house lot: own land on the side's lattice (same x and y parity as its first vat) that keeps HOUSE_SPACING from vats and houses
 const houseCount = side => houses.filter(h => h.side === side && h.hp > 0).length;
 const onLattice = (side, x, y) => { const v = barracks.find(b => b.startSide === side) || barracks.find(b => b.side === side); return !v || (((x - v.x) & 1) === 0 && ((y - v.y) & 1) === 0); };
+// v0.15: a lot is own land or neutral land within LOT_REACH tiles of own land, so villages grow outward
+const nearOwn = (side, x, y, r) => { for (let yy = Math.max(0, y - r); yy <= Math.min(ROWS - 1, y + r); yy++) for (let xx = Math.max(0, x - r); xx <= Math.min(COLS - 1, x + r); xx++) if (owner[yy * COLS + xx] === side) return true; return false; };
 function houseLot(side, x, y) {
   const i = y * COLS + x;
-  if (owner[i] !== side || !onLattice(side, x, y) || barracksAt(x, y) || houseAt(x, y)) return false;
+  if (owner[i] !== side && (owner[i] !== -1 || !nearOwn(side, x, y, LOT_REACH))) return false;
+  if (!onLattice(side, x, y) || barracksAt(x, y) || houseAt(x, y)) return false;
   return !barracks.some(b => cheb(b.x, b.y, x, y) < HOUSE_SPACING) && !houses.some(h => h.hp > 0 && cheb(h.x, h.y, x, y) < HOUSE_SPACING);
 }
 // v0.14: fields come from houses, so the side's first house is due at once (any worker builds it, paying HP); after that
@@ -154,7 +161,7 @@ function doWork(u, dt) {
   if (k) { workTile(u, k, dt); return true; }
   u.work = null;
   if (u.mode === 'hold') return false;
-  const t = findWork(u) || findExpand(u);
+  const t = findWork(u); // v0.15: walking claims nothing, so there is no land to expand onto by foot
   if (!t) return false;
   stepToward(u, t.x, t.y);
   return !!u.moving;
@@ -226,7 +233,7 @@ function payWork(u, c) {
 }
 function makeHouse(side, x, y) {
   const i = y * COLS + x;
-  tileKind[i] = PLAIN; tillP[i] = 0; buildP[i] = 0;
+  tileKind[i] = PLAIN; tillP[i] = 0; buildP[i] = 0; owner[i] = side; capAt[i] = time;
   const h = { id: nextHouseId++, isHouse: true, side, x, y, hp: HOUSE_HP * HOUSE_START_HP_FRAC, maxHp: HOUSE_HP, spawnT: HOUSE_SPAWN_INTERVAL, sproutT: FIELD_SPROUT_SECS, builtAt: time, growT: HOUSE_GROW_TIME };
   houses.push(h);
   effects.push({ burst: true, x, y, t: 0.8, max: 0.8, color: '#ffd24a', colors: ['#ffd24a', SIDE_COLOR[side], '#e8d6a8'], n: 16 });
@@ -269,11 +276,13 @@ function sproutField(h) {
   const cand = [];
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
     const x = h.x + dx, y = h.y + dy;
-    if ((dx || dy) && inBounds(x, y) && canTill(h.side, x, y) && !houseLot(h.side, x, y)) cand.push([x, y]);
+    if (!(dx || dy) || !inBounds(x, y)) continue;
+    const o = owner[y * COLS + x]; // v0.15: fields may claim neutral plain too
+    if ((o === h.side || o === -1) && tileKind[y * COLS + x] === PLAIN && !barracksAt(x, y) && !houseAt(x, y) && !onLattice(h.side, x, y)) cand.push([x, y]);
   }
   if (!cand.length) return false;
   const [x, y] = cand[Math.floor(Math.random() * cand.length)], i = y * COLS + x;
-  tileKind[i] = FIELD; fieldAt[i] = time; tillP[i] = 0; buildP[i] = 0; countTerritory();
+  tileKind[i] = FIELD; fieldAt[i] = time; tillP[i] = 0; buildP[i] = 0; owner[i] = h.side; capAt[i] = time; countTerritory();
   effects.push({ burst: true, x, y, t: 0.45, max: 0.45, color: '#7fd04a', colors: ['#8a6a3a', '#7fd04a', '#c9a25e'], n: 8 });
   effects.push({ text: '밭!', x, y, t: 0.7, max: 0.7, color: '#b8e07a', small: true, rise: 0.3 });
   return true;
@@ -324,7 +333,9 @@ function removeDeadHouses() {
     effects.push({ text: h.side === PLAYER ? '집 무너짐' : '적 집 부숨', x: h.x, y: h.y, t: 1.2, max: 1.2, color: h.side === PLAYER ? '#f99' : '#9cf' });
     if (h.side === PLAYER) shake(0.2, 3);
   }
+  for (const h of houses) if (h.hp <= 0 && !barracksAt(h.x, h.y)) { owner[h.y * COLS + h.x] = -1; capAt[h.y * COLS + h.x] = time; } // v0.15: the tile turns neutral
   houses = houses.filter(h => h.hp > 0);
+  countTerritory();
 }
 // a gold tick floats off one field (rotating) and off every house
 function goldTickFx(s, p) {
