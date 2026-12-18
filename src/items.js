@@ -5,6 +5,7 @@
 // ---------------- items ----------------
 // x, y = tile it lies on (for pickup); fx, fy = exact position while it drifts; age = seconds untouched
 function addDrop(x, y, item) {
+  if (stage < UNLOCK_ALL) return; // v0.19: no items before they unlock
   drops.push({ x, y, fx: x, fy: y, age: 0, item: item || COMP_KEYS[Math.floor(Math.random() * COMP_KEYS.length)] });
 }
 

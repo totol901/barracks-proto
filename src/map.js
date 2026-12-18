@@ -354,6 +354,7 @@ function goldTickFx(s, p) {
     effects.push({ text: '+' + (HOUSE_GOLD + (inVillage(h) ? VILLAGE_GOLD : 0)), x: h.x, y: h.y, t: 1.0, max: 1.0, color: '#ffd24a', small: true, rise: 0.2 });
 }
 function setStance(s) {
+  if (s === undefined && stage < UNLOCK_ALL) return stance; // v0.19: the work button unlocks later
   hintT = 0;
   stance = s === undefined ? STANCE_CYCLE[(STANCE_CYCLE.indexOf(stance) + 1) % STANCE_CYCLE.length] : s;
   if (!autotest) notify(L(STANCE_NAME[stance] + ': 슬라임 ' + pct(WORK_SHARE[stance]) + '가 일꾼 (집 짓기, 땅 넓히기), 나머지는 진격', STANCE_NAME[stance] + ': ' + pct(WORK_SHARE[stance]) + ' of slimes work (build houses, grab land), the rest push'));

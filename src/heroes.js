@@ -66,7 +66,7 @@ const heroCap = side => cmdLvl[side];
 function placeHero(side, c, star, b) {
   const t = fieldHeroes(side).length < heroCap(side) && b && freeTileNear(b);
   if (t) { const h = makeHero(side, c, star, t.x, t.y); effects.push({ ring: true, x: t.x, y: t.y, side, t: 0.5 }); return h; }
-  if (heroBench[side].length >= HERO_BENCH_SIZE) return null;
+  if (heroBench[side].length >= HERO_BENCH_SIZE || (side === PLAYER && stage < UNLOCK_ALL)) return null; // v0.19: no bench before it unlocks
   const h = makeHero(side, c, star, -1, -1);
   units.splice(units.indexOf(h), 1);
   heroBench[side].push(h);
@@ -105,7 +105,7 @@ function sellHero(h) {
 }
 // E / HUD button: XP_COST gold for XP_GAIN XP; each level lets one more hero onto the field
 function buyXp() {
-  if (gameOver || gold < XP_COST || cmdLvl[PLAYER] >= CMD_MAX_LEVEL) return false;
+  if (gameOver || stage < UNLOCK_ALL || gold < XP_COST || cmdLvl[PLAYER] >= CMD_MAX_LEVEL) return false;
   gold -= XP_COST; cmdXp += XP_GAIN;
   while (cmdLvl[PLAYER] < CMD_MAX_LEVEL && cmdXp >= xpToNext(cmdLvl[PLAYER])) { cmdXp -= xpToNext(cmdLvl[PLAYER]); cmdLvl[PLAYER]++; notify(L('지휘 레벨 ', 'Command level ') + cmdLvl[PLAYER] + '!'); }
   if (cmdLvl[PLAYER] >= CMD_MAX_LEVEL) cmdXp = 0;
@@ -135,7 +135,7 @@ function buyHero(i) {
   const c = charKey(shop[i]);
   if (pool[PLAYER][c] !== undefined && pool[PLAYER][c] <= 0) { notify(L('남은 카드가 없습니다', 'No cards left')); return null; } // (characters outside the deck only come from self-test shops)
   const h = placeHero(PLAYER, c, 1, heroSpawnBarracks());
-  if (!h) { notify(L('대기석이 가득 찼습니다', 'Bench is full')); return null; }
+  if (!h) { notify(stage < UNLOCK_ALL ? L('필드가 가득 찼습니다', 'Field is full') : L('대기석이 가득 찼습니다', 'Bench is full')); return null; }
   gold -= HERO_COST; if (pool[PLAYER][c] !== undefined) pool[PLAYER][c]--;
   shop[i] = null;
   resolveMerges();

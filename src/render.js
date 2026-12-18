@@ -260,7 +260,7 @@ function draw() {
   }
   ctx.restore();
   if (flashT > 0) { ctx.fillStyle = 'rgba(255,240,190,' + (flashT / 0.25 * 0.45) + ')'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
-  if (!gameOver) {
+  if (!gameOver && stage >= UNLOCK_ALL) { // v0.19: the work badge shows once the work button unlocks
     const btxt = STANCE_NAME[stance] + L(' \u00b7 일꾼 ', ' \u00b7 workers ') + pct(WORK_SHARE[stance]);
     ctx.font = 'bold 12px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     const w = ctx.measureText(btxt).width + 26;

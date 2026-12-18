@@ -79,6 +79,7 @@ function reset() {
   for (const c of CHAR_KEYS) pool[ENEMY][c] = POOL_COPIES;
   rollShop();
   lvQueue = []; if (lvPick) { lvPick = null; lvEl.style.display = 'none'; }
+  applyStage(); // v0.19 progressive unlock (src/guide.js)
 }
 
 const inBounds = (x, y) => x >= 0 && y >= 0 && x < COLS && y < ROWS;

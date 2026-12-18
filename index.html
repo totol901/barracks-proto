@@ -94,6 +94,10 @@
   #stance { font-size: 14px; padding: 7px 8px; border-width: 2px; }
   #stance.hint { animation: stancePulse 1s ease-in-out infinite; }
   @keyframes stancePulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,210,74,0); } 50% { box-shadow: 0 0 10px 3px rgba(255,210,74,0.75); border-color: #ffd24a; } }
+  #guidehint { position: fixed; display: none; z-index: 15; pointer-events: none; max-width: 230px; background: #ffd24a; color: #1b1d22; font: bold 13px/1.35 "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+                padding: 6px 10px; border-radius: 6px; box-shadow: 0 0 12px rgba(255,210,74,0.8); animation: hintBob 1s ease-in-out infinite; }
+  @keyframes hintBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+  #shop.glow #cards .card:not(.empty) { animation: stancePulse 1s ease-in-out infinite; }
   #incb { font-size: 11px; color: #ccd; }
   /* meta screens (menus before and after a run) */
   #meta { position: fixed; inset: 0; background: rgba(10,11,15,0.9); display: none; justify-content: center; align-items: flex-start; z-index: 20; overflow-y: auto; }
@@ -388,21 +392,22 @@
   </div>
 </template>
 
-<script src="src/i18n.js?v=v0.18.2"></script>
-<script src="src/config.js?v=v0.18.2"></script>
-<script src="src/meta.js?v=v0.18.2"></script>
-<script src="src/state.js?v=v0.18.2"></script>
-<script src="src/map.js?v=v0.18.2"></script>
-<script src="src/heroes.js?v=v0.18.2"></script>
-<script src="src/items.js?v=v0.18.2"></script>
-<script src="src/units.js?v=v0.18.2"></script>
-<script src="src/slots.js?v=v0.18.2"></script>
-<script src="src/render.js?v=v0.18.2"></script>
-<script src="src/sprites.js?v=v0.18.2"></script>
-<script src="src/ui.js?v=v0.18.2"></script>
-<script src="src/input.js?v=v0.18.2"></script>
-<script src="src/menus.js?v=v0.18.2"></script>
-<script src="src/main.js?v=v0.18.2"></script>
-<script src="src/autotest.js?v=v0.18.2"></script>
+<script src="src/i18n.js?v=v0.19"></script>
+<script src="src/config.js?v=v0.19"></script>
+<script src="src/meta.js?v=v0.19"></script>
+<script src="src/state.js?v=v0.19"></script>
+<script src="src/map.js?v=v0.19"></script>
+<script src="src/heroes.js?v=v0.19"></script>
+<script src="src/items.js?v=v0.19"></script>
+<script src="src/units.js?v=v0.19"></script>
+<script src="src/slots.js?v=v0.19"></script>
+<script src="src/render.js?v=v0.19"></script>
+<script src="src/sprites.js?v=v0.19"></script>
+<script src="src/ui.js?v=v0.19"></script>
+<script src="src/input.js?v=v0.19"></script>
+<script src="src/menus.js?v=v0.19"></script>
+<script src="src/guide.js?v=v0.19"></script>
+<script src="src/main.js?v=v0.19"></script>
+<script src="src/autotest.js?v=v0.19"></script>
 </body>
 </html>

@@ -655,7 +655,7 @@ if (location.hash === '#langscan') {
    save.owned={};for(const c of CHAR_KEYS)save.owned[c]={lvl:3,bt:2};save.crystals=999;save.map.intro=true;
    for(const scr of['menu','tiers','intro','collection','deck','upgrades','map','ending']){if(scr==='map'){metaAction('map');}else showMeta(scr);domScan(scr);for(let r=0;r<REGIONS.length;r++){mapSel=r;if(scr==='map'){renderMeta();domScan('map'+r);}}}
    metaAction('reset');domScan('reset1');confirmReset=false;
-   startRun(0,2);
+   save.unlock=2;startRun(0,2);
    for(let t=0;t<30*60;t++){if(gold>=HERO_COST+2){const i=shop.findIndex(Boolean);if(i>=0)buyHero(i);else reroll();}update(1/30);
      for(const e of effects)note('fx',e.text||e.label||e.lvText);
      if(t%30===0){draw();updateHud();domScan('battle');for(const u of units)note('tip',u.isHero?heroTip(u):slimeTip(u));for(const b of barracks)note('tip',vatTip(b));for(const h of houses){note('tip',houseTip(h));}for(const d of drops)note('tip',dropTip(d));for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++)note('tip',tileTip(x,y));for(const s of shop)if(s)note('tip',cardTip(s));}

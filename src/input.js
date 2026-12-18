@@ -4,7 +4,7 @@
 
 // ---------------- terrain lever ----------------
 function editTerrain(x, y, delta) {
-  if (terrainCd > 0 || gameOver) return false;
+  if (terrainCd > 0 || gameOver || stage < UNLOCK_ALL) return false;
   const nh = heights[y][x] + delta;
   if (nh < 0 || nh > MAX_HEIGHT) return false;
   heights[y][x] = nh;

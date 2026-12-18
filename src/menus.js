@@ -113,6 +113,7 @@ function renderMeta() {
       '<div class="sub">' + L('시간 ', 'Time ') + Math.floor(r.time / 60) + ':' + String(Math.floor(r.time % 60)).padStart(2, '0') + L(', 적 솥 피해 ', ', enemy cauldron damage ') + pct(r.progress) + '.</div>' + top +
       '<h3>' + L('크리스탈 +', 'Crystals +') + w.crystals + ' ' + CRY + '</h3><div class="note">(' + L('기본 ', 'base ') + w.base + L(' + 시간 ', ' + time ') + w.timePart + L(' + 솥 피해 ', ' + cauldron damage ') + w.prog +
         (w.winPart ? L(' + 승리 ', ' + win ') + w.winPart : '') + ') x' + w.mult + L(' 티어 보너스', ' tier bonus') + '</div>' +
+      (r.newStage ? newFeatCard(r.newStage) : '') +
       (r.unlocked ? '<h3 style="color:#9f9">' + L('티어 ' + r.unlocked + ' 열림!', 'Tier ' + r.unlocked + ' unlocked!') + '</h3>' : '') +
       '<h3>' + L('영웅 뽑기', 'Hero pulls') + '</h3><div class="grid3">' + r.pulls.map(p => {
         const ch = CHARS[p.c];
@@ -167,7 +168,9 @@ function startRun(t, region) {
   const rg = region === undefined || region === null ? null : REGIONS[region];
   if (rg ? !regionAttackable(region) : t < 1 || t > save.maxTier || !save.deck.length) return false;
   runRegion = rg ? region : null; runRule = rg ? rg.rule : null;
-  runTier = rg ? rg.tier : t; reset(); paused = false; confirmRetreat = false;
+  runTier = rg ? rg.tier : t;
+  stage = stageFor(runRegion); if (unlockOn) v17 = stage >= 1; // v0.19: what this run shows (src/guide.js)
+  reset(); paused = false; confirmRetreat = false;
   renderDeckRow(); showMeta(null);
   return true;
 }

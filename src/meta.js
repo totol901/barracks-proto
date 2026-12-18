@@ -8,7 +8,7 @@ let storageOk = true, save;
 function freshSave() {
   const owned = {};
   for (const c of START_CHARS) owned[c] = { lvl: 1, bt: 0 };
-  return { v: 1, crystals: 0, owned, deck: START_CHARS.slice(), up: { power: 0, spawn: 0, vat: 0 }, maxTier: 1, cleared: [], runs: 0, map: { owned: [HOME_REGION], intro: false, ended: false } };
+  return { v: 1, crystals: 0, owned, deck: START_CHARS.slice(), up: { power: 0, spawn: 0, vat: 0 }, maxTier: 1, cleared: [], runs: 0, map: { owned: [HOME_REGION], intro: false, ended: false }, unlock: 0, hints: [] };
 }
 // fill in anything missing or broken, so old or hand-edited saves still load
 function sanitizeSave(s) {
@@ -27,6 +27,9 @@ function sanitizeSave(s) {
   const m = s.map && typeof s.map === 'object' ? s.map : {};
   const ow = (Array.isArray(m.owned) ? m.owned : []).map(Number).filter((r, i, a) => Number.isInteger(r) && r > HOME_REGION && r < REGIONS.length && a.indexOf(r) === i);
   out.map = { owned: [HOME_REGION, ...ow.sort((a, b) => a - b)], intro: !!m.intro, ended: !!m.ended };
+  // v0.19 progressive unlock: never below what the owned regions give (old saves that own 2+ lands see everything); seen hints
+  out.unlock = Math.max(Math.min(UNLOCK_ALL, Math.max(0, Math.floor(+s.unlock) || 0)), Math.min(UNLOCK_ALL, ow.length));
+  out.hints = (Array.isArray(s.hints) ? s.hints : []).filter((h, i, a) => HINT_IDS.includes(h) && a.indexOf(h) === i);
   if (s.lang === 'en' || s.lang === 'ko') out.lang = s.lang; // v0.18 language choice (see src/i18n.js)
   return out;
 }
@@ -118,11 +121,13 @@ function endRun(win) {
     if (runTier >= save.maxTier && runTier < TIER_MAX) { save.maxTier = runTier + 1; unlocked = save.maxTier; }
   }
   // v0.16 conquest: a win takes the region; a loss lets the enemy retake one of my regions next to it (never home)
-  let conq = null;
+  let conq = null, newStage = 0;
   if (runRegion !== null) {
     conq = { region: runRegion, win, lost: null, ending: false, line: (win ? STORY_WIN : STORY_LOSE)[Math.floor(Math.random() * 3)] };
     if (win) {
       if (!regionOwned(runRegion)) save.map.owned.push(runRegion);
+      const was = save.unlock || 0; save.unlock = Math.max(was, Math.min(UNLOCK_ALL, was + 1)); // v0.19: each won land opens the next stage
+      if (save.unlock > was) newStage = save.unlock;
       if (runRegion === CAPITAL_REGION) { conq.ending = true; save.map.ended = true; }
     } else {
       const near = regionAdj(runRegion).filter(r => r !== HOME_REGION && regionOwned(r));
@@ -130,7 +135,7 @@ function endRun(win) {
     }
   }
   writeSave();
-  lastResult = { win, tier: runTier, progress, time, rw, pulls, unlocked, conq };
+  lastResult = { win, tier: runTier, progress, time, rw, pulls, unlocked, conq, newStage };
   resultAt = rt + 1.2; // show the result screen a moment after the end
   return lastResult;
 }
