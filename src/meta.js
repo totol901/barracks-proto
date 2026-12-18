@@ -30,7 +30,7 @@ function sanitizeSave(s) {
   // v0.19 progressive unlock: never below what the owned regions give (old saves that own 2+ lands see everything); seen hints
   out.unlock = Math.max(Math.min(UNLOCK_ALL, Math.max(0, Math.floor(+s.unlock) || 0)), Math.min(UNLOCK_ALL, ow.length));
   out.hints = (Array.isArray(s.hints) ? s.hints : []).filter((h, i, a) => HINT_IDS.includes(h) && a.indexOf(h) === i);
-  out.tutorial = !!s.tutorial || out.runs > 0 || ow.length > 0; // v0.20: older saves already know the game
+  out.tutorial = typeof s.tutorial === 'boolean' ? s.tutorial : (out.runs > 0 || ow.length > 0); // v0.20: pre-v0.20 saves (no field) already know the game; a stored value is kept as is
   if (s.lang === 'en' || s.lang === 'ko') out.lang = s.lang; // v0.18 language choice (see src/i18n.js)
   return out;
 }
