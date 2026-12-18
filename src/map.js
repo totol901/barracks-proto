@@ -89,7 +89,7 @@ function inVillage(h) {
   for (const o of houses) if (o !== h && o.hp > 0 && o.side === h.side && cheb(o.x, o.y, h.x, h.y) <= VILLAGE_RADIUS) n++;
   return n >= VILLAGE_MIN;
 }
-const canTill = (side, x, y, lotOk) => { const i = y * COLS + x; return owner[i] === side && tileKind[i] === PLAIN && !barracksAt(x, y) && !houseAt(x, y) && (lotOk || houseCount(side) >= HOUSE_MAX || !houseLot(side, x, y)); };
+const canTill = (side, x, y, lotOk) => { const i = y * COLS + x; return owner[i] === side && tileKind[i] === PLAIN && !barracksAt(x, y) && !houseAt(x, y) && (lotOk || !houseLot(side, x, y)); };
 // house lot: own land on the side's lattice (same x and y parity as its first vat) that keeps HOUSE_SPACING from vats and houses
 const houseCount = side => houses.filter(h => h.side === side && h.hp > 0).length;
 const onLattice = (side, x, y) => { const v = barracks.find(b => b.startSide === side) || barracks.find(b => b.side === side); return !v || (((x - v.x) & 1) === 0 && ((y - v.y) & 1) === 0); };
@@ -105,7 +105,7 @@ function houseLot(side, x, y) {
 // big slimes build and small workers clump into one first
 const houseDue = side => houseCount(side) === 0;
 // a house goes on any own lot (plain land or a field)
-const canBuild = (side, x, y) => houseLot(side, x, y) && houseCount(side) < HOUSE_MAX;
+const canBuild = (side, x, y) => houseLot(side, x, y); // v0.15.2: no house cap, only free lots and the builder rhythm limit houses
 const HOUSE_HP_RATE = HOUSE_POWER_COST * HP_PER_POWER / HOUSE_BUILD_TIME; // HP per second while building
 // what slime u would do on (x, y): 'house', 'till' or null. A big slime builds when it can pay the rest; any worker carries on
 // a house already started, and when a house is due even a small one builds, paying HP until it drops (the work stays on the lot).
@@ -168,7 +168,7 @@ function doWork(u, dt) {
 // The partner is the nearest fellow worker with a lower id (so two never walk toward each other) within CLUMP_RADIUS.
 const HOUSE_HP_NEED = () => HOUSE_MIN_POWER * HP_PER_POWER;
 function clumpPartner(u) {
-  if (u.hp >= HOUSE_HP_NEED() || houseCount(u.side) >= HOUSE_MAX || houseDue(u.side)) return null; // a due house is built by anyone
+  if (u.hp >= HOUSE_HP_NEED() || houseDue(u.side)) return null; // a due house is built by anyone
   let spot = false;
   for (let y = Math.max(0, u.y - CLUMP_RADIUS); y <= Math.min(ROWS - 1, u.y + CLUMP_RADIUS) && !spot; y++)
     for (let x = Math.max(0, u.x - CLUMP_RADIUS); x <= Math.min(COLS - 1, u.x + CLUMP_RADIUS) && !spot; x++) if (canBuild(u.side, x, y)) spot = true;
@@ -305,19 +305,23 @@ function updateHouses(dt) {
   }
 }
 // v0.14.2 builders: every BUILDER_EVERY s a vat or house makes its next slime a builder. A builder walks to the nearest free
-// own lot within BUILDER_RADIUS and builds there (paying HP, it may die doing it); it only gives up with an enemy right next to it.
+// own lot nearest the enemy vats and builds there (paying HP, it may die doing it); it only gives up with an enemy right next to it.
 function markBuilder(src, u) {
-  if (time < (src.nextBuilderAt || 0) || houseCount(u.side) >= HOUSE_MAX) return;
+  if (time < (src.nextBuilderAt || 0)) return;
   src.nextBuilderAt = time + BUILDER_EVERY; u.builder = true;
 }
 function builderStep(u, dt) {
-  if (houseCount(u.side) >= HOUSE_MAX || units.some(e => e.side !== u.side && e.hp > 0 && cheb(e.x, e.y, u.x, u.y) <= 1)) { u.builder = false; return false; }
+  if (units.some(e => e.side !== u.side && e.hp > 0 && cheb(e.x, e.y, u.x, u.y) <= 1)) { u.builder = false; return false; }
   if (canBuild(u.side, u.x, u.y)) { workTile(u, 'house', dt); if (u.hp <= 0 || houseAt(u.x, u.y)) u.builder = false; return true; }
   let best = null, bd = Infinity;
-  for (let y = Math.max(0, u.y - BUILDER_RADIUS); y <= Math.min(ROWS - 1, u.y + BUILDER_RADIUS); y++)
-    for (let x = Math.max(0, u.x - BUILDER_RADIUS); x <= Math.min(COLS - 1, u.x + BUILDER_RADIUS); x++) {
+  // v0.15.2: any valid lot on the map (lots already sit on or next to own land); the one nearest the enemy's vats wins,
+  // so villages grow toward the middle; walking distance only breaks ties a little
+  const foes = barracks.filter(b => b.alive && b.side !== u.side);
+  for (let y = 0; y < ROWS; y++)
+    for (let x = 0; x < COLS; x++) {
       if (!canBuild(u.side, x, y) || units.some(o => o !== u && o.hp > 0 && o.x === x && o.y === y)) continue;
-      const d = cheb(x, y, u.x, u.y) + Math.hypot(x - u.x, y - u.y) * 0.01 - (buildP[y * COLS + x] > 0 ? 1 : 0);
+      const front = foes.length ? Math.min(...foes.map(b => Math.hypot(b.x - x, b.y - y))) : Math.hypot(x - COLS / 2, y - ROWS / 2);
+      const d = front + BUILDER_WALK_WEIGHT * cheb(x, y, u.x, u.y) - (buildP[y * COLS + x] > 0 ? 1 : 0);
       if (d < bd) { bd = d; best = { x, y }; }
     }
   if (!best) { u.builder = false; return false; }

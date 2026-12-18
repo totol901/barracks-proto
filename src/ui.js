@@ -231,7 +231,7 @@ function tileTip(x, y) {
       '\n집 둘레에 저절로 돋아납니다. 적 유닛이 밟으면 짓밟혀 주인 없는 맨땅이 됩니다.';
   }
   if (tillP[i] > 0) return '<b>밭 가는 중</b> ' + pct(tillP[i] / TILL_TIME) + '\n일꾼이 쓰러져도 진행은 남습니다.';
-  if (o >= 0 && houseLot(o, x, y) && houseCount(o) < HOUSE_MAX) return '<b>' + sideName(o) + ' 집터</b>\n집 자리로 비워 둡니다 (한 칸 띄운 바둑판, 밭이 돋지 않음).\n일꾼이 HP를 들여 집을 짓습니다.';
+  if (o >= 0 && houseLot(o, x, y)) return '<b>' + sideName(o) + ' 집터</b>\n집 자리로 비워 둡니다 (한 칸 띄운 바둑판, 밭이 돋지 않음).\n일꾼이 HP를 들여 집을 짓습니다.';
   return '';
 }
 function vatTip(b) {

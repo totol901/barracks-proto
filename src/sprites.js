@@ -117,14 +117,14 @@ function drawFieldTile(x, y) {
     const age = time - fieldAt[i], stage = Math.min(3, Math.floor(age / CROP_GROW_STEP)), grow = Math.min(1, age / 0.4);
     if (stage === 0) { // seeds
       ctx.fillStyle = 'rgba(230,210,150,0.9)';
-      for (let k = 0; k < 4; k++) for (let j = 0; j < 4; j++) { const [sx, sy] = onTileP(x, y, 8 + j * 8, 8 + k * 8); ctx.fillRect(sx - 0.8, sy - 0.8, 1.8, 1.8); }
+      for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) { const [sx, sy] = onTileP(x, y, 9 + j * 11, 9 + k * 11); ctx.fillRect(sx - 0.8, sy - 0.8, 1.8, 1.8); }
     } else { // sprouts -> green -> golden, swaying a little
       const hgt = (stage === 1 ? 4 : stage === 2 ? 6 : 7) * grow;
       ctx.strokeStyle = CROP_COLOR[stage - 1]; ctx.lineWidth = stage === 3 ? 2 : 1.5;
       ctx.beginPath();
       const tops = [];
-      for (let k = 0; k < 4; k++) for (let j = 0; j < 4; j++) {
-        const [bx, by] = onTileP(x, y, 8 + j * 8, 8.5 + k * 8), sw = Math.sin(time * 2 + x + y * 0.7 + j) * (stage - 1) * 0.6;
+      for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) { // v0.15.2: 3x3 crops (was 4x4) so hundreds of fields stay cheap to draw
+        const [bx, by] = onTileP(x, y, 9 + j * 11, 9.5 + k * 11), sw = Math.sin(time * 2 + x + y * 0.7 + j) * (stage - 1) * 0.6;
         ctx.moveTo(bx, by); ctx.lineTo(bx + sw, by - hgt); tops.push([bx + sw, by - hgt]);
       }
       ctx.stroke(); ctx.lineWidth = 1;

@@ -3,7 +3,7 @@
 // Classic script: shares the global scope with the other src/ files; index.html loads them in order.
 
 // game version: bump this, add a CHANGELOG.md section, and tag the commit (see README, 버전)
-const GAME_VERSION = 'v0.15.1';
+const GAME_VERSION = 'v0.15.2';
 // self-test errors go to the page title so a headless run can read them
 if (location.hash.startsWith('#autotest')) window.addEventListener('error', e => { document.title = 'AUTOTEST FAIL ' + e.message + ' @line ' + e.lineno; });
 
@@ -147,11 +147,10 @@ const VILLAGE_GOLD = 1;             // ...and gives this much more gold
 const HOUSE_SPAWN_INTERVAL = 8.0;   // a house makes a slime this often, like a small vat
 const HOUSE_SPAWN_POWER = 1;
 const HOUSE_SPACING = 2;            // a house keeps at least this distance (Chebyshev) from other houses and vats
-const HOUSE_MAX = 12;                // houses per side (was 6: the village stopped growing at about 60 s while fields kept spreading)
 // House lots (Lord Monarch style): each side's houses go on a lattice one tile apart (every other tile in both directions,
 // lined up with its first vat), so houses stand two tiles apart with fields between them. Workers never till an open lot.
 const BUILDER_EVERY = 6;           // v0.14.2: every vat and house makes its next slime a builder this often (both sides)...
-const BUILDER_RADIUS = 6;          // ...which walks straight to the nearest free own lot this close and builds there, ignoring push and worker share
+const BUILDER_WALK_WEIGHT = 0.3;    // ...which walks to the free lot nearest the enemy vats (+ this x its walking distance) and builds there, ignoring push and worker share
 const LOT_REACH = 2;               // v0.15: a neutral lot this close (Chebyshev) to own land counts as a house lot
 const FIELD_SPROUT_SECS = 3;        // v0.14: a standing house sprouts a field on a free neighbour tile this often (workers no longer till)
 const HOUSE_DUE_BONUS = 5;          // findWork: the side's first house lot counts as this many tiles closer
@@ -225,7 +224,7 @@ document.getElementById('r-spawn').textContent = SPAWN_INTERVAL;
 document.getElementById('r-tpg').textContent = TERRITORY_TILES_PER_GOLD;
 document.getElementById('r-capt').textContent = VAT_CAPTURE_TIME;
 for (const [id, v] of Object.entries({ 'r-tillt': TILL_TIME, 'r-tillhp': TILL_TIME * TILL_HP_PER_SEC, 'r-fpg': FIELDS_PER_GOLD, 'r-hmin': HOUSE_MIN_POWER * HP_PER_POWER,
-  'r-hcost': HOUSE_POWER_COST * HP_PER_POWER, 'r-hgold': HOUSE_GOLD, 'r-hspawn': HOUSE_SPAWN_INTERVAL, 'r-hhp': HOUSE_HP, 'r-hmax': HOUSE_MAX, 'r-safe': WORK_SAFE_RADIUS,
+  'r-hcost': HOUSE_POWER_COST * HP_PER_POWER, 'r-hgold': HOUSE_GOLD, 'r-hspawn': HOUSE_SPAWN_INTERVAL, 'r-hhp': HOUSE_HP, 'r-safe': WORK_SAFE_RADIUS,
   'r-seek': WORK_SEEK_RADIUS, 'r-sprout': FIELD_SPROUT_SECS, 'r-tpg2': TERRITORY_TILES_PER_GOLD })) document.getElementById(id).textContent = v;
 document.getElementById('r-pulls').textContent = PULLS_PER_RUN;
 document.getElementById('hudver').textContent = GAME_VERSION;
