@@ -147,7 +147,7 @@ function drawFieldTile(x, y) {
 function drawHouse(h) {
   const [X, Y0] = P(h.x, h.y), Y = Y0 - 9, vil = inVillage(h), age = time - h.builtAt;
   const pop = age < 0.35 ? 1 + Math.sin(age / 0.35 * Math.PI) * 0.25 : 1; // pops up when finished
-  ctx.save(); ctx.filter = 'saturate(0.45) brightness(0.75)'; ctx.translate(X, Y + 12); ctx.scale(pop, pop); // v0.25: dimmed background ctx.translate(-X, -(Y + 12));
+  ctx.save(); ctx.filter = 'saturate(0.45) brightness(0.75)'; ctx.translate(X, Y + 12); ctx.scale(pop, pop); ctx.translate(-X, -(Y + 12)); // v0.25: dimmed background
   ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(X, Y + 12, 15, 3.5, 0, 0, Math.PI * 2); ctx.fill();
   if (vil) { // village: a little fence and a second, smaller hut behind
     ctx.fillStyle = '#d8c79c'; ctx.fillRect(X + 3, Y - 9, 11, 8);
