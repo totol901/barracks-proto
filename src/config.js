@@ -3,7 +3,7 @@
 // Classic script: shares the global scope with the other src/ files; index.html loads them in order.
 
 // game version: bump this, add a CHANGELOG.md section, and tag the commit (see README, 버전)
-const GAME_VERSION = 'v0.14.1';
+const GAME_VERSION = 'v0.14.2';
 // self-test errors go to the page title so a headless run can read them
 if (location.hash.startsWith('#autotest')) window.addEventListener('error', e => { document.title = 'AUTOTEST FAIL ' + e.message + ' @line ' + e.lineno; });
 
@@ -153,6 +153,8 @@ const HOUSE_SPACING = 2;            // a house keeps at least this distance (Che
 const HOUSE_MAX = 12;                // houses per side (was 6: the village stopped growing at about 60 s while fields kept spreading)
 // House lots (Lord Monarch style): each side's houses go on a lattice one tile apart (every other tile in both directions,
 // lined up with its first vat), so houses stand two tiles apart with fields between them. Workers never till an open lot.
+const BUILDER_EVERY = 6;           // v0.14.2: every vat and house makes its next slime a builder this often (both sides)...
+const BUILDER_RADIUS = 6;          // ...which walks straight to the nearest free own lot this close and builds there, ignoring push and worker share
 const FIELD_SPROUT_SECS = 3;        // v0.14: a standing house sprouts a field on a free neighbour tile this often (workers no longer till)
 const HOUSE_DUE_BONUS = 5;          // findWork: the side's first house lot counts as this many tiles closer
 const OPENING_SPAWN = 0.3;

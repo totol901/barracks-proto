@@ -211,6 +211,7 @@ function spawn(b) {
     x: b.x, y: b.y, moving: null, atkCd: 0, home: b.id,
     mode: b.flag && (b.flag.x !== b.x || b.flag.y !== b.y) ? 'rally' : 'march', order: null,
   });
+  markBuilder(b, u);
   units.push(u);
 }
 
@@ -282,6 +283,7 @@ function updateUnit(u, dt) {
   if (u.moving || arrived) return;
   // marching / rallying soldiers stop to fight; held soldiers follow their order regardless
   if (target) u.work = null;
+  if (u.builder && builderStep(u, dt)) return; // builders go build whatever the push or a fight in range says
   if (target && u.mode !== 'hold') return;
   // workers with no fight on their hands work their own land (or walk to work / unclaimed land nearby) instead of moving on
   if (!target && wantsWork(u)) { if (doWork(u, dt)) return; } else u.work = null;

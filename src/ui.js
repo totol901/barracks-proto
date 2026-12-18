@@ -211,6 +211,7 @@ function slimeTip(u) {
     '\n피해 ' + fmt(dmg) + (hs.length ? ' (영웅 오라)' : '') + ', ' + atk.toFixed(2) + '초마다' +
     '\n사거리 ' + BASE_RANGE + ' (대상보다 높은 높이 1당 +1)\n명령: ' + MODE_NAME[u.mode] +
     (u.work ? '\n<b style="color:#b8e07a">' + (u.work === 'house' ? '집 짓는 중' : '밭 가는 중') + '</b>: HP가 줄어 몸이 작아집니다' : '') +
+    (u.builder ? '\n<b style="color:#ffe8a0">건설꾼</b>: 가까운 집터로 곧장 가서 HP를 들여 집을 짓습니다' : '') +
     (u.clumping ? '\n<b style="color:#ffe8a0">모이는 중</b>: 근처 일꾼과 합쳐 집을 지으려 함' : '') +
     (u.house ? '\n집에서 태어남' : '');
 }

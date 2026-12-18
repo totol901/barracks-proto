@@ -292,8 +292,30 @@ function updateHouses(dt) {
     h.spawnT += HOUSE_SPAWN_INTERVAL;
     units.push(makeSlime({ id: nextId++, side: h.side, hp: HOUSE_SPAWN_POWER * HP_PER_POWER, x: h.x, y: h.y, moving: null, atkCd: 0,
                  home: -1, house: h.id, mode: 'march', order: null }));
+    markBuilder(h, units[units.length - 1]);
     effects.push({ ring: true, x: h.x, y: h.y, side: h.side, t: 0.4 });
   }
+}
+// v0.14.2 builders: every BUILDER_EVERY s a vat or house makes its next slime a builder. A builder walks to the nearest free
+// own lot within BUILDER_RADIUS and builds there (paying HP, it may die doing it); it only gives up with an enemy right next to it.
+function markBuilder(src, u) {
+  if (time < (src.nextBuilderAt || 0) || houseCount(u.side) >= HOUSE_MAX) return;
+  src.nextBuilderAt = time + BUILDER_EVERY; u.builder = true;
+}
+function builderStep(u, dt) {
+  if (houseCount(u.side) >= HOUSE_MAX || units.some(e => e.side !== u.side && e.hp > 0 && cheb(e.x, e.y, u.x, u.y) <= 1)) { u.builder = false; return false; }
+  if (canBuild(u.side, u.x, u.y)) { workTile(u, 'house', dt); if (u.hp <= 0 || houseAt(u.x, u.y)) u.builder = false; return true; }
+  let best = null, bd = Infinity;
+  for (let y = Math.max(0, u.y - BUILDER_RADIUS); y <= Math.min(ROWS - 1, u.y + BUILDER_RADIUS); y++)
+    for (let x = Math.max(0, u.x - BUILDER_RADIUS); x <= Math.min(COLS - 1, u.x + BUILDER_RADIUS); x++) {
+      if (!canBuild(u.side, x, y) || units.some(o => o !== u && o.hp > 0 && o.x === x && o.y === y)) continue;
+      const d = cheb(x, y, u.x, u.y) + Math.hypot(x - u.x, y - u.y) * 0.01 - (buildP[y * COLS + x] > 0 ? 1 : 0);
+      if (d < bd) { bd = d; best = { x, y }; }
+    }
+  if (!best) { u.builder = false; return false; }
+  u.work = 'house';
+  stepToward(u, best.x, best.y);
+  return true;
 }
 function removeDeadHouses() {
   if (!houses.some(h => h.hp <= 0)) return;
