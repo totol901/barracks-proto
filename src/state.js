@@ -44,7 +44,7 @@ function addRandomHills(h) {
   for (let k = 0; k < 5; k++) {
     const cx = 5 + Math.floor(Math.random() * 14), cy = 1 + Math.floor(Math.random() * (ROWS - 2)), top = 1 + Math.floor(Math.random() * 2);
     for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) if (x >= 0 && y >= 0 && x < COLS && y < ROWS)
-      h[y][x] = Math.min(4, h[y][x] + (x === cx && y === cy ? top + 1 : top));
+      h[y][x] = Math.min(MAX_HEIGHT, h[y][x] + (x === cx && y === cy ? top + 1 : top));
   }
 }
 

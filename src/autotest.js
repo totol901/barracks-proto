@@ -623,6 +623,20 @@ if (autotest) {
   showMeta(null); runRegion = null; runRule = null;
   out.push('conquest far=' + farR + ' r1=' + r1 + ' harvest=' + hv + ' won1=' + g1 + ' bonusGold=' + gB + ' wallHp=' + wallHp + ' drought=' + dr +
            ' lost=' + lostR + ' owned=' + own3 + ' hills=' + hillsOk + ' homeSafe=' + homeSafe + ' repair=' + mjunk.owned.join('+') + ',' + mjunk.intro); }
+  // v0.18.1: every conquest region starts and runs a few frames without throwing (the 고지대 hills once went above MAX_HEIGHT and broke draw)
+  { const keep = save, v17was = v17; v17 = true; const bad = []; let maxH = 0, runs = 0;
+  for (let rep = 0; rep < 4; rep++) for (let r = 1; r < REGIONS.length; r++) {
+    save = freshSave(); save.map.intro = true; save.map.owned = REGIONS.map((g, i) => i).filter(i => i !== r);
+    try {
+      if (!startRun(0, r)) { bad.push(r + ':nostart'); continue; }
+      for (let f = 0; f < 15; f++) { update(1 / 30); draw(); updateHud(); }
+      maxH = Math.max(maxH, ...heights.flat()); runs++;
+      if (!(time > 0) || barracks.filter(b => b.alive).length < 4) bad.push(r + ':stuck');
+    } catch (e) { bad.push(r + ':' + e.message); }
+    showMeta(null); gameOver = null;
+  }
+  save = keep; v17 = v17was; runRegion = null; runRule = null; metaScreen = null;
+  out.push('regionsRun runs=' + runs + ' maxH=' + maxH + '/' + MAX_HEIGHT + ' ok=' + (!bad.length && maxH <= MAX_HEIGHT) + (bad.length ? ' bad=' + bad.slice(0, 3).join(',') : '')); }
   runTier = 1; reset(); draw(); updateHud();
   document.title = 'AUTOTEST OK ' + out.join(' | ');
 }
