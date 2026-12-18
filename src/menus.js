@@ -193,7 +193,7 @@ function metaAction(act, arg) {
   if (act === 'region') { mapSel = +arg; renderMeta(); return; }
   if (act === 'attack') { startRun(0, +arg); return; }
   if (act === 'lang') { setLang(arg); return; }
-  if (act === 'calm') { save.calm = !save.calm; writeSave(); renderMeta(); return; } // v0.25 reduce motion: no shake, flash or slow motion
+  if (act === 'calm') { save.calm = !save.calm; writeSave(); renderMeta(); return; } // v0.25 reduce motion: no shake or flash
   if (act === 'lvl') levelUp(arg);
   else if (act === 'upg') buyUpgrade(arg);
   else if (act === 'toggle') toggleDeck(arg);

@@ -20,8 +20,7 @@ const PLAIN = 0, FIELD = 1;
 let tileKind, tillP, buildP, fieldAt, fieldN = [0, 0], houses = [], stance = DEFAULT_STANCE, nextHouseId = 1, startStance = DEFAULT_STANCE;
 // presentation only: group selection, game speed, real-time clock for shake / flash / blink, notices
 let group = null, speed = 1, rt = 0, shakeT = 0, shakeAmp = 0, flashT = 0, fxSeq = 0, msgText = '', msgT = 0;
-// v0.25: slow motion (real seconds left) when one of my mutants is born; calm() = the menu's reduce-motion toggle
-let slowT = 0, slowCd = 0;
+// v0.25: calm() = the menu's reduce-motion toggle
 const calm = () => !!(typeof save !== 'undefined' && save && save.calm);
 
 function makeDefaultMap() {

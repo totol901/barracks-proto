@@ -96,9 +96,8 @@ function slotSpawn(b, u) {
     if (b.side === PLAYER) { flashT = 0.3; shake(0.7, 10); } else shake(0.5, 6);
     banner(b.side === PLAYER ? L('잭팟! 👑 괴물 슬라임 탄생', 'JACKPOT! 👑 A monster slime is born') : L('적 잭팟! 👑 조심하세요', 'Enemy JACKPOT! 👑 Watch out'), b.side === PLAYER ? '#ffe680' : '#ff8a8a', 2.2, 30);
   } else if (tr.length >= 2) effects.push({ burst: true, x: b.x, y: b.y, t: 0.7, max: 0.7, color: TRAITS[tr[0]].color, colors: tr.map(k => TRAITS[k].color), n: 16 });
-  if (tr.length) { // v0.25: every mutant birth pops; mine also get a short slow motion (at most every 4 s)
+  if (tr.length) { // v0.25: every mutant birth pops
     effects.push({ pop: true, x: b.x, y: b.y, side: b.side, t: 0.5, max: 0.5, color: TRAITS[tr[0]].color });
-    if (b.side === PLAYER && slowCd <= 0 && !calm()) { slowT = 0.4; slowCd = 4; }
   }
 }
 // v0.23: a quick mutation roll without a board (wave slimes): same odds as a spin, no slot panel
