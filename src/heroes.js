@@ -153,7 +153,7 @@ function heroSpawnBarracks() {
 // A player hero in 자동 (mode 'auto') picks its own goal every AUTO_THINK seconds and fires its own skill.
 // Any manual order (click, group move) puts it in 수동 ('hold'); A or the roster button puts it back.
 function setHeroAuto(h) { h.mode = 'auto'; h.order = null; h.autoGoal = null; h.autoWhy = '대기'; h.post = h.post === undefined ? -1 : h.post; }
-const AUTO_WHY_TEXT = { '통 지킴': '통을 지키는 중', '집 지킴': '집을 지키는 중', '진격': '적 통으로 진격하는 중', '호위': '진격하는 슬라임과 함께 가는 중', '합체': '합체하러 모이는 중', '대기': '맡은 통 앞에서 대기' };
+const AUTO_WHY_TEXT = { '솥 지킴': '솥을 지키는 중', '집 지킴': '집을 지키는 중', '진격': '적 솥으로 진격하는 중', '호위': '진격하는 슬라임과 함께 가는 중', '합체': '합체하러 모이는 중', '대기': '맡은 솥 앞에서 대기' };
 
 function planAutoHeroes(side) {
   const heroes = units.filter(h => h.isHero && h.hp > 0 && h.side === side).sort((a, b) => a.id - b.id);
@@ -208,11 +208,11 @@ function planAutoHeroes(side) {
   for (const h of autos) {
     const post = vats.find(b => b.id === h.post), byNear = (a, b) => dist(a.e, h) - dist(b.e, h);
     let g = null, why = '대기';
-    const holding = post && h.autoWhy === '통 지킴' && h.guarding === post.id; // already defending: finish the job
+    const holding = post && h.autoWhy === '솥 지킴' && h.guarding === post.id; // already defending: finish the job
     const vt = post && (real.has(post) || holding) && threats.filter(t => t.vat === post).sort(byNear)[0];
     const ot = !vt && threats.filter(t => (t.w === 2 || (real.has(t.vat) && !autos.some(o => o.post === t.vat.id))) && dist(t.e, h) <= AUTO_PUSH_RADIUS).sort((a, b) => b.w - a.w || byNear(a, b))[0];
-    if (vt) { g = vt.e; why = '통 지킴'; }
-    else if (ot) { g = ot.e; why = ot.w === 3 ? '통 지킴' : '집 지킴'; }
+    if (vt) { g = vt.e; why = '솥 지킴'; }
+    else if (ot) { g = ot.e; why = ot.w === 3 ? '솥 지킴' : '집 지킴'; }
     else if (gather.has(h)) { g = gather.get(h); why = '합체'; }
     else {
       // the push goes with the slimes: walk with the lead slime on the target vat (never far ahead of it, so a lone hero can't rush a vat);
@@ -225,7 +225,7 @@ function planAutoHeroes(side) {
       else if (post && post.flag) { g = post.flag; why = '대기'; }
       else if (post) { const n = guardN.get(post) || 0; guardN.set(post, n + 1); g = guardSpot(post, n); }
     }
-    h.guarding = why === '통 지킴' && vt ? post.id : -1;
+    h.guarding = why === '솥 지킴' && vt ? post.id : -1;
     h.autoGoal = g ? { x: g.x, y: g.y } : null; h.autoWhy = why;
   }
 }

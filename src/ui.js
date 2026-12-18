@@ -132,7 +132,7 @@ function updateHud() {
     el.dataset.k = key;
     el.className = 'hslot' + (h ? ' full' : '');
     el.innerHTML = h ? '<span style="color:' + CHARS[h.char].color + '">' + HERO_TYPES[h.type].letter + '</span><span class="st">' + '\u2605'.repeat(h.star) + '</span>' : '';
-    el.title = h ? CHARS[h.char].name + ' ' + '\u2605'.repeat(h.star) + '\n통으로 끌어다 놓으면 출전, 클릭하면 새 영웅 등장 통에서 출전, 우클릭은 판매 (+' + heroCopies(h) * HERO_COST + '골드)' : '';
+    el.title = h ? CHARS[h.char].name + ' ' + '\u2605'.repeat(h.star) + '\n솥으로 끌어다 놓으면 출전, 클릭하면 새 영웅 등장 솥에서 출전, 우클릭은 판매 (+' + heroCopies(h) * HERO_COST + '골드)' : '';
   });
   cardEls.forEach((c, i) => {
     const t = shop[i] && charKey(shop[i]);
@@ -200,7 +200,7 @@ function heroTip(h) {
     '\n이동 평지 1타일에 ' + fmt(heroMove(h)) + '초' +
     '\nQ ' + (h.skillCd > 0 ? h.skillCd.toFixed(1) + '초 뒤' : '준비됨') + ' (쿨다운 ' + fmt(heroSkillCd(h)) + '초): ' + SKILL_TEXT[h.type](h) +
     (h.items && h.items.length ? '\n아이템: ' + h.items.map(k => itemDef(k).name).join(', ') : '') +
-    (h.side !== PLAYER || !h.mode ? '' : h.mode === 'auto' ? '\n<b style="color:#9f9">자동</b>: ' + AUTO_WHY_TEXT[h.autoWhy || '대기'] + (barracks[h.post] ? ' (' + (barracks[h.post].y < ROWS / 2 ? '위쪽' : '아래쪽') + ' 통 담당)' : '') + '. 스킬도 스스로 씀'
+    (h.side !== PLAYER || !h.mode ? '' : h.mode === 'auto' ? '\n<b style="color:#9f9">자동</b>: ' + AUTO_WHY_TEXT[h.autoWhy || '대기'] + (barracks[h.post] ? ' (' + (barracks[h.post].y < ROWS / 2 ? '위쪽' : '아래쪽') + ' 솥 담당)' : '') + '. 스킬도 스스로 씀'
       : '\n<b>수동</b>: 명령받은 곳을 지킴. <kbd>A</kbd>로 자동');
 }
 function slimeTip(u) {
@@ -219,7 +219,8 @@ function houseTip(h) {
   const vil = inVillage(h), g = HOUSE_GOLD + (vil ? VILLAGE_GOLD : 0);
   return '<b>' + sideName(h.side) + ' 집' + (vil ? ' (마을)' : '') + '</b>\nHP ' + Math.ceil(h.hp) + ' / ' + h.maxHp +
     '\n2초마다 +' + g + '골드' + (vil ? ' (마을 보너스 +' + VILLAGE_GOLD + ')' : ' (집 ' + (VILLAGE_MIN + 1) + '채가 ' + VILLAGE_RADIUS + '타일 안에 모이면 마을: +' + VILLAGE_GOLD + ')') +
-    '\n다음 슬라임 ' + (h.broke ? '골드 부족: 골드 ' + slimeCost + '이 모이면 바로' : Math.max(0, h.spawnT).toFixed(1) + '초 뒤') + ' (HP ' + HOUSE_SPAWN_POWER * HP_PER_POWER + ', ' + HOUSE_SPAWN_INTERVAL + '초마다, 하나에 ' + slimeCost + '골드)\n' + FIELD_SPROUT_SECS + '초마다 둘레 8칸의 빈 내 땅에 밭이 하나씩 돋아납니다.\n적이 공격해 부술 수 있습니다 (부서지면 밭이 더 돋지 않음).';
+    '\n다음 슬라임 ' + (h.broke ? '골드 부족: 골드 ' + slimeCost + '이 모이면 바로' : Math.max(0, h.spawnT).toFixed(1) + '초 뒤') + ' (HP ' + HOUSE_SPAWN_POWER * HP_PER_POWER + ', ' + HOUSE_SPAWN_INTERVAL + '초마다, 하나에 ' + slimeCost + '골드)\n' + FIELD_SPROUT_SECS + '초마다 둘레 8칸의 빈 내 땅에 밭이 하나씩 돋아납니다.\n적이 공격해 부술 수 있습니다 (부서지면 밭이 더 돋지 않음).' +
+    (h.side === PLAYER ? '\n<i style="color:#d9a0ff">이 집 사람들은 언젠가 모두 솥에 들어갑니다. 본인들만 모릅니다.</i>' : '\n<i style="color:#d9a0ff">저 집 사람들은 적 영주의 솥 재료입니다.</i>');
 }
 function tileTip(x, y) {
   const i = y * COLS + x, o = owner[i];
@@ -235,17 +236,17 @@ function tileTip(x, y) {
   return '';
 }
 function vatTip(b) {
-  if (!b.alive) return '<b>' + sideName(b.side) + ' 통</b>\n파괴됨';
-  return '<b>' + sideName(b.side) + ' 슬라임 통</b>\nHP ' + Math.ceil(b.hp) + ' / ' + Math.round(b.maxHp) +
+  if (!b.alive) return '<b>' + sideName(b.side) + ' 솥</b>\n파괴됨';
+  return '<b>' + sideName(b.side) + ' 슬라임 솥</b>\nHP ' + Math.ceil(b.hp) + ' / ' + Math.round(b.maxHp) +
     '\n다음 슬라임 ' + (b.broke ? '골드 부족: 골드 ' + slimeCost + '이 모이면 바로' : Math.max(0, b.spawnT).toFixed(1) + '초 뒤') + ', HP ' + fmt((b.power + bannerBonus(b)) * HP_PER_POWER) + ' (' + +b.interval.toFixed(2) + '초마다, 하나에 ' + slimeCost + '골드)' +
-    '\n통의 땅: ' + pct(groundShare(b)) + (b.blocked ? ' - 막힘: 생산 대신 땅을 한 칸씩 되찾음' : '') +
+    '\n솥의 땅: ' + pct(groundShare(b)) + (b.blocked ? ' - 막힘: 생산 대신 땅을 한 칸씩 되찾음' : '') +
     (b.capT > 0 ? '\n점령당하는 중: ' + b.capT.toFixed(1) + ' / ' + VAT_CAPTURE_TIME + '초' : '') +
     (b === heroSpawnBarracks() ? '\n새 영웅이 여기서 나옵니다' : '');
 }
 function dropTip(d) {
   const def = itemDef(d.item), left = DROP_DRIFT_DELAY - d.age;
   return '<b>' + def.name + ' 드롭</b>\n' + def.desc + '\n유닛이 지나가면 줍습니다.' +
-    (d.home ? '\n내 통에서 기다리는 중 (보관함 가득 참)' : left > 0 ? '\n' + left.toFixed(1) + '초 뒤 내 통으로 흘러감' : '\n내 통으로 흘러가는 중');
+    (d.home ? '\n내 솥에서 기다리는 중 (보관함 가득 참)' : left > 0 ? '\n' + left.toFixed(1) + '초 뒤 내 솥으로 흘러감' : '\n내 솥으로 흘러가는 중');
 }
 function cardTip(c) {
   c = charKey(c);

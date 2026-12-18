@@ -9,6 +9,7 @@ function dealDamage(src, t, dmg, reflected) {
                                                      cheb(h.x, h.y, t.x, t.y) <= BULWARK_RANGE)) dmg *= 1 - BULWARK_REDUCE;
   if (hasPassive(t, 'armor')) dmg *= 1 - passiveVal(t);     // Stone Spear
   if (t.markT > 0) dmg *= 1 + t.markAmt;                     // Void Mage mark
+  if (t.isHouse && t.side === PLAYER && src.side === ENEMY && ruleIs('arson')) dmg *= ARSON_MULT; // 화공 영주
   t.hp -= dmg;
   if (dmg >= DMG_NUMBER_MIN) { // floating damage number (presentation only)
     const [px, py] = t.isBarracks || t.isHouse ? [t.x, t.y] : unitPos(t);

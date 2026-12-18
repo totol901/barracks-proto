@@ -8,7 +8,7 @@ let storageOk = true, save;
 function freshSave() {
   const owned = {};
   for (const c of START_CHARS) owned[c] = { lvl: 1, bt: 0 };
-  return { v: 1, crystals: 0, owned, deck: START_CHARS.slice(), up: { power: 0, spawn: 0, vat: 0 }, maxTier: 1, cleared: [], runs: 0 };
+  return { v: 1, crystals: 0, owned, deck: START_CHARS.slice(), up: { power: 0, spawn: 0, vat: 0 }, maxTier: 1, cleared: [], runs: 0, map: { owned: [HOME_REGION], intro: false, ended: false } };
 }
 // fill in anything missing or broken, so old or hand-edited saves still load
 function sanitizeSave(s) {
@@ -23,6 +23,10 @@ function sanitizeSave(s) {
   out.cleared = Array.isArray(s.cleared) ? s.cleared.filter(t => t >= 1 && t <= TIER_MAX) : [];
   out.deck = (Array.isArray(s.deck) ? s.deck : []).filter((c, i, a) => out.owned[c] && a.indexOf(c) === i).slice(0, deckSlots(out));
   if (!out.deck.length) out.deck = START_CHARS.slice();
+  // v0.16 conquest map: old saves get a fresh map (home only); bad region ids are dropped, home is always owned
+  const m = s.map && typeof s.map === 'object' ? s.map : {};
+  const ow = (Array.isArray(m.owned) ? m.owned : []).map(Number).filter((r, i, a) => Number.isInteger(r) && r > HOME_REGION && r < REGIONS.length && a.indexOf(r) === i);
+  out.map = { owned: [HOME_REGION, ...ow.sort((a, b) => a - b)], intro: !!m.intro, ended: !!m.ended };
   return out;
 }
 function loadSave() {
@@ -78,9 +82,17 @@ function toggleDeck(c) {
   writeSave(); return true;
 }
 // player side values with upgrades
-const playerSpawnPower = () => SPAWN_POWER + upVal('power') * UPGRADES.power.per;
+// v0.16: permanent bonuses of the conquered regions (sum of one kind over the owned regions)
+const regionBonus = kind => (save && save.map ? save.map.owned : []).reduce((n, r) => n + (REGIONS[r] && REGIONS[r].bonus && REGIONS[r].bonus.kind === kind ? REGIONS[r].bonus.n : 0), 0);
+const regionAdj = r => REGION_EDGES.filter(e => e.includes(r)).map(e => e[0] === r ? e[1] : e[0]);
+const regionOwned = r => save.map.owned.includes(r);
+const regionAttackable = r => !regionOwned(r) && regionAdj(r).some(regionOwned);
+let runRule = null, runRegion = null; // the special rule and the map region of the current run (null: a plain tier run)
+const ruleIs = k => runRule === k;
+const playerSpawnPower = () => SPAWN_POWER + upVal('power') * UPGRADES.power.per + regionBonus('hp') / HP_PER_POWER;
 const playerSpawnInterval = () => SPAWN_INTERVAL - upVal('spawn') * UPGRADES.spawn.per;
-const playerVatHp = () => BARRACKS_HP * (1 + upVal('vat') * UPGRADES.vat.per);
+const playerVatHp = () => BARRACKS_HP * (1 + upVal('vat') * UPGRADES.vat.per + regionBonus('vat'));
+const enemyVatHp = () => BARRACKS_HP * (ruleIs('wall') ? WALL_VAT_MULT : 1);
 const upgradeValue = (k, l) => k === 'power' ? 'HP ' + (SPAWN_POWER + l * UPGRADES.power.per) * HP_PER_POWER
   : k === 'spawn' ? +(SPAWN_INTERVAL - l * UPGRADES.spawn.per).toFixed(1) + '초' : Math.round(BARRACKS_HP * (1 + l * UPGRADES.vat.per)) + ' HP';
 
@@ -104,8 +116,20 @@ function endRun(win) {
     if (!save.cleared.includes(runTier)) save.cleared.push(runTier);
     if (runTier >= save.maxTier && runTier < TIER_MAX) { save.maxTier = runTier + 1; unlocked = save.maxTier; }
   }
+  // v0.16 conquest: a win takes the region; a loss lets the enemy retake one of my regions next to it (never home)
+  let conq = null;
+  if (runRegion !== null) {
+    conq = { region: runRegion, win, lost: null, ending: false, line: (win ? STORY_WIN : STORY_LOSE)[Math.floor(Math.random() * 3)] };
+    if (win) {
+      if (!regionOwned(runRegion)) save.map.owned.push(runRegion);
+      if (runRegion === CAPITAL_REGION) { conq.ending = true; save.map.ended = true; }
+    } else {
+      const near = regionAdj(runRegion).filter(r => r !== HOME_REGION && regionOwned(r));
+      if (near.length) { conq.lost = near[Math.floor(Math.random() * near.length)]; save.map.owned = save.map.owned.filter(r => r !== conq.lost); }
+    }
+  }
   writeSave();
-  lastResult = { win, tier: runTier, progress, time, rw, pulls, unlocked };
+  lastResult = { win, tier: runTier, progress, time, rw, pulls, unlocked, conq };
   resultAt = rt + 1.2; // show the result screen a moment after the end
   return lastResult;
 }

@@ -14,7 +14,7 @@ const territoryShare = s => terr[s] / (COLS * ROWS);
 function incomeParts(s) {
   let house = 0;
   for (const h of houses) if (h.side === s && h.hp > 0) house += HOUSE_GOLD + (inVillage(h) ? VILLAGE_GOLD : 0);
-  return { base: baseGold, land: Math.floor(terr[s] / TERRITORY_TILES_PER_GOLD), field: Math.floor(fieldN[s] / FIELDS_PER_GOLD), house };
+  return { base: baseGold, land: Math.floor(terr[s] / TERRITORY_TILES_PER_GOLD), field: Math.floor(fieldN[s] / FIELDS_PER_GOLD * (ruleIs('drought') ? DROUGHT_MULT : 1)), house };
 }
 const incomeOf = s => { const p = incomeParts(s); return p.base + p.land + p.field + p.house; };
 function groundShare(b) { let n = 0, m = 0; forGround(b, VAT_GROUND_RADIUS, (x, y) => { n++; if (ownerAt(x, y) === b.side) m++; }); return m / n; }
@@ -67,16 +67,16 @@ function oozeBack(b) {
 function flipVat(b, side) {
   const mine = side === PLAYER, frac = Math.max(0, b.hp) / b.maxHp;
   b.side = side; b.capT = 0; b.capBy = -1;
-  b.maxHp = mine ? playerVatHp() : BARRACKS_HP; b.hp = Math.max(1, frac * b.maxHp);
+  b.maxHp = mine ? playerVatHp() : enemyVatHp(); b.hp = Math.max(1, frac * b.maxHp);
   b.interval = mine ? playerSpawnInterval() : tierSpawn(runTier); b.spawnT = b.interval;
   b.power = mine ? playerSpawnPower() : SPAWN_POWER + tierEnemyPower(runTier);
   b.flag = mine ? { x: b.x + (b.x < COLS / 2 ? 1 : -1), y: b.y } : null; // a captured vat rallies one tile toward the middle
   forGround(b, VAT_GROUND_RADIUS, (x, y) => captureTile(x, y, side));
   for (const u of units) if (u.home === b.id && u.mode === 'rally') u.mode = 'march';
   effects.push({ burst: true, x: b.x, y: b.y, t: 0.7, max: 0.7, color: SIDE_COLOR[side], n: 14 });
-  effects.push({ text: mine ? '통 점령!' : '통 빼앗김', x: b.x, y: b.y, t: 1.6, max: 1.6, color: mine ? '#9cf' : '#f99' });
+  effects.push({ text: mine ? '솥 점령!' : '솥 빼앗김', x: b.x, y: b.y, t: 1.6, max: 1.6, color: mine ? '#9cf' : '#f99' });
   shake(0.3, mine ? 4 : 3);
-  if (!mine && !autotest) notify('내 통을 빼앗겼습니다!');
+  if (!mine && !autotest) notify('내 솥을 빼앗겼습니다!');
 }
 
 // ---------------- farming and building (개척) ----------------
@@ -233,7 +233,7 @@ function payWork(u, c) {
 function makeHouse(side, x, y) {
   const i = y * COLS + x;
   tileKind[i] = PLAIN; tillP[i] = 0; buildP[i] = 0; owner[i] = side; capAt[i] = time;
-  const h = { id: nextHouseId++, isHouse: true, side, x, y, hp: HOUSE_HP * HOUSE_START_HP_FRAC, maxHp: HOUSE_HP, spawnT: HOUSE_SPAWN_INTERVAL, sproutT: FIELD_SPROUT_SECS, builtAt: time, growT: HOUSE_GROW_TIME };
+  const h = { id: nextHouseId++, isHouse: true, side, x, y, hp: HOUSE_HP * HOUSE_START_HP_FRAC, maxHp: HOUSE_HP, spawnT: HOUSE_SPAWN_INTERVAL, sproutT: FIELD_SPROUT_SECS * (ruleIs('harvest') ? HARVEST_MULT : 1), builtAt: time, growT: HOUSE_GROW_TIME };
   houses.push(h);
   effects.push({ burst: true, x, y, t: 0.8, max: 0.8, color: '#ffd24a', colors: ['#ffd24a', SIDE_COLOR[side], '#e8d6a8'], n: 16 });
   effects.push({ text: inVillage(h) ? '마을!' : '집!', x, y, t: 1.3, max: 1.3, color: '#ffe8a0' });
@@ -289,7 +289,7 @@ function sproutField(h) {
 function updateHouses(dt) {
   for (const h of houses) if (h.hp > 0) {
     h.sproutT -= dt;
-    if (h.sproutT <= 0) h.sproutT = sproutField(h) ? h.sproutT + FIELD_SPROUT_SECS : 0;
+    if (h.sproutT <= 0) h.sproutT = sproutField(h) ? h.sproutT + FIELD_SPROUT_SECS * (ruleIs('harvest') ? HARVEST_MULT : 1) : 0;
     // a fresh house grows from HOUSE_START_HP_FRAC to full HP over HOUSE_GROW_TIME (the HP bar fills up)
     if (h.growT > 0) { const k = Math.min(dt, h.growT); h.growT -= k; h.hp = Math.min(h.maxHp, h.hp + HOUSE_HP * (1 - HOUSE_START_HP_FRAC) / HOUSE_GROW_TIME * k); }
     h.spawnT -= dt;

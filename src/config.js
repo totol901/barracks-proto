@@ -3,7 +3,7 @@
 // Classic script: shares the global scope with the other src/ files; index.html loads them in order.
 
 // game version: bump this, add a CHANGELOG.md section, and tag the commit (see README, 버전)
-const GAME_VERSION = 'v0.15.4';
+const GAME_VERSION = 'v0.16';
 // self-test errors go to the page title so a headless run can read them
 if (location.hash.startsWith('#autotest')) window.addEventListener('error', e => { document.title = 'AUTOTEST FAIL ' + e.message + ' @line ' + e.lineno; });
 
@@ -65,9 +65,9 @@ const BT_MAXED_REFUND = 50;                    // crystals for a pull of a chara
 const PULLS_PER_RUN = 3;
 const DECK_MIN_SLOTS = 4, DECK_MAX_SLOTS = 8;  // slots = owned characters, clamped to 4..8
 const UPGRADES = {
-  power: { name: '슬라임 HP',     max: 2, cost: [150, 400],      per: 1,   desc: '내 통에서 나오는 새 슬라임의 HP' },
-  spawn: { name: '생산 속도',     max: 3, cost: [100, 250, 500], per: 0.3, desc: '통 하나가 슬라임을 만드는 간격' },
-  vat:   { name: '통 내구도',     max: 3, cost: [80, 200, 400],  per: 0.2, desc: '내 통의 HP' },
+  power: { name: '슬라임 HP',     max: 2, cost: [150, 400],      per: 1,   desc: '내 솥에서 나오는 새 슬라임의 HP' },
+  spawn: { name: '생산 속도',     max: 3, cost: [100, 250, 500], per: 0.3, desc: '솥 하나가 슬라임을 만드는 간격' },
+  vat:   { name: '솥 내구도',     max: 3, cost: [80, 200, 400],  per: 0.2, desc: '내 솥의 HP' },
 };
 const TIER_MAX = 10;
 // per tier t (1..10): enemy vats spawn faster, enemy heroes come more often and (from tier 5) with more stars
@@ -274,7 +274,7 @@ const FINISHED = {
   quick:  { parts: ['bow', 'staff'],   name: '신속의 부적',     abbr: '신', desc: '스킬 쿨다운 절반' },
   horn:   { parts: ['bow', 'plate'],   name: '집결의 뿔피리',   abbr: '뿔', desc: '오라 +' + RALLY_AURA_RANGE + '타일, 그 안의 슬라임 공격 속도 +' + RALLY_ATK_SPEED * 100 + '%' },
   orb:    { parts: ['staff', 'staff'], name: '대마법사의 구슬', abbr: '구', desc: '스킬 효과 x' + ORB_MULT },
-  banner: { parts: ['staff', 'plate'], name: '병영 깃발',       abbr: '깃', desc: '이 영웅이 살아 있는 동안 가장 가까운 아군 통의 새 슬라임 HP +' + BANNER_POWER * HP_PER_POWER },
+  banner: { parts: ['staff', 'plate'], name: '병영 깃발',       abbr: '깃', desc: '이 영웅이 살아 있는 동안 가장 가까운 아군 솥의 새 슬라임 HP +' + BANNER_POWER * HP_PER_POWER },
   bulwark:{ parts: ['plate', 'plate'], name: '철벽',            abbr: '철', desc: 'HP +' + BULWARK_HP * 100 + '% 추가, ' + BULWARK_RANGE + '타일 안의 슬라임은 받는 피해 ' + BULWARK_REDUCE * 100 + '% 감소' },
 };
 const RECIPE = {};
@@ -290,3 +290,54 @@ document.getElementById('r-drift').textContent = DROP_DRIFT_DELAY;
 document.getElementById('r-comps').innerHTML = '재료: ' + COMP_KEYS.map(k => '<b>' + COMPONENTS[k].name + '</b> ' + COMPONENTS[k].desc).join(', ') + '.';
 document.getElementById('recipes').innerHTML = Object.values(FINISHED).map(f =>
   '<tr><td>' + f.parts.map(p => COMPONENTS[p].name).join(' + ') + '</td><td><b>' + f.name + '</b>: ' + f.desc + '</td></tr>').join('');
+
+// ==================== v0.16: conquest map and the story "배럭의 비밀" ====================
+// Special rules of a region's battle (simple multipliers, read through ruleIs() during the run).
+const RULES = {
+  drought: { name: '가뭄',      desc: '밭 수입 -50% (양쪽)' },
+  harvest: { name: '풍년',      desc: '밭이 2배 빨리 돋음 (양쪽)' },
+  arson:   { name: '화공 영주', desc: '적이 집을 치면 피해 2배' },
+  wall:    { name: '철벽',      desc: '적 솥 HP +50%' },
+  rich:    { name: '부자 영주', desc: '적이 골드 +15를 들고 시작' },
+  hills:   { name: '고지대',    desc: '언덕이 무작위로 더 솟음' },
+};
+const RICH_LORD_GOLD = 15, WALL_VAT_MULT = 1.5, ARSON_MULT = 2, DROUGHT_MULT = 0.5, HARVEST_MULT = 0.5;
+// Permanent bonuses while a region is yours. kind: gold (start gold), hp (new slime HP), card (+copies of every deck character), vat (vat HP share)
+const BONUS_TEXT = { gold: n => '시작 골드 +' + n, hp: n => '새 슬라임 HP +' + n, card: n => '덱 캐릭터마다 카드 +' + n + '장', vat: n => '내 솥 HP +' + Math.round(n * 100) + '%' };
+// 9 regions: x, y on the map screen (px), adjacency in REGION_EDGES. Region 0 is home, region 8 is the usurper king's capital.
+const REGIONS = [
+  { name: '광기의 솥 성', lord: '나 (미친 영주)', letter: '나', tier: 0, rule: null, bonus: null, x: 70, y: 200, taunt: '여기가 집이다. 솥은 늘 끓고 있다.' },
+  { name: '물렁 늪', lord: '늪지기 곰팡', letter: '곰', tier: 1, rule: 'harvest', bonus: { kind: 'gold', n: 2 }, x: 220, y: 95,
+    taunt: '우리 늪 사람들은 이미 반쯤 녹아 있어. 수고를 덜어 주지.' },
+  { name: '보리 언덕', lord: '농부왕 갈퀴', letter: '갈', tier: 2, rule: 'hills', bonus: { kind: 'hp', n: 1 }, x: 220, y: 305,
+    taunt: '내 백성은 보리를 먹고 자랐다. 네 솥에 넣기엔 너무 고소하지.' },
+  { name: '마른 강', lord: '가뭄귀족 바싹', letter: '바', tier: 3, rule: 'drought', bonus: { kind: 'card', n: 1 }, x: 390, y: 45,
+    taunt: '물이 없어도 괜찮다. 너는 사람으로 국을 끓이잖아.' },
+  { name: '잿불 마을', lord: '방화범 그을음', letter: '그', tier: 3, rule: 'arson', bonus: { kind: 'vat', n: 0.1 }, x: 390, y: 200,
+    taunt: '집에 불을 지르면 솥에 들어갈 놈도 없겠지? 키킥.' },
+  { name: '금고 항구', lord: '돈자루 백작', letter: '돈', tier: 4, rule: 'rich', bonus: { kind: 'gold', n: 3 }, x: 390, y: 355,
+    taunt: '내 농노들은 비싸다. 녹이려면 값부터 치러.' },
+  { name: '돌벽 요새', lord: '철벽 남작 바위', letter: '바', tier: 5, rule: 'wall', bonus: { kind: 'hp', n: 1 }, x: 570, y: 115,
+    taunt: '내 솥은 무쇠다. 네 슬라임은 국물도 못 남길 거다.' },
+  { name: '독버섯 숲', lord: '버섯마녀 포자', letter: '포', tier: 6, rule: 'harvest', bonus: { kind: 'card', n: 1 }, x: 570, y: 290,
+    taunt: '내 백성은 먹으면 환각이 와. 네 슬라임이 춤을 추게 될 거야.' },
+  { name: '왕도', lord: '찬탈왕 고름', letter: '왕', tier: 7, rule: 'wall', bonus: null, x: 750, y: 200, capital: true,
+    taunt: '솥은 원래 왕의 것이다. 네 백성까지 내가 끓여 주마.' },
+];
+const REGION_EDGES = [[0, 1], [0, 2], [1, 3], [1, 4], [2, 4], [2, 5], [3, 6], [4, 6], [4, 7], [5, 7], [6, 8], [7, 8]];
+const HOME_REGION = 0, CAPITAL_REGION = 8;
+const STORY_INTRO = [
+  '이 땅 사람들은 배럭이 병사를 만드는 줄 안다.',
+  '아니다. 배럭은 솥이다. 마을 사람을 넣고 푹 끓이면 말랑한 슬라임이 나온다.',
+  '솥을 돌리는 건 당신, 미친 영주다. 집을 지을수록 마을 사람이 늘고, 마을 사람이 늘수록 솥이 바빠진다.',
+  '이웃 영주들도 솥을 하나씩 끓이고 있다. 왕도의 찬탈왕 고름은 제일 큰 솥을 가졌다.',
+  '모든 땅을 삼키고, 왕의 솥까지 당신의 국자로 저어라.',
+];
+const STORY_WIN = ['오늘 저녁은 이웃 마을이다. 간이 딱 맞았다.', '새 백성들이 환호한다. 아직 솥을 못 봐서 그렇다.', '영주의 성이 함락됐다. 영주는 솥에 들어가기 전에 유언을 남겼지만 아무도 듣지 않았다.'];
+const STORY_LOSE = ['솥이 식었다. 남은 마을 사람들은 잠깐 행복했다.', '패배. 오늘은 당신 백성이 남의 솥에 들어간다.', '솥이 엎어졌다. 국물은 다음에 다시 우려내자.'];
+const STORY_ENDING = [
+  '찬탈왕 고름이 마지막 슬라임이 되어 솥 밖으로 기어 나왔다. 당신은 그를 다시 넣었다.',
+  '이제 온 땅이 당신 것이다. 모든 집, 모든 마을 사람, 모든 솥.',
+  '백성들은 당신을 왕이라 부른다. 아직은 솥이 몇 개인지 세지 않았다.',
+  '끝. 아니, 솥은 계속 끓는다.',
+];

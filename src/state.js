@@ -39,13 +39,23 @@ function makeDefaultMap() {
   return h;
 }
 
+// 고지대 rule: a few extra random hills in the middle (away from the vats)
+function addRandomHills(h) {
+  for (let k = 0; k < 5; k++) {
+    const cx = 5 + Math.floor(Math.random() * 14), cy = 1 + Math.floor(Math.random() * (ROWS - 2)), top = 1 + Math.floor(Math.random() * 2);
+    for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) if (x >= 0 && y >= 0 && x < COLS && y < ROWS)
+      h[y][x] = Math.min(4, h[y][x] + (x === cx && y === cy ? top + 1 : top));
+  }
+}
+
 function reset() {
   heights = makeDefaultMap();
+  if (ruleIs('hills')) addRandomHills(heights);
   barracks = [
     { side: PLAYER, x: 1, y: 3 }, { side: PLAYER, x: 1, y: 11 },
     { side: ENEMY, x: 22, y: 3 }, { side: ENEMY, x: 22, y: 11 },
   ].map((b, i) => {
-    const mine = b.side === PLAYER, maxHp = mine ? playerVatHp() : BARRACKS_HP;
+    const mine = b.side === PLAYER, maxHp = mine ? playerVatHp() : enemyVatHp();
     const interval = mine ? playerSpawnInterval() : tierSpawn(runTier);
     return { ...b, id: i, isBarracks: true, hp: maxHp, maxHp, alive: true, interval, spawnT: OPENING_SPAWN,
              power: mine ? playerSpawnPower() : SPAWN_POWER + tierEnemyPower(runTier),
@@ -55,17 +65,17 @@ function reset() {
   tileKind = new Uint8Array(COLS * ROWS); tillP = new Float32Array(COLS * ROWS); buildP = new Float32Array(COLS * ROWS); fieldAt = new Float64Array(COLS * ROWS);
   houses = []; stance = startStance; hintT = STANCE_HINT_TIME;
   for (const b of barracks) forGround(b, TERRITORY_START_RADIUS, (x, y) => { owner[y * COLS + x] = b.side; });
-  terr = [0, 0]; egold = START_GOLD; spawnedN = [0, 0]; eshopT = 0; eBought = 0; eBudget = 0; egoldT = 0; overBy = null;
+  terr = [0, 0]; egold = START_GOLD + (ruleIs('rich') ? RICH_LORD_GOLD : 0); spawnedN = [0, 0]; eshopT = 0; eBought = 0; eBudget = 0; egoldT = 0; overBy = null;
   countTerritory();
   units = []; effects = [];
   time = 0; paused = false; terrainCd = 0; selected = null; group = null; gameOver = null; nextId = 1;
   fieldCache = new Map();
-  gold = START_GOLD; goldT = 0; enemyHeroT = 0; aiming = null;
+  gold = START_GOLD + regionBonus('gold'); goldT = 0; enemyHeroT = 0; aiming = null;
   drops = []; bench = []; heroBarracks = 0; autoT = 0;
   runRewarded = false; resultAt = null;
   cmdLvl = [startCmdLevel || CMD_START_LEVEL, startCmdLevel || tierCmdLevel(runTier)]; cmdXp = 0; heroBench = [[], []];
   pool = [{}, {}];
-  for (const c of save.deck) pool[PLAYER][c] = POOL_COPIES + charBt(c);
+  for (const c of save.deck) pool[PLAYER][c] = POOL_COPIES + charBt(c) + regionBonus('card');
   for (const c of CHAR_KEYS) pool[ENEMY][c] = POOL_COPIES;
   rollShop();
 }

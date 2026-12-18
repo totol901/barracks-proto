@@ -175,7 +175,7 @@ window.addEventListener('mouseup', e => {
     if (e.target === canvas) {
       const t = eventTile(e);
       const b = barracks.filter(v => v.alive && v.side === PLAYER && cheb(v.x, v.y, t.x, t.y) <= 2).sort((a, c) => cheb(a.x, a.y, t.x, t.y) - cheb(c.x, c.y, t.x, t.y))[0];
-      if (b) deployHero(PLAYER, i, b); else notify('내 통으로 끌어다 놓으세요');
+      if (b) deployHero(PLAYER, i, b); else notify('내 솥으로 끌어다 놓으세요');
     } else if (Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y) < 5) deployHero(PLAYER, i, heroSpawnBarracks());
     return;
   }

@@ -507,7 +507,7 @@ if (autotest) {
   let defendWhy = ''; for (let i = 0; i < 4; i++) { update(0.1); defendWhy = defendWhy || ah.filter(h => h.post === 1).map(h => h.autoWhy).join('/'); }
   const topPushing = ah.filter(h => h.post === 0).every(pushing);
   steps(30);
-  const defendOk = raider.hp <= 0 && topPushing && defendWhy === '통 지킴/통 지킴';
+  const defendOk = raider.hp <= 0 && topPushing && defendWhy === '솥 지킴/솥 지킴';
   // an enemy next to a house pulls a nearby hero over
   const hs0 = makeHouse(PLAYER, 8, 6); own(PLAYER, 7, 5, 9, 7);
   for (const h of ah) { h.x = 9; h.y = 9; h.moving = null; }
@@ -609,6 +609,20 @@ if (autotest) {
            ' land P/E=' + terr[PLAYER] + '/' + terr[ENEMY] + ' over=' + gameOver + ' at=' + Math.round(time) + 's spawned P/E=' + spawnedN.join('/'));
   startHeroAuto = false; slimeCost = 0; baseGold = 1; enemyShop = false;
   draw(); updateHud();
+  // v0.16 conquest map: start only next to my land, win takes the region (+bonus), a loss takes back a neighbour (never home), rules apply
+  { save = freshSave(); save.map.intro = true;
+  const farR = startRun(0, 6), r1 = startRun(0, 1), hv = ruleIs('harvest');
+  for (const b of barracks) if (b.side === ENEMY) b.hp = 0; update(0.1);
+  const g1 = regionOwned(1), gB = regionBonus('gold');
+  runRule = 'wall'; reset(); const wallHp = barracks[2].maxHp; startRun(0, 3); const dr = ruleIs('drought'); retreat();
+  const lostR = lastResult.conq.lost, own3 = save.map.owned.join('+');
+  startRun(0, 2); const hillsOk = heights.some((row, y) => row.some((v, x) => v !== makeDefaultMap()[y][x])); retreat();
+  const homeSafe = save.map.owned.includes(HOME_REGION);
+  const mjunk = sanitizeSave({ map: { owned: [5, 5, 99, 'x', 0, 2], intro: 1 } }).map;
+  for (const scr of ['map', 'intro', 'ending', 'result']) showMeta(scr);
+  showMeta(null); runRegion = null; runRule = null;
+  out.push('conquest far=' + farR + ' r1=' + r1 + ' harvest=' + hv + ' won1=' + g1 + ' bonusGold=' + gB + ' wallHp=' + wallHp + ' drought=' + dr +
+           ' lost=' + lostR + ' owned=' + own3 + ' hills=' + hillsOk + ' homeSafe=' + homeSafe + ' repair=' + mjunk.owned.join('+') + ',' + mjunk.intro); }
   runTier = 1; reset(); draw(); updateHud();
   document.title = 'AUTOTEST OK ' + out.join(' | ');
 }
