@@ -1,18 +1,6 @@
 'use strict';
-// Terrain lever, selection helpers, mouse and keyboard.
+// Selection helpers, mouse and keyboard.
 // Classic script: shares the global scope with the other src/ files; index.html loads them in order.
-
-// ---------------- terrain lever ----------------
-function editTerrain(x, y, delta) {
-  if (terrainCd > 0 || gameOver || stage < UNLOCK_ALL) return false;
-  const nh = heights[y][x] + delta;
-  if (nh < 0 || nh > MAX_HEIGHT) return false;
-  heights[y][x] = nh;
-  fieldCache.clear();
-  terrainCd = TERRAIN_COOLDOWN;
-  effects.push({ ring: true, x, y, side: -1, t: 0.5 });
-  return true;
-}
 
 // ---------------- selection helpers ----------------
 function shake(t, amp) { shakeAmp = shakeT > 0 ? Math.max(shakeAmp, amp) : amp; shakeT = Math.max(shakeT, t); }
@@ -102,17 +90,6 @@ function playerUnitAt(x, y) {
   return best;
 }
 
-// right click on an item icon of the selected hero: unequip it
-function tryUnequipAt(px, py) {
-  const h = selected;
-  if (!h || !h.isHero || h.side !== PLAYER) return false;
-  for (let i = 0; i < h.items.length; i++) {
-    const [ix, iy] = heroItemPos(h, i);
-    if (Math.hypot(ix - px, iy - py) <= ITEM_ICON_R + 2) { unequipItem(h, i); return true; }
-  }
-  return false;
-}
-
 // a plain left click on tile (x, y), after the mouse came up without dragging
 function clickTile(x, y) {
   if (gameOver) return;
@@ -138,7 +115,6 @@ canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('mousedown', e => {
   const t = eventTile(e);
   if (!inBounds(t.x, t.y) || gameOver) return;
-  if (e.button === 2) { if (!tryUnequipAt(t.px, t.py)) editTerrain(t.x, t.y, e.shiftKey ? -1 : 1); return; }
   if (e.button !== 0) return;
   if (aiming) { if (castSkill(aiming, t.x, t.y)) aiming = null; return; }
   // flags take priority so they can always be grabbed
@@ -161,7 +137,7 @@ window.addEventListener('mousemove', e => {
     mouseAt = { px: Math.max(0, Math.min(canvas.width, t.px)), py: Math.max(0, Math.min(canvas.height, t.py)) };
     if (!boxing && Math.hypot(t.px - press.px, t.py - press.py) > BOX_DRAG_PX) boxing = true;
   }
-  if (dragItem === null && !dragHero) return;
+  if (!dragHero) return;
   ghost.style.display = 'block'; ghost.style.left = (e.clientX - 12) + 'px'; ghost.style.top = (e.clientY - 12) + 'px';
 });
 window.addEventListener('mouseup', e => {
@@ -180,15 +156,6 @@ window.addEventListener('mouseup', e => {
       const b = barracks.filter(v => v.alive && v.side === PLAYER && cheb(v.x, v.y, t.x, t.y) <= 2).sort((a, c) => cheb(a.x, a.y, t.x, t.y) - cheb(c.x, c.y, t.x, t.y))[0];
       if (b) deployHero(PLAYER, i, b); else notify(L('내 솥으로 끌어다 놓으세요', 'Drag it onto your cauldron'));
     } else if (Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y) < 5) deployHero(PLAYER, i, heroSpawnBarracks());
-    return;
-  }
-  if (dragItem === null) return;
-  const i = dragItem; dragItem = null; ghost.style.display = 'none';
-  if (e.target === canvas) {
-    const t = eventTile(e), h = heroAtPoint(t.px, t.py);
-    if (h) equipFromBench(h, i);
-  } else if (Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y) < 5 && selected && selected.isHero && selected.side === PLAYER) {
-    equipFromBench(selected, i); // plain click on a slot
   }
 });
 window.addEventListener('keydown', e => {
@@ -201,9 +168,7 @@ window.addEventListener('keydown', e => {
   else if (e.code === 'KeyR') { if (gameOver) { resultAt = null; showMeta('result'); } else { reset(); renderDeckRow(); } } // restart: same tier, no rewards
   else if (/^Digit[1-5]$/.test(e.code)) buyHero(+e.code[5] - 1);
   else if (e.code === 'KeyD') reroll();
-  else if (e.code === 'KeyE') buyXp();
   else if (e.code === 'KeyS') { if (selected && selected.isHero) sellHero(selected); }
-  else if (e.code === 'KeyW') { if (!gameOver) setStance(); }
   else if (e.code === 'KeyA') heroesToAuto();
   else if (e.code === 'KeyQ' && selected && selected.isHero && !gameOver) {
     if (selected.type === 'mage' || selected.type === 'knight') aiming = aiming === selected ? null : (selected.skillCd > 0 ? null : selected);

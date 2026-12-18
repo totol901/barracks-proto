@@ -105,7 +105,6 @@ function tutSetup() {
   for (const b of barracks) forGround(b, TERRITORY_START_RADIUS, (x, y) => { owner[y * COLS + x] = b.side; });
   countTerritory();
   enemyHeroT = -1e9; eBudget = -1e9;
-  pool[PLAYER][tutChar()] = 99;
   tut.step = 0; tut.t = 0; tut.clicked = false; tut.hero = null; tut.house = null; tut.endAt = null;
   tutEnter(0);
 }
@@ -144,7 +143,7 @@ function tickTutorial(dt) {
   if (tut.step === 2 || tut.step === 3) { // the rigged shop: the same hero in every slot, gold for it
     const c = tutChar();
     for (let i = 0; i < shop.length; i++) shop[i] = c;
-    pool[PLAYER][c] = 99; gold = Math.max(gold, HERO_COST);
+    gold = Math.max(gold, HERO_COST);
     const ones = units.filter(u => u.isHero && u.side === PLAYER && u.hp > 0 && u.star === 1 && u.char === c);
     if (ones.length >= 3) { starUp(ones[0], ones.slice(1, 3)); units = units.filter(u => u.hp > 0); } // not side by side: merge anyway
   }

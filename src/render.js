@@ -21,7 +21,7 @@ function unitScreen(u) {
 
 // ---------------- isometric projection ----------------
 // Tile (x, y) is a diamond ISO_W wide and ISO_H tall; each height level lifts it ISO_STEP px. Fractional positions
-// (units mid-step, drifting drops) take the height between the tiles they are between.
+// (units mid-step) take the height between the tiles they are between.
 const hAt = (x, y) => heights[Math.max(0, Math.min(ROWS - 1, y))][Math.max(0, Math.min(COLS - 1, x))];
 function groundH(fx, fy) {
   const x0 = Math.floor(fx), y0 = Math.floor(fy), ax = fx - x0, ay = fy - y0;
@@ -144,21 +144,11 @@ function draw() {
     ctx.strokeStyle = 'rgba(120,180,255,0.6)'; ctx.setLineDash([4, 4]);
     ctx.beginPath(); ctx.moveTo(...P(b.x, b.y)); ctx.lineTo(...P(b.flag.x, b.flag.y)); ctx.stroke(); ctx.setLineDash([]);
   }
-  // everything standing on the map, back to front: vats, houses, drops, flags, slimes, heroes
+  // everything standing on the map, back to front: vats, houses, flags, slimes, heroes
   const things = [];
   for (const b of barracks) things.push([b.x + b.y, 0, () => drawVat(b)]);
   for (let i = 0; i < buildP.length; i++) if (buildP[i] > 0) { const x = i % COLS, y = (i / COLS) | 0; things.push([x + y, 0, () => drawHouseFrame(x, y, buildP[i] / HOUSE_BUILD_TIME, owner[i])]); }
   for (const h of houses) things.push([h.x + h.y, 0, () => drawHouse(h)]);
-  for (const d of drops) things.push([d.fx + d.fy, 1, () => {
-    const drifting = d.age >= DROP_DRIFT_DELAY && !d.home;
-    const [X, Y0] = P(d.fx, d.fy), Y = Y0 - 2 - (drifting ? 3 + Math.sin(time * 5 + d.fx) * 2 : 0);
-    if (drifting) { ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.beginPath(); ctx.arc(X, Y, 11, 0, Math.PI * 2); ctx.fill(); }
-    else if (d.age > DROP_DRIFT_DELAY - 2) { // about to drift: soft pulse
-      ctx.strokeStyle = 'rgba(255,255,255,' + (0.3 + 0.3 * Math.sin(time * 10)) + ')';
-      ctx.beginPath(); ctx.arc(X, Y, 11, 0, Math.PI * 2); ctx.stroke();
-    }
-    drawItemIcon(itemDef(d.item), d.item, X, Y, 8, true);
-  }]);
   for (const b of barracks) if (b.flag && b.alive) things.push([b.flag.x + b.flag.y, 2, () => {
     const [fx, fy] = P(b.flag.x, b.flag.y);
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
@@ -169,15 +159,6 @@ function draw() {
   for (const u of units) { const [ux, uy] = unitPos(u); things.push([ux + uy, u.isHero ? 4 : 3 + Math.min(0.9, u.hp / 1000), () => u.isHero ? drawHero(u) : drawSlime(u)]); }
   things.sort((a, b) => (a[0] - b[0]) || (a[1] - b[1]));
   for (const t of things) t[2]();
-  // item drag: highlight the hero under the cursor
-  if (dragItem !== null && mouseTile) {
-    const h = heroAtPoint(mouseTile.px, mouseTile.py);
-    if (h) {
-      const [X, Y] = P(...unitPos(h));
-      ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(X, Y - 14, TILE * 0.62, 0, Math.PI * 2); ctx.stroke(); ctx.lineWidth = 1;
-    }
-  }
   // effects
   for (const e of effects) {
     const [ex, ey] = e.x !== undefined ? P(e.x, e.y) : [0, 0];
@@ -260,27 +241,6 @@ function draw() {
   }
   ctx.restore();
   if (flashT > 0) { ctx.fillStyle = 'rgba(255,240,190,' + (flashT / 0.25 * 0.45) + ')'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
-  if (!gameOver && stage >= UNLOCK_ALL) { // v0.19: the work badge shows once the work button unlocks
-    const btxt = STANCE_NAME[stance] + L(' \u00b7 일꾼 ', ' \u00b7 workers ') + pct(WORK_SHARE[stance]);
-    ctx.font = 'bold 12px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    const w = ctx.measureText(btxt).width + 26;
-    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(4, 4, w, 18);
-    ctx.fillStyle = '#b8e07a'; ctx.fillRect(9, 9, 8, 8); ctx.fillStyle = '#7a5a2a'; ctx.fillRect(9, 11, 8, 1.5); ctx.fillRect(9, 14, 8, 1.5);
-    ctx.fillStyle = '#d8f0a8'; ctx.fillText(btxt, 21, 13.5); ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
-  }
-  if (hintT > 0 && !gameOver) { // start-of-run hint: what 개척 does and that W switches it
-    const a = Math.min(1, hintT / 1.5);
-    const l1 = L('슬라임이 스스로 집을 짓고 (집 둘레에 밭이 돋음), 땅을 넓히고, 싸웁니다 (일은 HP를 씀)', 'Slimes build houses on their own (fields sprout around them), grab land, and fight (work costs HP)');
-    const l2 = L('W 키 또는 오른쪽 위 버튼: 자동 \u2192 개척 위주 \u2192 전투 위주', 'W key or top-right button: Auto \u2192 Farm-heavy \u2192 Fight-heavy');
-    ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = 'bold 15px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
-    const w = Math.max(ctx.measureText(l1).width, ctx.measureText(l2).width) + 28, y0 = canvas.height - 62;
-    ctx.fillStyle = 'rgba(15,22,12,0.82)'; ctx.fillRect(canvas.width / 2 - w / 2, y0, w, 50);
-    ctx.strokeStyle = '#8fc860'; ctx.lineWidth = 2; ctx.strokeRect(canvas.width / 2 - w / 2, y0, w, 50); ctx.lineWidth = 1;
-    ctx.fillStyle = '#d8f0a8'; ctx.fillText(l1, canvas.width / 2, y0 + 16);
-    ctx.font = 'bold 13px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.fillStyle = '#ffd24a'; ctx.fillText(l2, canvas.width / 2, y0 + 36);
-    ctx.globalAlpha = 1; ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
-  }
   if (speed > 1 && !paused && !gameOver) {
     ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(canvas.width - 44, 4, 40, 18);
     ctx.fillStyle = '#ffe066'; ctx.font = 'bold 12px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -333,8 +293,6 @@ function drawHero(u) {
     ctx.fillStyle = '#9cf';
     for (let i = 0; i < u.doubleShots; i++) ctx.fillRect(X - s + 2 + i * 5, Y + s - 5, 3, 3);
   }
-  // item icons down the left edge (13 px, colour + letters); right click one on the selected hero to unequip
-  u.items.forEach((k, i) => { const [ix, iy] = heroItemPos(u, i); drawItemIcon(itemDef(k), k, ix, iy, ITEM_ICON_R, true); });
   ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
   hpBar(X - s, Y + s + 2, 2 * s, u.hp / heroMaxHp(u));
   drawStatus(X + s + 4, Y - s + 2, u);
@@ -354,9 +312,4 @@ function drawStatus(X, Y, u) {
     ctx.fillStyle = col; ctx.strokeStyle = '#000';
     ctx.beginPath(); ctx.arc(X, Y + i * 7, 2.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); i++;
   }
-}
-const ITEM_ICON_R = 6.5;
-function heroItemPos(u, i) {
-  const [X, Y] = unitScreen(u);
-  return [X - 15, Y - 13.5 + i * 13.5];
 }

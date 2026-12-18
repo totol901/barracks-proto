@@ -31,46 +31,7 @@ if (autotest) {
   const dash = castSkill(kn, 9, 8);
   out.push('dash=' + dash + ' knight@' + kn.x + ',' + kn.y + ' d3@' + d3.x + ',' + d3.y + ' hp=' + d3.hp);
   aiming = mage; mouseTile = { x: 5, y: 5 }; draw(); aiming = kn; draw(); aiming = null;
-  // --- items: enemy hero drop, pickup, equip, combine ---
-  const eh = makeHero(ENEMY, 'spear', 1, 6, 1);
-  dealDamage(kn, eh, 999);
-  const dropOk = drops.length === 1 && drops[0].x === 6 && drops[0].y === 1;
-  drops[0].item = 'sword';
-  const bench0 = bench.length;
-  kn.x = 6; kn.y = 1; pickupDrops();
-  out.push('heroDrop=' + dropOk + ' pickup=' + (drops.length === 0 && bench.length === bench0 + 1) + ' bench=' + bench.join(','));
-  const dmg0 = heroDmg(kn), hpMax0 = heroMaxHp(kn);
-  const eq1 = equipFromBench(kn, bench.indexOf('sword'));
-  out.push('equip=' + eq1 + ' dmg=' + dmg0 + '->' + heroDmg(kn));
-  bench.push('bow');
-  const eq2 = equipFromBench(kn, bench.indexOf('bow'));
-  out.push('combine=' + eq2 + ' items=' + kn.items.join(',') + ' atk=' + heroAtk(kn).toFixed(2));
-  // Rapid Blade: hits 3 on a dummy, third one strikes twice
-  const d4 = makeSlime({ ...dummy, id: nextId++, hp: 999, peak: 999, x: 7, y: 1, order: { x: 7, y: 1 } }); units.push(d4);
-  kn.hits = 0; for (let i = 0; i < 3; i++) attack(kn, d4);
-  out.push('rapidDmg=' + (999 - d4.hp).toFixed(1) + ' expect=' + (heroDmg(kn) * 4).toFixed(1));
-  // more combines on a fresh hero: plate + plate -> Bulwark, staff, staff -> Archmage Orb; slots full refuses
-  bench.push('plate', 'plate', 'staff', 'staff', 'sword', 'bow');
-  for (let i = 0; i < 4; i++) equipFromBench(sp, 0);
-  const sp1 = equipFromBench(sp, 0), sp2 = equipFromBench(sp, 0); // sword (3rd slot), bow combines with the sword
-  out.push('spear items=' + sp.items.join(',') + ' sp1=' + sp1 + ' sp2=' + sp2 + ' hp=' + sp.hp + '/' + heroMaxHp(sp) + ' cd=' + heroSkillCd(sp).toFixed(1));
-  bench.push('plate');
-  out.push('full=' + equipFromBench(sp, bench.length - 1) + ' bench=' + bench.length);
-  bench.pop();
-  // --- unequip: finished item back to the bench as it is, onto another hero; HP follows max HP; full bench refuses ---
-  const benchU = bench.length, spMax0 = heroMaxHp(sp);
-  const unB = unequipItem(sp, sp.items.indexOf('bulwark'));
-  const unOk = unB === 'bulwark' && bench[bench.length - 1] === 'bulwark' && bench.length === benchU + 1 && !sp.items.includes('bulwark');
-  const hpOk = sp.hp <= heroMaxHp(sp) + 1e-9 && heroMaxHp(sp) < spMax0;
   const uh = makeHero(PLAYER, 'archer', 1, 3, 9);
-  const reEq = equipFromBench(uh, bench.indexOf('bulwark'));
-  const unR = unequipItem(kn, kn.items.indexOf('rapid'));
-  const knEmpty = kn.items.length === 0 && bench.includes('rapid');
-  while (bench.length < BENCH_SIZE) bench.push('sword');
-  const spItems = sp.items.join(',');
-  const unFull = unequipItem(sp, 0);
-  out.push('unequip=' + unB + ' ok=' + unOk + ' hpOk=' + hpOk + ' regive=' + reEq + '>' + uh.items.join(',') + ' knight=' + unR + ' empty=' + knEmpty +
-           ' fullBench=' + unFull + ' kept=' + (sp.items.join(',') === spItems) + ' msg=' + msgText);
   // --- selection: Tab cycle, group move to distinct tiles next to the target, box select ---
   const t1 = cycleHero(1), t2 = cycleHero(1);
   const grp = [sp, kn, uh];
@@ -97,38 +58,14 @@ if (autotest) {
   for (let y = 0; y < ROWS; y++) heights[y] = hKeep[y];
   out.push('isoPick=' + pickOk + ' raisedTop=' + pTop.x + ',' + pTop.y + ' flatWouldBe=' + pFlat.x + ',' + pFlat.y + ' wall=' + pWall.x + ',' + pWall.y + ' hiddenBehind=' + pBack.x + ',' + pBack.y);
   if (!pickOk) throw new Error('isoPick ' + JSON.stringify([pTop, pFlat, pWall, pBack, pLow]));
-  uh.hp = 0; units = units.filter(u => u.hp > 0); bench = [];
-  // --- stranded drop: lies still for DROP_DRIFT_DELAY s, then drifts to the nearest friendly vat and is picked up there ---
-  const dropsKeep = drops; drops = [];
-  addDrop(9, 3, 'bow'); const dd = drops[0];
-  for (let i = 0; i < Math.round((DROP_DRIFT_DELAY - 0.5) / 0.1); i++) updateDrops(0.1);
-  const still = dd.fx === 9 && dd.fy === 3;
-  for (let i = 0; i < 20; i++) updateDrops(0.1);
-  const moved = dd.fx < 9 && Math.abs(dd.fy - 3) < 1e-9;
-  let driftT = 0; while (drops.length && driftT < 60) { updateDrops(0.1); driftT += 0.1; }
-  const homeOk = drops.length === 0 && bench.length === 1 && bench[0] === 'bow';
-  // full bench: it waits at the vat
-  bench = []; while (bench.length < BENCH_SIZE) bench.push('plate');
-  addDrop(2, 3, 'staff'); for (let i = 0; i < 120; i++) updateDrops(0.1);
-  const waits = drops.length === 1 && drops[0].home === true;
-  out.push('drift still=' + still + ' moved=' + moved + ' home=' + homeOk + ' after=' + driftT.toFixed(1) + 's fullWaits=' + waits);
-  drops = dropsKeep; bench = [];
-  // Barracks Banner next to the top barracks: +1 spawn power there
-  const bh = makeHero(PLAYER, 'mage', 1, 2, 4); giveItem(bh, 'staff'); giveItem(bh, 'plate');
-  spawn(barracks[0]); const bannerPow = units[units.length - 1].power; units.pop();
-  spawn(barracks[1]); const plainPow = units[units.length - 1].power; units.pop();
-  out.push('banner=' + bh.items.join(',') + ' pow=' + bannerPow + '/' + plainPow);
-  // dead hero returns items to the ground
-  dealDamage(eh, bh, 999);
-  out.push('deathDrops=' + drops.map(d => d.item).join(',')); drops = [];
+  uh.hp = 0; units = units.filter(u => u.hp > 0);
   // flag choice: dragging the bottom flag moves hero arrivals there
   heroBarracks = 1; gold += HERO_COST; shop[0] = 'knight';
   const bk = buyHero(0);
   out.push('heroAtBottom=' + (bk && bk.y >= 8) + '@' + (bk && bk.x + ',' + bk.y));
   heroBarracks = 0;
   draw(); updateHud();
-  for (const u of [d2, d3, d4, sp, kn, bk]) if (u) u.hp = 0; units = units.filter(u => u.hp > 0); bench = [];
-  editTerrain(12, 6, -1); out.push('terrain=' + heights[6][12] + ' cd=' + terrainCd);
+  for (const u of [d2, d3, sp, kn, bk]) if (u) u.hp = 0; units = units.filter(u => u.hp > 0);
   const mine = units.filter(u => u.side === PLAYER && u.home === 0).pop(); // freshest soldier of the top barracks
   // park one soldier on the top rally flag: later soldiers rally there and merge into it
   if (mine) { selected = mine; mine.mode = 'hold'; mine.order = { ...barracks[0].flag }; }
@@ -137,12 +74,8 @@ if (autotest) {
   for (const u of units) if (u.isHero && u.side === ENEMY) u.hp = 0;
   units = units.filter(u => u.hp > 0); enemyHeroT = 0;
   // from here the test player spends gold like a simple player: buy the first card, reroll an empty shop
-  // and puts bench items on its first hero
-  let picked = 0, combined = 0;
   const spend = () => {
     const i = shop.findIndex(Boolean); if (i < 0) reroll(); else if (gold >= HERO_COST) buyHero(i);
-    const h = units.find(u => u.isHero && u.side === PLAYER && u.items.length < HERO_ITEM_SLOTS);
-    if (h && bench.length) { picked++; const r = equipFromBench(h, 0); if (r && !isComponent(r)) combined++; }
   };
   for (let i = 0; i < 300; i++) { update(0.1); spend(); }
   out.push('heldPower=' + (selected ? fmt(selected.power) + ' hp=' + fmt(selected.hp) : 'dead'));
@@ -154,7 +87,6 @@ if (autotest) {
            ' E=' + hs.filter(h => h.side === ENEMY).map(h => HERO_TYPES[h.type].letter + h.star).join(',') + ' gold=' + gold);
   const fh = sd => fieldN[sd] + '/' + houses.filter(h => h.side === sd).length;
   out.push('farmInSim fields/houses P=' + fh(PLAYER) + ' E=' + fh(ENEMY) + ' income P/E=' + incomeOf(PLAYER) + '/' + incomeOf(ENEMY));
-  out.push('itemsEquipped=' + picked + ' combined=' + combined + ' bench=' + bench.length + ' drops=' + drops.length);
   draw(); updateHud();
   // ==================== meta layer ====================
   // passives on dummies (fresh heroes far from everything, rank 0 / level 1)
@@ -326,17 +258,17 @@ if (autotest) {
   let duelT = 0; while (da.hp > 0 && db.hp > 0 && duelT < 30) { update(0.1); duelT += 0.1; }
   const duelTxt = 'duel30v30=' + duelT.toFixed(1) + 's';
   // clumping: two small workers next to a house spot walk together, merge, and the blob builds a house
-  runTier = 1; reset(); for (const b of barracks) b.spawnT = 999; enemyHeroT = -9999; setStance('all');
+  runTier = 1; reset(); for (const b of barracks) b.spawnT = 999; enemyHeroT = -9999; (stance = 'all');
   own(PLAYER, 5, 6, 9, 8); tileKind[7 * COLS + 7] = FIELD; for (let x = 5; x <= 9; x++) for (const y of [6, 8]) tileKind[y * COLS + x] = FIELD;
   for (const x of [5, 6, 8, 9]) tileKind[7 * COLS + x] = FIELD; countTerritory(); // nothing left to till: only a house can go up
   const c1 = tslime(PLAYER, 5, 7, 1), c2 = tslime(PLAYER, 8, 7, 1); for (const c of [c1, c2]) { c.mode = 'march'; c.order = null; c.atkCd = 0; }
   let clT = 0; while (!houses.some(h => h.side === PLAYER) && clT < 15) { update(0.1); clT += 0.1; }
   const clumpOk = houses.some(h => h.side === PLAYER) && (c1.hp <= 0 || c2.hp <= 0);
-  units = []; setStance('off');
+  units = []; (stance = 'off');
   out.push(duelTxt + ' clump=' + clumpOk + '@' + clT.toFixed(1) + 's');
   // house lots: in a field-heavy block (every tile but the lots already a field, no house yet) small HP 3 workers build
   // houses on the lattice, two tiles apart with a field between, and nobody tills an open lot
-  runTier = 1; reset(); for (const b of barracks) b.spawnT = 999; enemyHeroT = -9999; setStance('all');
+  runTier = 1; reset(); for (const b of barracks) b.spawnT = 999; enemyHeroT = -9999; (stance = 'all');
   own(PLAYER, 4, 2, 12, 10);
   for (let y = 2; y <= 10; y++) for (let x = 4; x <= 12; x++) if (!houseLot(PLAYER, x, y)) { tileKind[y * COLS + x] = FIELD; fieldAt[y * COLS + x] = time; }
   countTerritory();
@@ -349,7 +281,7 @@ if (autotest) {
   const lhGaps = lh.map(h => Math.min(99, ...lh.filter(o => o !== h).map(o => cheb(o.x, o.y, h.x, h.y))));
   const lotFieldsTilled = lots0.some(([x, y]) => tileKind[y * COLS + x] === FIELD);
   const lotsOk = lh.length >= 3 && lh.every(h => onLattice(PLAYER, h.x, h.y)) && lhGaps.every(g => g >= HOUSE_SPACING) && Math.min(...lhGaps) === HOUSE_SPACING && lotNoTill && !lotFieldsTilled;
-  units = []; setStance('off');
+  units = []; (stance = 'off');
   out.push('houseLots built=' + lh.length + '@' + lotT.toFixed(1) + 's lots=' + lots0.length + ' fields=' + fieldN[PLAYER] + ' gaps=' + lhGaps.join(',') +
            ' noTillLots=' + (lotNoTill && !lotFieldsTilled) + ' due=' + houseDue(PLAYER) + ' ok=' + lotsOk);
   // ==================== farming and building (개척), v0.14: workers only build houses, fields sprout around houses ====================
@@ -361,9 +293,9 @@ if (autotest) {
   steps(4);
   const offOk = stance === 'off' && tileKind[5 * COLS + 6] === PLAIN && w1.hp === 6 && w1.power === 2;
   // 2) everyone works ('all'): nobody tills any more, the held slime's plain tile stays plain
-  setStance('all'); steps(TILL_TIME + 1);
+  (stance = 'all'); steps(TILL_TIME + 1);
   const noTill = tileKind[5 * COLS + 6] === PLAIN && fieldN[PLAYER] === 0 && w1.work !== 'till';
-  clearUnits(); setStance('off');
+  clearUnits(); (stance = 'off');
   // 3) a standing house sprouts one field every FIELD_SPROUT_SECS on its free own neighbours (never on lots); destroyed, it stops
   const sh = makeHouse(PLAYER, 7, 7); sh.spawnT = 999;
   steps(FIELD_SPROUT_SECS - 0.5); const sprout0 = fieldN[PLAYER];
@@ -373,7 +305,7 @@ if (autotest) {
   tileKind[6 * COLS + 6] = PLAIN; countTerritory(); sh.hp = 0; steps(FIELD_SPROUT_SECS * 2);
   const stopOk = fieldN[PLAYER] === 7 && !houses.length && tileKind[6 * COLS + 6] === PLAIN;
   const tillTxt = 'noTill=' + noTill + ' sprout=' + sprout0 + '->' + sprout1 + '->' + sprout8 + ' pop=' + popFx + ' onNeighboursNotLots=' + spOk + ' stopsWhenDestroyed=' + stopOk;
-  for (let i = 0; i < owner.length; i++) tileKind[i] = PLAIN; countTerritory(); clearUnits(); setStance('all');
+  for (let i = 0; i < owner.length; i++) tileKind[i] = PLAIN; countTerritory(); clearUnits(); (stance = 'all');
   // 4) field income: 5 fields = +1 gold per GOLD_INTERVAL on top of land; gold floats off a field
   for (const [x, y] of [[4, 4], [5, 4], [6, 4], [4, 5], [5, 5]]) { tileKind[y * COLS + x] = FIELD; fieldAt[y * COLS + x] = time; }
   countTerritory();
@@ -393,7 +325,7 @@ if (autotest) {
   const hbPow = hb.power;
   const houseOk = !!house && Math.abs(hbPow - (5 - HOUSE_POWER_COST)) < 0.04 && Math.abs(hb.hp - (15 - HOUSE_POWER_COST * HP_PER_POWER)) < 0.11 && incomeOf(PLAYER) === hInc0 + HOUSE_GOLD;
   const nearOk = !canBuild(PLAYER, 8, 6) && canBuild(PLAYER, 7, 9); // off the lattice / any free lot, no field needed
-  hb.hp = 0; units = units.filter(u => u.hp > 0); setStance('off'); // stop new slimes from working so the spawn is easy to see
+  hb.hp = 0; units = units.filter(u => u.hp > 0); (stance = 'off'); // stop new slimes from working so the spawn is easy to see
   house.spawnT = 0.05; steps(0.1);
   const hSpawn = units.find(u => u.house === house.id);
   const spawnOk = !!hSpawn && hSpawn.power === HOUSE_SPAWN_POWER && hSpawn.side === PLAYER;
@@ -417,7 +349,7 @@ if (autotest) {
   const destroyTxt = 'trample=' + trampleOk + ' houseDestroyed=' + destroyOk + '@' + dT.toFixed(1) + 's retaken=' + retaken;
   clearUnits();
   // 9) overwork: a 2 HP worker builds the due first house until it collapses; the work stays on the lot and the next one finishes it
-  setStance('all');
+  (stance = 'all');
   own(PLAYER, 11, 1, 13, 3); for (let y = 1; y <= 3; y++) for (let x = 11; x <= 13; x++) { tileKind[y * COLS + x] = PLAIN; buildP[y * COLS + x] = 0; }
   const ow = tslime(PLAYER, 12, 2, 1); ow.hp = 2; ow.order = null; ow.mode = 'march';
   let owT = 0; while (ow.hp > 0 && owT < 20) { update(0.1); owT += 0.1; }
@@ -449,37 +381,36 @@ if (autotest) {
   out.push(houseTxt + ' | ' + destroyTxt);
   out.push(owTxt + ' progressKept=' + kept + ' nextFinishes=' + finished + ' | ' + enemyTxt);
   // idle spot: a slime waiting on its vat looks WORK_IDLE_SEEK_RADIUS tiles out, a marching one only WORK_SEEK_RADIUS
-  runTier = 1; reset(); for (const b of barracks) b.spawnT = 999; enemyHeroT = -9999; setStance('all');
+  runTier = 1; reset(); for (const b of barracks) b.spawnT = 999; enemyHeroT = -9999; (stance = 'all');
   for (const [x, y] of [[0, 2], [1, 2], [2, 2], [0, 3], [2, 3], [0, 4], [1, 4], [2, 4]]) tileKind[y * COLS + x] = FIELD; // vat ground already farmed
   own(PLAYER, 5, 3, 5, 3); // (5, 3) is a house lot: the first house is due, so even a small worker goes for it
   const iv = tslime(PLAYER, 1, 3, 1); iv.mode = 'march'; iv.order = null; iv.home = 0;
   const ivFind = findWork(iv); iv.x = 12; iv.y = 7; const mvFind = findWork(iv); iv.x = 1; iv.y = 3;
   const idleOk = !!ivFind && (!mvFind || cheb(mvFind.x, mvFind.y, 12, 7) <= WORK_SEEK_RADIUS); // v0.15.3: lots are valid on any neutral land, so a marching worker may find one, but only within WORK_SEEK_RADIUS
   // the real game starts in 개척 with the hint up (the self-test itself starts its old checks in 전투)
-  startStance = DEFAULT_STANCE; reset(); const realStart = stance + '/' + (hintT > 0); draw(); updateHud();
-  const btnHint = document.getElementById('stance').className;
+  startStance = DEFAULT_STANCE; reset(); const realStart = stance; draw(); updateHud();
   startStance = 'off';
   // the same worker rule for both sides: share of workers among 1000 ids per bias; the enemy uses the default
   const shareOf = st => { let n = 0; for (let id = 1; id <= 1000; id++) if (isWorkerId(id, WORK_SHARE[st])) n++; return n / 10 + '%'; };
-  const shares = STANCE_CYCLE.map(st => STANCE_NAME[st] + ' ' + shareOf(st)).join(',') + ' enemy=' + shareOf(ENEMY_STANCE);
+  const shares = Object.keys(WORK_SHARE).map(st => st + ' ' + shareOf(st)).join(',') + ' enemy=' + shareOf(ENEMY_STANCE);
   // a worker with nothing to till walks out to claim unowned land next to its own, then tills it
-  runTier = 1; reset(); for (const b of barracks) b.spawnT = 999; enemyHeroT = -9999; setStance('all');
+  runTier = 1; reset(); for (const b of barracks) b.spawnT = 999; enemyHeroT = -9999; (stance = 'all');
   for (let i = 0; i < owner.length; i++) if (owner[i] === PLAYER && !barracksAt(i % COLS, (i / COLS) | 0)) tileKind[i] = FIELD;
   countTerritory(); const land0 = terr[PLAYER];
   const ex = tslime(PLAYER, 2, 3, 3); ex.mode = 'march'; ex.order = null; ex.home = 0;
   steps(6);
   const expandOk = terr[PLAYER] > land0 && (fieldN[PLAYER] > 16 || houses.some(h => h.side === PLAYER)); // the claimed tile became a field or a house
   out.push('expand land=' + land0 + '->' + terr[PLAYER] + ' fields=16->' + fieldN[PLAYER] + ' houses=' + houses.length + ' ok=' + expandOk + ' | workers ' + shares);
-  out.push('idleSeek=' + idleOk + ' defaultStance=' + realStart + ' button=' + btnHint);
+  out.push('idleSeek=' + idleOk + ' defaultStance=' + realStart);
   // 10) a real game with no input (default 자동) from the start: how much land turns into fields and houses in 90 s with nobody attacking
   runTier = 1; reset(); for (const b of barracks) if (b.side === ENEMY) b.spawnT = 999; enemyHeroT = -999;
-  setStance(DEFAULT_STANCE); steps(90);
+  (stance = DEFAULT_STANCE); steps(90);
   const gapOf = side => houses.filter(h => h.side === side && h.hp > 0).map(h => Math.min(99, ...houses.filter(o => o !== h && o.side === side && o.hp > 0).map(o => cheb(o.x, o.y, h.x, h.y)))).join(',');
   out.push('houseGaps=' + gapOf(PLAYER));
   out.push('auto90s fields=' + fieldN[PLAYER] + ' houses=' + houses.filter(h => h.side === PLAYER).length + ' land=' + terr[PLAYER] +
            ' income=' + fmt(incomeOf(PLAYER) / GOLD_INTERVAL) + '/s slimes=' + units.filter(u => u.side === PLAYER).length + ' gold=' + gold);
   // 11) the same with a live enemy (no heroes bought; the self-test's save has the upgrades bought above): both sides run the same rule
-  runTier = 1; reset(); setStance(DEFAULT_STANCE);
+  runTier = 1; reset(); (stance = DEFAULT_STANCE);
   const firstH = [-1, -1]; for (let k = 0; k < 900; k++) { update(0.1); for (const sd of [PLAYER, ENEMY]) if (firstH[sd] < 0 && houses.some(h => h.side === sd)) firstH[sd] = Math.round(time); }
   out.push('firstHouse P/E=' + firstH.join('/') + 's');
   out.push('auto90sVsAI fields P/E=' + fieldN[PLAYER] + '/' + fieldN[ENEMY] + ' houses P/E=' + houses.filter(h => h.side === PLAYER).length + '/' +
@@ -488,7 +419,7 @@ if (autotest) {
   // 12) auto heroes: bought heroes start in 자동, split over both vats, defend a threatened vat, fire skills on enough targets,
   //     take manual orders (수동) and go back to 자동 with A / the roster mark; three of a kind gather and merge
   startHeroAuto = true;
-  const calm = () => { runTier = 1; reset(); for (const b of barracks) { b.spawnT = 999; if (b.side === ENEMY) b.hp = b.maxHp = 1e6; } enemyHeroT = -9999; setStance('off'); gold = 99; }; // enemy vats can't fall mid-check
+  const calm = () => { runTier = 1; reset(); for (const b of barracks) { b.spawnT = 999; if (b.side === ENEMY) b.hp = b.maxHp = 1e6; } enemyHeroT = -9999; (stance = 'off'); gold = 99; }; // enemy vats can't fall mid-check
   calm(); shop = ['spear', 'archer', 'mage', 'knight', 'archer_storm'];
   const ah = [0, 1, 2, 3].map(i => buyHero(i));
   // with no threat anywhere every auto hero leaves its post within 5 s, pushing on the enemy vats with the marching slimes
@@ -569,19 +500,19 @@ if (autotest) {
   const hs1 = makeHouse(PLAYER, 4, 4); hs1.spawnT = 0.05; gold = 0; update(0.1); const houseWaits = hs1.broke; gold = 1; update(0.05); const housePays = !hs1.broke && gold === 0;
   out.push('slimeCost=' + SLIME_COST + ' baseGold=' + BASE_GOLD + ' waits=' + waits + ' tip=' + tipBroke + ' paid=' + paid + ' house waits=' + houseWaits + ' pays=' + housePays); }
   // a no-input game with the real economy: both sides keep a steady slime stream
-  runTier = 1; reset(); setStance(DEFAULT_STANCE); steps(120);
+  runTier = 1; reset(); (stance = DEFAULT_STANCE); steps(120);
   out.push('econ120s noInput spawned P/E=' + spawnedN.join('/') + ' gold P/E=' + gold + '/' + egold + ' fields P/E=' + fieldN[PLAYER] + '/' + fieldN[ENEMY] +
            ' houses P/E=' + houses.filter(h => h.side === PLAYER && h.hp > 0).length + '/' + houses.filter(h => h.side === ENEMY && h.hp > 0).length + ' vats P/E=' +
            barracks.filter(b => b.alive && b.side === PLAYER).length + '/' + barracks.filter(b => b.alive && b.side === ENEMY).length + ' over=' + gameOver + ' houseGaps=' + gapOf(PLAYER) + '|' + gapOf(ENEMY));
   // 13b) a real no-input run (fresh save, real economy, enemy shop on, auto heroes): both sides build houses and fields sprout
   {
-    const keep = [save, enemyShop, startHeroAuto, startCmdLevel, slimeCost, baseGold];
-    save = freshSave(); enemyShop = ENEMY_SHOP; startHeroAuto = HERO_AUTO_DEFAULT; startCmdLevel = 0; slimeCost = SLIME_COST; baseGold = BASE_GOLD;
-    runTier = 1; reset(); setStance(DEFAULT_STANCE); steps(60);
+    const keep = [save, enemyShop, startHeroAuto, heroCapOverride, slimeCost, baseGold];
+    save = freshSave(); enemyShop = ENEMY_SHOP; startHeroAuto = HERO_AUTO_DEFAULT; heroCapOverride = 0; slimeCost = SLIME_COST; baseGold = BASE_GOLD;
+    runTier = 1; reset(); (stance = DEFAULT_STANCE); steps(60);
     const hn = sd => houses.filter(h => h.side === sd && h.hp > 0).length;
     out.push('real60s houses P/E=' + hn(PLAYER) + '/' + hn(ENEMY) + ' fields P/E=' + fieldN[PLAYER] + '/' + fieldN[ENEMY] + ' vats P/E=' +
              barracks.filter(b => b.alive && b.side === PLAYER).length + '/' + barracks.filter(b => b.alive && b.side === ENEMY).length + ' over=' + gameOver + ' enemyOk=' + (hn(ENEMY) >= 3 && fieldN[ENEMY] > 0));
-    [save, enemyShop, startHeroAuto, startCmdLevel, slimeCost, baseGold] = keep;
+    [save, enemyShop, startHeroAuto, heroCapOverride, slimeCost, baseGold] = keep;
   }
   // 14) enemy shop: with gold to spare the enemy buys a hero (auto), at the vat the player is pressing; poor or without budget it does not
   enemyShop = true;
@@ -597,7 +528,7 @@ if (autotest) {
              ' share t1/t5/t10=' + [1, 5, 10].map(tierShopShare).join('/') + ' gap=' + [1, 5, 10].map(t => fmt(tierShopGap(t))).join('/'));
   }
   // 15) shop-only game vs the AI (real economy): buy whenever gold allows for 120 s; bought heroes spread over both vats
-  runTier = 1; reset(); setStance(DEFAULT_STANCE);
+  runTier = 1; reset(); (stance = DEFAULT_STANCE);
   const postSeen = [0, 0, 0, 0]; let bought = 0;
   for (let t = 0; t < 1200 && !gameOver; t++) {
     if (gold >= HERO_COST) { const i = shop.findIndex(Boolean); if (i >= 0 && buyHero(i)) bought++; else if (i < 0) reroll(); }
@@ -663,12 +594,12 @@ if (location.hash === '#langscan') {
    save.unlock=2;startRun(0,2);
    for(let t=0;t<30*60;t++){if(gold>=HERO_COST+2){const i=shop.findIndex(Boolean);if(i>=0)buyHero(i);else reroll();}update(1/30);
      for(const e of effects)note('fx',e.text||e.label||e.lvText);
-     if(t%30===0){draw();updateHud();domScan('battle');for(const u of units)note('tip',u.isHero?heroTip(u):slimeTip(u));for(const b of barracks)note('tip',vatTip(b));for(const h of houses){note('tip',houseTip(h));}for(const d of drops)note('tip',dropTip(d));for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++)note('tip',tileTip(x,y));for(const s of shop)if(s)note('tip',cardTip(s));}
+     if(t%30===0){draw();updateHud();domScan('battle');for(const u of units)note('tip',u.isHero?heroTip(u):slimeTip(u));for(const b of barracks)note('tip',vatTip(b));for(const h of houses){note('tip',houseTip(h));}for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++)note('tip',tileTip(x,y));for(const s of shop)if(s)note('tip',cardTip(s));}
      if(lvQueue.length&&!lvPick){openNextPick();domScan('lvpick');tickPick();domScan('lvpick');choosePick(0);}
    }
    const hs=units.filter(u=>u.isHero&&u.side===PLAYER);if(hs[0]){selectHero(hs[0]);hs[0].mode='hold';draw();updateHud();domScan('sel');paused=true;draw();}
    const h=houses.find(o=>o.side===PLAYER&&o.hp>0);if(h){openHouseMenu(h);domScan('hm');feedHouse(h);for(const e of effects)note('fx',e.text);}
-   setStance();setStance();updateHud();domScan('stance');
+   updateHud();domScan('stance');
    for(const k of Object.keys(UPGRADES))note('upv',String(upgradeValue(k,1)));
    gameOver='lose';draw();endRun(false);showMeta('result');domScan('result');
    retreatEl.click();

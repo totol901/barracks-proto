@@ -27,7 +27,7 @@ if (autotest) { // seeded random so the run is reproducible
   Math.random = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
 }
 
-if (autotest) { storageOk = false; save = freshSave(); startStance = 'off'; startHeroAuto = false; slimeCost = 0; baseGold = 1; enemyShop = false; startCmdLevel = CMD_MAX_LEVEL; v17 = false; unlockOn = false; } // the self-test never touches the real save; old checks run without work
+if (autotest) { storageOk = false; save = freshSave(); startStance = 'off'; startHeroAuto = false; slimeCost = 0; baseGold = 1; enemyShop = false; heroCapOverride = 8; v17 = false; unlockOn = false; } // the self-test never touches the real save; old checks run without work
 else loadSave();
 reset();
 renderDeckRow();

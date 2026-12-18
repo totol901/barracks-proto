@@ -2,7 +2,7 @@
 // v0.19 onboarding: progressive unlock along the conquest map, the goal line on the battle view, next-action hints.
 //  stage 0 (no region won yet): shop, 3-merge, plain fighting only. Enemy plain too (v17 off).
 //  stage 1 (one region won):    + 솥 슬롯 and 솥에 넣기 (v17 on).
-//  stage 2 (two won, practice): everything (commander level, bench, items, terrain lever, stance).
+//  stage 2 (two won, practice): + the hero bench (v0.21: nothing else left to unlock).
 // save.unlock only goes up (see endRun); save.hints lists the hints already shown (each shows once per save).
 // The self-test turns the whole thing off (unlockOn = false): stage stays 2 and v17 is left as the test sets it.
 // Classic script: shares the global scope with the other src/ files; index.html loads them in order.
@@ -17,10 +17,9 @@ function stageFor(region) { return !unlockOn || region === null || region === un
 
 // run-side effects of a low stage (called at the end of reset())
 function applyStage() {
-  if (stage < UNLOCK_ALL) { cmdLvl[PLAYER] = CMD_MAX_LEVEL; hintT = 0; } // no commander level to manage: the field takes every hero
   const hide = stage < UNLOCK_ALL;
   const row = id => { const e = document.getElementById(id); return e && (e.closest('.stat') || e); };
-  for (const e of [row('stance'), row('cooldown'), row('ip'), row('incb'), row('fp'), row('herobar'), row('cmdbox'), row('hbenchbox'), row('benchbox'), row('itemsel'),
+  for (const e of [row('ip'), row('incb'), row('fp'), row('herobar'), row('hbenchbox'),
                    document.querySelector('#hud .legend')])
     if (e) e.style.display = hide ? 'none' : '';
 }
@@ -29,9 +28,9 @@ const NEW_FEAT = {
   1: { title: L('새 기능: 솥 슬롯', 'New: cauldron slots'),
        lines: [L('솥이 슬라임을 낼 때마다 3x3 판이 돌고, 줄이 맞으면 돌연변이 슬라임이 나옵니다.', 'Every slime a cauldron makes spins a 3x3 board; a line of three makes a mutant slime.'),
                L('내 집을 클릭해 솥에 넣기: 그 집의 재료가 다음 10번 판에 자주 나옵니다.', 'Click your house to put it in the pot: its ingredient shows up more for the next 10 spins.')] },
-  2: { title: L('새 기능: 지휘 레벨, 대기석, 아이템', 'New: command level, bench, items'),
-       lines: [L('E로 지휘 레벨을 올리면 필드에 영웅을 더 세웁니다. 넘친 영웅은 대기석에서 기다립니다.', 'E raises your command level, so more heroes fit on the field. Extra heroes wait on the bench.'),
-               L('적 영웅과 큰 슬라임이 아이템을 떨어뜨립니다. 지형 레버와 개척 버튼도 열렸습니다.', 'Enemy heroes and big slimes drop items. The terrain lever and the work button are open too.')] },
+  2: { title: L('새 기능: 대기석', 'New: the bench'),
+       lines: [L('필드에 세울 수 있는 영웅 수는 땅마다 정해져 있습니다 (3명에서 왕도 7명). 넘친 영웅은 대기석 3칸에서 기다립니다.', 'Each land sets how many heroes fit on the field (3, up to 7 at the capital). Extra heroes wait on the 3-slot bench.'),
+               L('대기석의 영웅을 솥으로 끌어다 놓으면 출전합니다.', 'Drag a bench hero onto a cauldron to deploy it.')] },
 };
 const newFeatCard = s => NEW_FEAT[s] ? '<div class="cc" style="margin:8px 0;border-color:#ffd24a"><b style="color:#ffd24a;font-size:15px">\u2728 ' + NEW_FEAT[s].title + '</b>' +
   NEW_FEAT[s].lines.map(l => '<div style="margin-top:3px">' + l + '</div>').join('') + '</div>' : '';

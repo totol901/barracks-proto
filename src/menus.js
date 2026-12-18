@@ -84,7 +84,7 @@ function renderMeta() {
       CHAR_KEYS.map(c => {
         const o = save.owned[c];
         if (!o) return charCard(c);
-        const hh = { isHero: true, char: c, type: CHARS[c].type, star: 1, items: [], lvl: o.lvl, rank: btRank(o.bt) };
+        const hh = { isHero: true, char: c, type: CHARS[c].type, star: 1, lvl: o.lvl, rank: btRank(o.bt) };
         const cost = o.lvl < LEVEL_MAX ? levelCost(o.lvl) : 0;
         return charCard(c, '<div class="note">1\u2605: HP ' + fmt(heroMaxHp(hh)) + L(', 피해 ', ', damage ') + fmt(heroDmg(hh)) + (save.deck.includes(c) ? L(' \u00b7 덱에 있음', ' \u00b7 in deck') : '') + '</div>' +
           (o.lvl < LEVEL_MAX ? '<button class="mb small" data-act="lvl" data-arg="' + c + '"' + (save.crystals < cost ? ' disabled' : '') + '>' + L('레벨 업: ', 'Level up: ') + cost + ' ' + CRY + '</button>'
@@ -216,8 +216,6 @@ function renderDeckRow() {
     (charBt(c) ? ' BT' + charBt(c) : '') + '</span></span>').join('');
 }
 const retreatEl = document.getElementById('retreat');
-const stanceEl = document.getElementById('stance');
-stanceEl.addEventListener('click', e => { e.currentTarget.blur(); if (!gameOver && !metaScreen) setStance(); });
 retreatEl.addEventListener('click', e => {
   e.currentTarget.blur();
   if (gameOver || metaScreen) return;

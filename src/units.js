@@ -4,9 +4,6 @@
 
 function dealDamage(src, t, dmg, reflected) {
   if (t.hp <= 0) return;
-  // Bulwark: soldiers near a friendly Bulwark hero take less damage
-  if (!t.isHero && !t.isBarracks && !t.isHouse && units.some(h => h.isHero && h.hp > 0 && h.side === t.side && itemCount(h, 'bulwark') &&
-                                                     cheb(h.x, h.y, t.x, t.y) <= BULWARK_RANGE)) dmg *= 1 - BULWARK_REDUCE;
   if (hasPassive(t, 'armor')) dmg *= 1 - passiveVal(t);     // Stone Spear
   if (t.markT > 0) dmg *= 1 + t.markAmt;                     // Void Mage mark
   if (t.isHouse && t.side === PLAYER && src.side === ENEMY && ruleIs('arson')) dmg *= ARSON_MULT; // 화공 영주
@@ -16,23 +13,12 @@ function dealDamage(src, t, dmg, reflected) {
     const [px, py] = t.isBarracks || t.isHouse ? [t.x, t.y] : unitPos(t);
     effects.push({ dmgNum: Math.round(dmg), x: px, y: py, t: 0.65, max: 0.65, side: t.side, j: (fxSeq++ % 5) - 2 });
   }
-  // Thorn Mail: reflect part of the damage from an adjacent attacker
-  if (!reflected && t.isHero && itemCount(t, 'thorn') && !src.isBarracks && src.hp > 0 && src.side !== t.side && cheb(src.x, src.y, t.x, t.y) <= 1) {
-    dealDamage(t, src, dmg * THORN_REFLECT * itemCount(t, 'thorn'), true);
-    effects.push({ x1: t.x, y1: t.y, x2: src.x, y2: src.y, side: t.side, t: 0.25, w: 2, color: '#ff7a59' });
-  }
-  if (t.isBarracks) {
-    if (t.side === ENEMY && !t.dropped && t.hp < t.maxHp / 2) { t.dropped = true; addDrop(Math.max(0, t.x - 1), t.y); }
-    return;
-  }
-  if (t.isHouse) return;
+  if (t.isBarracks || t.isHouse) return;
   if (t.hp > 0) return;
   // a dead slime is worth the power it had at its biggest
   if (src.side === PLAYER && t.side === ENEMY && !t.isHero) { const k = Math.max(1, Math.round(slimePeakPower(t))); gold += k; if (v17) effects.push({ text: '+' + k, x: t.x, y: t.y, t: 0.8, max: 0.8, color: '#ffd24a', small: true, rise: 0.2 }); }
   // with the enemy shop on, the enemy earns kill gold by the same rule (it goes to its hero budget at its tier's share)
   if (enemyShop && src.side === ENEMY && t.side === PLAYER && !t.isHero && !t.isBarracks && !t.isHouse) { const k = Math.max(1, Math.round(slimePeakPower(t))); egold += k; eBudget += k * tierShopShare(runTier); }
-  if (t.side === ENEMY && (t.isHero || (slimePeakPower(t) >= SOLDIER_DROP_POWER && Math.random() < SOLDIER_DROP_CHANCE))) addDrop(t.x, t.y);
-  if (t.isHero && t.side === PLAYER && t.items.length) { for (const k of t.items) addDrop(t.x, t.y, k); t.items = []; }
   if (v17) { if (!t.isHero) onSlimeDeath(src, t); else if (src && src.isHero && src.hp > 0) heroKill(src, t); }
 }
 
@@ -70,15 +56,12 @@ function attack(u, t) {
   if (u.isHero) {
     dmg = heroDmg(u);
     if (hasPassive(u, 'execute') && t.hp < maxHpOf(t) * EXECUTE_BELOW) dmg *= 1 + passiveVal(u);
-    if (itemCount(u, 'giant') && (t.isHero || (!t.isBarracks && !t.isHouse && t.power >= GIANT_MIN_POWER))) dmg *= 1 + GIANT_BONUS * itemCount(u, 'giant');
     if (u.doubleShots > 0) { u.doubleShots--; hits = 2; }
     u.hits = (u.hits || 0) + 1;
-    if (itemCount(u, 'rapid') && u.hits % RAPID_EVERY === 0) hits++;
     atkCd = heroAtk(u);
   } else {
     const hs = auraHeroes(u);
     dmg = slimeHitPower(u) * DAMAGE_PER_POWER * auraMult(hs) * slimeDmgMul(u);
-    if (hs.some(h => itemCount(h, 'horn'))) atkCd = ATTACK_INTERVAL / (1 + RALLY_ATK_SPEED);
   }
   for (let i = 0; i < hits; i++) { dealDamage(u, t, dmg); if (u.isHero && u.char) onHitPassive(u, t, dmg); else if (!u.isHero) traitsOnHit(u, t); }
   u.atkCd = atkCd;
@@ -143,11 +126,6 @@ function castSkill(h, tx, ty) {
     }
     effects.push({ blast: true, x: nx, y: ny, r: 1, side: h.side, t: 0.4, color: '#ffe066' });
   }
-  if (itemCount(h, 'edge')) { // Spell Edge burst around the hero
-    const dmg = heroDmg(h) * SPELL_EDGE_MULT * itemCount(h, 'edge');
-    for (const e of units) if (e.side !== h.side && e.hp > 0 && cheb(e.x, e.y, h.x, h.y) <= 1) dealDamage(h, e, dmg);
-    effects.push({ blast: true, x: h.x, y: h.y, r: 1, side: h.side, t: 0.5, color: '#ff7a59' });
-  }
   h.skillCd = heroSkillCd(h);
   return true;
 }
@@ -169,7 +147,7 @@ function mergeHeroes() {
 function resolveMerges() {
   for (let again = true; again;) { again = mergeHeroes(); for (const s of [PLAYER, ENEMY]) if (mergeBench(s)) again = true; }
 }
-// c absorbs the two heroes in gone (already off the bench if they were there): star +1, items handed over, full HP
+// c absorbs the two heroes in gone (already off the bench if they were there): star +1, full HP
 function starUp(c, gone) {
   const onField = c.x >= 0;
   for (const g of gone) {
@@ -179,11 +157,6 @@ function starUp(c, gone) {
     if (aiming === g) aiming = null;
   }
   c.star++;
-  const back = [];
-  for (const g of gone) for (const k of g.items) if (!giveItem(c, k)) back.push(k);
-  for (const g of gone) g.items = [];
-  const rb = onField ? c : (heroSpawnBarracks() || { x: 0, y: 0 });
-  returnItems(back, rb.x, rb.y);
   c.hp = heroMaxHp(c);
   if (c.side === PLAYER && startHeroAuto) setHeroAuto(c); // a merged hero starts in 자동 like a bought one
   c.skillCd = Math.min(c.skillCd, ...gone.map(g => g.skillCd));
@@ -209,7 +182,7 @@ const slimePeakPower = u => Math.max(u.peak || 0, u.hp) / HP_PER_POWER;
 const slimeHitPower = u => ((1 - SLIME_DMG_PEAK_WEIGHT) * Math.max(0, u.hp) + SLIME_DMG_PEAK_WEIGHT * Math.max(u.peak || 0, u.hp)) / HP_PER_POWER;
 
 function spawn(b) {
-  const power = b.power + bannerBonus(b);
+  const power = b.power;
   const u = makeSlime({
     id: nextId++, side: b.side, hp: power * HP_PER_POWER,
     x: b.x, y: b.y, moving: null, atkCd: 0, home: b.id,
@@ -389,8 +362,6 @@ function enemySlimeReserve() {
 }
 function update(dt) {
   time += dt;
-  terrainCd = Math.max(0, terrainCd - dt);
-  hintT = Math.max(0, hintT - dt);
   goldT += dt;
   while (goldT >= GOLD_INTERVAL) { goldT -= GOLD_INTERVAL; const p = incomeParts(PLAYER); gold += incomeOf(PLAYER); goldTickFx(PLAYER, p); }
   // the enemy earns the same way; its territory bonus brings its next hero closer
@@ -403,11 +374,10 @@ function update(dt) {
   if (enemyHeroT >= tierHeroInterval(runTier)) {
     enemyHeroT -= tierHeroInterval(runTier);
     const b = barracks.find(b => b.alive && b.side === ENEMY);
-    // the enemy obeys the same pool, level cap and bench: a hero of star s takes 3^(s-1) copies, so it drops a star when too few are left
-    const r = Math.random(); let star = r < tierStar3(runTier) ? 3 : r < tierStar3(runTier) + tierStar2(runTier) ? 2 : 1, left = [];
-    for (; star >= 1; star--) { const n = heroCopies({ star }); left = CHAR_KEYS.filter(c => pool[ENEMY][c] >= n); if (left.length) break; }
-    if (b && left.length) { const c = left[Math.floor(Math.random() * left.length)];
-             const eh = placeHero(ENEMY, c, star, b); if (eh) { pool[ENEMY][c] -= heroCopies(eh); if (enemyShop) setHeroAuto(eh); resolveMerges(); } }
+    // the enemy obeys the same field cap and bench as the player
+    const r = Math.random(), star = r < tierStar3(runTier) ? 3 : r < tierStar3(runTier) + tierStar2(runTier) ? 2 : 1;
+    if (b) { const c = CHAR_KEYS[Math.floor(Math.random() * CHAR_KEYS.length)];
+             const eh = placeHero(ENEMY, c, star, b); if (eh) { if (enemyShop) setHeroAuto(eh); resolveMerges(); } }
   }
   eshopT += dt;
   if (enemyShop && eshopT >= tierShopGap(runTier) && eBudget >= HERO_COST && egold >= HERO_COST + enemySlimeReserve() && enemyBuyHero()) { eshopT = 0; eBudget -= HERO_COST; }
@@ -433,8 +403,6 @@ function update(dt) {
   resolveMerges();
   units = units.filter(u => u.hp > 0);
   updateTerritory(dt);
-  pickupDrops();
-  updateDrops(dt);
   if (selected && selected.hp <= 0) selected = null;
   if (group) { group = group.filter(h => h.hp > 0); if (group.length < 2) { if (!selected && group[0]) selected = group[0]; group = null; } else if (!selected) selected = group[0]; }
   if (aiming && aiming.hp <= 0) aiming = null;

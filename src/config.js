@@ -1,9 +1,9 @@
 'use strict';
-// Tuning constants, characters and passives, canvas size, legend numbers, item tables.
+// Tuning constants, characters and passives, canvas size, legend numbers.
 // Classic script: shares the global scope with the other src/ files; index.html loads them in order.
 
 // game version: bump this, add a CHANGELOG.md section, and tag the commit (see README, 버전)
-const GAME_VERSION = 'v0.20';
+const GAME_VERSION = 'v0.21';
 // self-test errors go to the page title so a headless run can read them
 if (location.hash.startsWith('#autotest')) window.addEventListener('error', e => { document.title = 'AUTOTEST FAIL ' + e.message + ' @line ' + e.lineno; });
 
@@ -18,7 +18,7 @@ const MERGE_POWER_CAP = Infinity;// no cap by default
 const BASE_RANGE = 1;            // attack range in tiles (Chebyshev distance)
 const RANGE_PER_HEIGHT = 1;      // extra range per height level above target
 // Slimes have one stat: HP (continuous, merging adds it up, no cap). Their "power" is derived: power = HP / HP_PER_POWER,
-// so a slime hits weaker as it loses HP. Every power rule (vat spawn power, house requirement, items, drops) reads that.
+// so a slime hits weaker as it loses HP. Every power rule (vat spawn power, house requirement) reads that.
 const HP_PER_POWER = 3;          // slime power = HP / this; a vat's power-1 slime starts with this much HP
 const DAMAGE_PER_POWER = 1;      // damage per hit = power * this (= HP / 3 by default)
 const SLIME_R_BASE = 5, SLIME_R_PER_SQRT_HP = 1.6; // body radius = base + this x sqrt(HP), capped to fit a tile
@@ -29,7 +29,6 @@ const ATTACK_INTERVAL = 1.0;     // seconds between hits
 const MOVE_TIME = 0.6;           // seconds per tile on flat / downhill
 const UPHILL_DELAY = 0.6;        // extra seconds per height step up
 const BARRACKS_HP = 40;
-const TERRAIN_COOLDOWN = 5.0;    // seconds between terrain edits (game time)
 
 // ---- heroes ----
 // hp/dmg are 1-star values; atk = seconds between attacks; move = seconds per flat tile (uphill adds UPHILL_DELAY per step)
@@ -112,14 +111,10 @@ const GOLD_INTERVAL = 2.0;       // +1 gold every this many seconds (game time)
 const HERO_COST = 3;
 const REROLL_COST = 1;
 const SHOP_SIZE = 5;
-// ---- v0.13 limits: commander level (= heroes on the field), hero bench, card pool ----
-const CMD_START_LEVEL = 3, CMD_MAX_LEVEL = 8;      // commander level = max heroes on the field
-const XP_COST = 4, XP_GAIN = 4;                    // E or the HUD button: 4 gold for 4 XP
-const xpToNext = l => [0, 0, 0, 4, 8, 12, 20, 32][l] || 0; // XP from level l to l + 1
-const HERO_BENCH_SIZE = 6;                         // bought heroes wait here when the field is full
-const POOL_COPIES = 9;                             // copies of each character per run (+1 per breakthrough level)
-const tierCmdLevel = t => Math.min(CMD_MAX_LEVEL, CMD_START_LEVEL + Math.floor((t - 1) / 2)); // enemy level: t1 3 .. t9-10 7
-const heroCopies = h => Math.pow(3, h.star - 1);   // 1-star copies a hero is made of (sell price and pool return)
+// ---- v0.21: heroes on the field are capped by the land's tier (no commander level); extras wait on a small bench ----
+const tierHeroCap = t => Math.min(7, 3 + Math.round((t - 1) * 2 / 3)); // tier 1: 3 .. tier 7 (the capital) and up: 7
+const HERO_BENCH_SIZE = 3;                         // bought heroes wait here when the field is full
+const heroCopies = h => Math.pow(3, h.star - 1);   // 1-star copies a hero is made of (sell price)
 // ---- territory (land grab): every tile is unowned, yours or the enemy's ----
 const TERRITORY_START_RADIUS = 1;   // tiles (Chebyshev) around each vat owned at the start
 const TERRITORY_TILES_PER_GOLD = 30;// +1 extra gold every GOLD_INTERVAL for every this many tiles owned
@@ -163,48 +158,15 @@ const WORK_IDLE_SEEK_RADIUS = 5;    // a slime waiting at a vat / house or stand
 const WORK_SAFE_RADIUS = 1;         // nobody works with an enemy unit this close (1 = only when a fight is right next to it)
 // Both sides run the same autonomous rule: a share of the slimes (picked by id) are workers that till, build and wander
 // out to claim unowned land next to their own; the rest march. Anyone fights when an enemy comes into range.
-// The player's W key only shifts the share: 자동 (default, same as the enemy) -> 개척 위주 -> 전투 위주.
 const WORK_SHARE = { auto: 0.5, farm: 0.85, fight: 0.25, off: 0, all: 1 }; // off / all: self-test only
-const STANCE_CYCLE = ['auto', 'farm', 'fight'];
-const STANCE_NAME = L({ auto: '자동', farm: '개척 위주', fight: '전투 위주', off: '일 안 함', all: '모두 일함' },
-                      { auto: 'Auto', farm: 'Farm-heavy', fight: 'Fight-heavy', off: 'No work', all: 'All work' });
 const DEFAULT_STANCE = 'auto';      // every run starts here
 const ENEMY_STANCE = 'auto';        // the enemy AI always uses the default mix
 const WORK_EXPAND_RADIUS = 5;       // a worker with nothing to do walks up to this far to claim an unowned tile next to its land
-const STANCE_HINT_TIME = 12;        // seconds the start-of-run hint about W stays on the map
 const ENEMY_FARM_HERO_SECS = 0.5;   // each field / house gold the enemy earns brings its next hero this many seconds closer...
 const ENEMY_FARM_HERO_CAP = 1.0;    // ...but farming adds at most this many hero-timer seconds per second (at most 2x hero speed)
 // ---- enemy heroes ----
 const ENEMY_HERO_INTERVAL = 40;  // seconds between enemy 1-star heroes
-// ---- items ----
-const BENCH_SIZE = 8;
-const HERO_ITEM_SLOTS = 3;
-const SOLDIER_DROP_POWER = 5;    // enemy soldiers of this power or more may drop a component
-const SOLDIER_DROP_CHANCE = 0.3;
-// component stats; finished items keep the stats of both their components
-const SWORD_DMG = 0.3;           // +30% hero damage per sword
-const BOW_SPEED = 0.3;           // +30% attack speed per bow
-const STAFF_POWER = 0.25;        // +25% skill effect per staff
-const STAFF_CD = 0.15;           // -15% skill cooldown per staff
-const PLATE_HP = 0.4;            // +40% max HP per plate
-// finished item effects
-const GIANT_BONUS = 0.6;         // Giant Slayer: +60% damage to power 5+ soldiers and heroes
-const GIANT_MIN_POWER = 5;
-const RAPID_EVERY = 3;           // Rapid Blade: every 3rd hit strikes twice
-const SPELL_EDGE_MULT = 2;       // Spell Edge: burst = hero damage x this, enemies within 1 tile, on skill cast
-const THORN_REFLECT = 0.5;       // Thorn Mail: reflects 50% of damage from adjacent attackers
-const LONG_SHOT_RANGE = 1;       // Long Shot: +1 range
-const QUICK_CD_MULT = 0.5;       // Quick Charm: skill cooldown x this
-const RALLY_AURA_RANGE = 1;      // Rally Horn: aura radius +1
-const RALLY_ATK_SPEED = 0.4;     // Rally Horn: soldiers in its aura attack 40% faster
-const ORB_MULT = 2;              // Archmage Orb: skill effect x2
-const BANNER_POWER = 1;          // Barracks Banner: nearest friendly barracks spawns +1 power
-const BULWARK_HP = 0.6;          // Bulwark: +60% max HP on top of its two plates
-const BULWARK_RANGE = 2;         // Bulwark: soldiers within this many tiles...
-const BULWARK_REDUCE = 0.25;     // ...take 25% less damage
 // ---- feel (controls, readability, feedback; no balance effect) ----
-const DROP_DRIFT_DELAY = 8;      // seconds a drop lies untouched before it drifts home
-const DROP_DRIFT_SPEED = 0.5;    // tiles per second toward the nearest friendly vat
 const DMG_NUMBER_MIN = 3;        // floating damage numbers only for hits this big or bigger
 const BOX_DRAG_PX = 6;           // mouse travel that turns a left click into a box select
 const SLIME_POP_POWER = 10;      // slime merges at this power or more get a pop
@@ -222,20 +184,21 @@ canvas.width = Math.ceil((COLS + ROWS) * ISO_W / 2 + 2 * ISO_PAD);
 const ISO_OX = ISO_PAD + ROWS * ISO_W / 2, ISO_OY = ISO_PAD + ISO_H / 2 + MAX_HEIGHT * ISO_STEP + 30;
 canvas.height = Math.ceil(ISO_OY + (COLS + ROWS - 1) * ISO_H / 2 + 0.7 * ISO_STEP + ISO_PAD + 4);
 
-document.getElementById('r-spawn').textContent = SPAWN_INTERVAL;
-document.getElementById('r-tpg').textContent = TERRITORY_TILES_PER_GOLD;
-document.getElementById('r-capt').textContent = VAT_CAPTURE_TIME;
+const rSet = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; }; // legend numbers (a missing span is fine)
+rSet('r-spawn', SPAWN_INTERVAL);
+rSet('r-tpg', TERRITORY_TILES_PER_GOLD);
+rSet('r-capt', VAT_CAPTURE_TIME);
 for (const [id, v] of Object.entries({ 'r-tillt': TILL_TIME, 'r-tillhp': TILL_TIME * TILL_HP_PER_SEC, 'r-fpg': FIELDS_PER_GOLD, 'r-hmin': HOUSE_MIN_POWER * HP_PER_POWER,
   'r-hcost': HOUSE_POWER_COST * HP_PER_POWER, 'r-hgold': HOUSE_GOLD, 'r-hspawn': HOUSE_SPAWN_INTERVAL, 'r-hhp': HOUSE_HP, 'r-safe': WORK_SAFE_RADIUS,
-  'r-seek': WORK_SEEK_RADIUS, 'r-sprout': FIELD_SPROUT_SECS, 'r-tpg2': TERRITORY_TILES_PER_GOLD })) document.getElementById(id).textContent = v;
-document.getElementById('r-pulls').textContent = PULLS_PER_RUN;
+  'r-seek': WORK_SEEK_RADIUS, 'r-sprout': FIELD_SPROUT_SECS, 'r-tpg2': TERRITORY_TILES_PER_GOLD })) rSet(id, v);
+rSet('r-pulls', PULLS_PER_RUN);
 document.getElementById('hudver').textContent = GAME_VERSION;
-document.getElementById('r-lvl').textContent = Math.round(LEVEL_BONUS * 100);
-document.getElementById('r-hp').textContent = HP_PER_POWER;
-document.getElementById('r-up').textContent = UPHILL_DELAY;
+rSet('r-lvl', Math.round(LEVEL_BONUS * 100));
+rSet('r-hp', HP_PER_POWER);
+rSet('r-up', UPHILL_DELAY);
 for (const [id, v] of Object.entries({ 'r-taunt': SPEAR_TAUNT_RADIUS, 'r-tauntt': SPEAR_TAUNT_TIME, 'r-dbl': ARCHER_DOUBLE_SHOTS,
   'r-dash': KNIGHT_DASH_TILES, 'r-aura': HERO_AURA_RANGE, 'r-askill': AUTO_SKILL_MIN, 'r-scost': SLIME_COST, 'r-scost2': SLIME_COST, 'r-bgold': BASE_GOLD, 'r-aurab': Math.round(HERO_AURA_BONUS * 100), 'r-gold': GOLD_INTERVAL,
-  'r-ehero': ENEMY_HERO_INTERVAL, 'r-cost': HERO_COST, 'r-reroll': REROLL_COST, 'r-xpg': XP_GAIN, 'r-xpc': XP_COST })) document.getElementById(id).textContent = v;
+  'r-ehero': ENEMY_HERO_INTERVAL, 'r-cost': HERO_COST, 'r-reroll': REROLL_COST })) rSet(id, v);
 const HERO_KEYS = Object.keys(HERO_TYPES);
 const CHAR_KEYS = Object.keys(CHARS);
 // a plain type key ('spear') resolves to that type's first character
@@ -271,40 +234,6 @@ const PASSIVE_TEXT = L({
 const passiveText = (c, rank) => PASSIVE_TEXT[CHARS[c].kind](CHARS[c].vals[rank]);
 
 
-// ---------------- item definitions ----------------
-const COMPONENTS = {
-  sword: { name: L('검', 'Sword'), abbr: L('검', 'Sw'), color: '#ff7a59', desc: L('피해 +', 'Damage +') + SWORD_DMG * 100 + '%' },
-  bow:   { name: L('활', 'Bow'), abbr: L('활', 'Bw'), color: '#7ddc6f', desc: L('공격 속도 +', 'Attack speed +') + BOW_SPEED * 100 + '%' },
-  staff: { name: L('지팡이', 'Staff'), abbr: L('봉', 'St'), color: '#c77dff', desc: L('스킬 위력 +' + STAFF_POWER * 100 + '%, 스킬 쿨다운 -' + STAFF_CD * 100 + '%', 'Skill power +' + STAFF_POWER * 100 + '%, skill cooldown -' + STAFF_CD * 100 + '%') },
-  plate: { name: L('판금', 'Plate'), abbr: L('갑', 'Pl'), color: '#b0b8c8', desc: 'HP +' + PLATE_HP * 100 + '%' },
-};
-const COMP_KEYS = Object.keys(COMPONENTS);
-const FINISHED = {
-  giant:  { parts: ['sword', 'sword'], name: L('거인 학살자', 'Giant Slayer'), abbr: L('거', 'GS'), desc: L('영웅과 HP ' + GIANT_MIN_POWER * HP_PER_POWER + ' 이상 슬라임에게 피해 +' + GIANT_BONUS * 100 + '%', '+' + GIANT_BONUS * 100 + '% damage to heroes and slimes with ' + GIANT_MIN_POWER * HP_PER_POWER + '+ HP') },
-  rapid:  { parts: ['sword', 'bow'],   name: L('연격의 검', 'Rapid Blade'), abbr: L('연', 'RB'), desc: L(RAPID_EVERY + '번째 공격마다 두 번 침', 'Every ' + RAPID_EVERY + 'rd hit strikes twice') },
-  edge:   { parts: ['sword', 'staff'], name: L('마검', 'Spell Edge'), abbr: L('마', 'SE'), desc: L('스킬을 쓰면 영웅 옆의 적에게 ' + SPELL_EDGE_MULT + '배 피해 폭발', 'Casting a skill bursts ' + SPELL_EDGE_MULT + 'x damage on adjacent enemies') },
-  thorn:  { parts: ['sword', 'plate'], name: L('가시 갑옷', 'Thorn Mail'), abbr: L('가', 'TM'), desc: L('붙어서 공격한 적에게 피해의 ' + THORN_REFLECT * 100 + '% 반사', 'Reflects ' + THORN_REFLECT * 100 + '% of damage to adjacent attackers') },
-  long:   { parts: ['bow', 'bow'],     name: L('장궁', 'Longbow'), abbr: L('장', 'LB'), desc: L('사거리 +', 'Range +') + LONG_SHOT_RANGE },
-  quick:  { parts: ['bow', 'staff'],   name: L('신속의 부적', 'Quick Charm'), abbr: L('신', 'QC'), desc: L('스킬 쿨다운 절반', 'Skill cooldown halved') },
-  horn:   { parts: ['bow', 'plate'],   name: L('집결의 뿔피리', 'Rally Horn'), abbr: L('뿔', 'RH'), desc: L('오라 +' + RALLY_AURA_RANGE + '타일, 그 안의 슬라임 공격 속도 +' + RALLY_ATK_SPEED * 100 + '%', 'Aura +' + RALLY_AURA_RANGE + ' tile, slimes in it attack ' + RALLY_ATK_SPEED * 100 + '% faster') },
-  orb:    { parts: ['staff', 'staff'], name: L('대마법사의 구슬', 'Archmage Orb'), abbr: L('구', 'AO'), desc: L('스킬 효과 x', 'Skill effect x') + ORB_MULT },
-  banner: { parts: ['staff', 'plate'], name: L('병영 깃발', 'Barracks Banner'), abbr: L('깃', 'BB'), desc: L('이 영웅이 살아 있는 동안 가장 가까운 아군 솥의 새 슬라임 HP +', 'While this hero lives, fresh slimes from the nearest friendly cauldron get HP +') + BANNER_POWER * HP_PER_POWER },
-  bulwark:{ parts: ['plate', 'plate'], name: L('철벽', 'Bulwark'), abbr: L('철', 'BW'), desc: L('HP +' + BULWARK_HP * 100 + '% 추가, ' + BULWARK_RANGE + '타일 안의 슬라임은 받는 피해 ' + BULWARK_REDUCE * 100 + '% 감소', 'Another +' + BULWARK_HP * 100 + '% HP; slimes within ' + BULWARK_RANGE + ' tiles take ' + BULWARK_REDUCE * 100 + '% less damage') },
-};
-const RECIPE = {};
-for (const [k, f] of Object.entries(FINISHED)) { RECIPE[f.parts[0] + '+' + f.parts[1]] = k; RECIPE[f.parts[1] + '+' + f.parts[0]] = k; }
-const itemDef = k => COMPONENTS[k] || FINISHED[k];
-const partsOf = k => COMPONENTS[k] ? [k] : FINISHED[k].parts;
-const isComponent = k => !!COMPONENTS[k];
-const compCount = (h, c) => h.items ? h.items.reduce((n, k) => n + partsOf(k).filter(p => p === c).length, 0) : 0;
-const itemCount = (h, k) => h.items ? h.items.filter(i => i === k).length : 0;
-
-document.getElementById('r-dropc').textContent = Math.round(SOLDIER_DROP_CHANCE * 100);
-document.getElementById('r-drift').textContent = DROP_DRIFT_DELAY;
-document.getElementById('r-comps').innerHTML = L('재료: ', 'Components: ') + COMP_KEYS.map(k => '<b>' + COMPONENTS[k].name + '</b> ' + COMPONENTS[k].desc).join(', ') + '.';
-document.getElementById('recipes').innerHTML = Object.values(FINISHED).map(f =>
-  '<tr><td>' + f.parts.map(p => COMPONENTS[p].name).join(' + ') + '</td><td><b>' + f.name + '</b>: ' + f.desc + '</td></tr>').join('');
-
 // ==================== v0.16: conquest map and the story "배럭의 비밀" ====================
 // Special rules of a region's battle (simple multipliers, read through ruleIs() during the run).
 const RULES = {
@@ -316,9 +245,9 @@ const RULES = {
   hills:   { name: L('고지대', 'Highlands'), desc: L('언덕이 무작위로 더 솟음', 'Extra random hills rise up') },
 };
 const RICH_LORD_GOLD = 15, WALL_VAT_MULT = 1.5, ARSON_MULT = 2, DROUGHT_MULT = 0.5, HARVEST_MULT = 0.5;
-// Permanent bonuses while a region is yours. kind: gold (start gold), hp (new slime HP), card (+copies of every deck character), vat (vat HP share)
-const BONUS_TEXT = L({ gold: n => '시작 골드 +' + n, hp: n => '새 슬라임 HP +' + n, card: n => '덱 캐릭터마다 카드 +' + n + '장', vat: n => '내 솥 HP +' + Math.round(n * 100) + '%' },
-                     { gold: n => 'Starting gold +' + n, hp: n => 'Fresh slime HP +' + n, card: n => '+' + n + ' card per deck character', vat: n => 'Cauldron HP +' + Math.round(n * 100) + '%' });
+// Permanent bonuses while a region is yours. kind: gold (start gold), hp (new slime HP), vat (vat HP share)
+const BONUS_TEXT = L({ gold: n => '시작 골드 +' + n, hp: n => '새 슬라임 HP +' + n, vat: n => '내 솥 HP +' + Math.round(n * 100) + '%' },
+                     { gold: n => 'Starting gold +' + n, hp: n => 'Fresh slime HP +' + n, vat: n => 'Cauldron HP +' + Math.round(n * 100) + '%' });
 // 9 regions: x, y on the map screen (px), adjacency in REGION_EDGES. Region 0 is home, region 8 is the usurper king's capital.
 // name / lord / letter / taunt are [Korean, English] pairs, resolved by L() below
 const REGIONS = [
@@ -328,7 +257,7 @@ const REGIONS = [
     taunt: ['우리 늪 사람들은 이미 반쯤 녹아 있어. 수고를 덜어 주지.', 'My bog folk are already half melted. I\'ll save you the trouble.'] },
   { name: ['보리 언덕', 'Barley Hills'], lord: ['농부왕 갈퀴', 'Rake the Farmer King'], letter: ['갈', 'R'], tier: 2, rule: 'hills', bonus: { kind: 'hp', n: 1 }, x: 220, y: 305,
     taunt: ['내 백성은 보리를 먹고 자랐다. 네 솥에 넣기엔 너무 고소하지.', 'My people were raised on barley. Far too tasty for your pot.'] },
-  { name: ['마른 강', 'Dry River'], lord: ['가뭄귀족 바싹', 'Lord Parch'], letter: ['바', 'P'], tier: 3, rule: 'drought', bonus: { kind: 'card', n: 1 }, x: 390, y: 45,
+  { name: ['마른 강', 'Dry River'], lord: ['가뭄귀족 바싹', 'Lord Parch'], letter: ['바', 'P'], tier: 3, rule: 'drought', bonus: { kind: 'gold', n: 2 }, x: 390, y: 45,
     taunt: ['물이 없어도 괜찮다. 너는 사람으로 국을 끓이잖아.', 'Who needs water? You make soup out of people.'] },
   { name: ['잿불 마을', 'Embertown'], lord: ['방화범 그을음', 'Soot the Firebug'], letter: ['그', 'S'], tier: 3, rule: 'arson', bonus: { kind: 'vat', n: 0.1 }, x: 390, y: 200,
     taunt: ['집에 불을 지르면 솥에 들어갈 놈도 없겠지? 키킥.', 'Torch the houses and there\'s nobody left for your pot. Heh heh.'] },
@@ -336,7 +265,7 @@ const REGIONS = [
     taunt: ['내 농노들은 비싸다. 녹이려면 값부터 치러.', 'My serfs don\'t come cheap. Want to melt them? Pay up first.'] },
   { name: ['돌벽 요새', 'Stonewall Fort'], lord: ['철벽 남작 바위', 'Baron Boulder'], letter: ['바', 'B'], tier: 5, rule: 'wall', bonus: { kind: 'hp', n: 1 }, x: 570, y: 115,
     taunt: ['내 솥은 무쇠다. 네 슬라임은 국물도 못 남길 거다.', 'My cauldron is cast iron. Your slimes won\'t even leave a broth.'] },
-  { name: ['독버섯 숲', 'Toadstool Wood'], lord: ['버섯마녀 포자', 'Spora the Shroom Witch'], letter: ['포', 'W'], tier: 6, rule: 'harvest', bonus: { kind: 'card', n: 1 }, x: 570, y: 290,
+  { name: ['독버섯 숲', 'Toadstool Wood'], lord: ['버섯마녀 포자', 'Spora the Shroom Witch'], letter: ['포', 'W'], tier: 6, rule: 'harvest', bonus: { kind: 'hp', n: 1 }, x: 570, y: 290,
     taunt: ['내 백성은 먹으면 환각이 와. 네 슬라임이 춤을 추게 될 거야.', 'Eat my people and you\'ll see things. Your slimes will dance.'] },
   { name: ['왕도', 'The Capital'], lord: ['찬탈왕 고름', 'Gorm the Usurper King'], letter: ['왕', 'K'], tier: 7, rule: 'wall', bonus: null, x: 750, y: 200, capital: true,
     taunt: ['솥은 원래 왕의 것이다. 네 백성까지 내가 끓여 주마.', 'Every cauldron belongs to the crown. I\'ll boil your people too.'] },

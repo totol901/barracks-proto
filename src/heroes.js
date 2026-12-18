@@ -4,13 +4,13 @@
 
 // ---------------- heroes ----------------
 const starMult = h => Math.pow(HERO_STAR_MULT, h.star - 1);
-const heroMaxHp = h => HERO_TYPES[h.type].hp * starMult(h) * levelMult(h) * (1 + compCount(h, 'plate') * PLATE_HP + itemCount(h, 'bulwark') * BULWARK_HP) * cardMul(h, 'hp', 0.3);
-const heroDmg = h => HERO_TYPES[h.type].dmg * starMult(h) * levelMult(h) * (1 + compCount(h, 'sword') * SWORD_DMG) * cardMul(h, 'dmg', 0.25);
-const heroAtk = h => HERO_TYPES[h.type].atk / (1 + compCount(h, 'bow') * BOW_SPEED) / (hasPassive(h, 'haste') ? 1 + passiveVal(h) : 1) / cardMul(h, 'atk', 0.3);
+const heroMaxHp = h => HERO_TYPES[h.type].hp * starMult(h) * levelMult(h) * cardMul(h, 'hp', 0.3);
+const heroDmg = h => HERO_TYPES[h.type].dmg * starMult(h) * levelMult(h) * cardMul(h, 'dmg', 0.25);
+const heroAtk = h => HERO_TYPES[h.type].atk / (hasPassive(h, 'haste') ? 1 + passiveVal(h) : 1) / cardMul(h, 'atk', 0.3);
 const heroMove = h => HERO_TYPES[h.type].move / (hasPassive(h, 'haste') ? 1 + passiveVal(h) / 2 : 1) / cardMul(h, 'move', 0.25);
-const heroSkillCd = h => HERO_TYPES[h.type].skillCd * Math.max(0.2, 1 - compCount(h, 'staff') * STAFF_CD) * Math.pow(QUICK_CD_MULT, itemCount(h, 'quick')) * Math.pow(0.7, cardN(h, 'cd'));
-const skillPow = h => (1 + compCount(h, 'staff') * STAFF_POWER) * Math.pow(ORB_MULT, itemCount(h, 'orb'));
-const auraRange = h => HERO_AURA_RANGE + itemCount(h, 'horn') * RALLY_AURA_RANGE;
+const heroSkillCd = h => HERO_TYPES[h.type].skillCd * Math.pow(0.7, cardN(h, 'cd'));
+const skillPow = h => 1;
+const auraRange = h => HERO_AURA_RANGE;
 const barracksAt = (x, y) => barracks.some(b => b.x === x && b.y === y);
 
 // c = character key (a plain type key picks that type's first character). Player heroes take level and
@@ -19,7 +19,7 @@ function makeHero(side, c, star, x, y) {
   c = charKey(c);
   const type = CHARS[c].type, lvl = side === PLAYER ? charLvl(c) : 1, rank = side === PLAYER ? btRank(charBt(c)) : 0;
   const h = { id: nextId++, side, isHero: true, char: c, type, lvl, rank, star, hp: 0, x, y, moving: null, atkCd: 0, skillCd: 0,
-              doubleShots: 0, tauntT: 0, tauntBy: null, home: -1, items: [], hits: 0,
+              doubleShots: 0, tauntT: 0, tauntBy: null, home: -1, hits: 0,
               mode: side === PLAYER ? 'hold' : 'march', order: side === PLAYER ? { x, y } : null };
   if (side === PLAYER && startHeroAuto) setHeroAuto(h);
   h.hp = heroMaxHp(h);
@@ -42,14 +42,22 @@ function freeTileNear(b) {
   return null;
 }
 
-// the shop only offers deck characters with copies left in this run's pool
+// the shop offers deck characters (no per-run card limit since v0.21)
 function rollShop() {
-  // drawn without replacement: a slot takes one of the copies left, so one copy fills at most one slot
-  const left = {}; for (const c of save.deck) left[c] = pool[PLAYER][c] || 0; shop = [];
-  for (let i = 0; i < SHOP_SIZE; i++) { const d = save.deck.filter(c => left[c] > 0); const c = d.length ? d[Math.floor(Math.random() * d.length)] : null; if (c) left[c]--; shop.push(c); }
+  shop = [];
+  for (let i = 0; i < SHOP_SIZE; i++) shop.push(save.deck[Math.floor(Math.random() * save.deck.length)] || null);
+}
+function reroll() {
+  if (gameOver || gold < REROLL_COST) return false;
+  gold -= REROLL_COST; rollShop(); return true;
+}
+// short notice in the HUD (and over a unit, if given)
+function notify(text, u) {
+  msgText = text; msgT = 2.0;
+  if (u) effects.push({ text, x: u.x, y: u.y, t: 1.0, max: 1.0, color: '#ff8866' });
 }
 
-// ---------------- v0.13: commander level, hero bench, card pool ----------------
+// ---------------- field cap (by land tier) and hero bench ----------------
 // One unit per tile: u may not stand on or step onto (x, y) while another living unit holds it or is stepping onto it.
 // Only same-side slimes may meet on a tile (they merge).
 const HERO_PROBE = { isHero: true };
@@ -61,12 +69,14 @@ function tileTaken(u, x, y) {
   return false;
 }
 const fieldHeroes = side => units.filter(u => u.isHero && u.hp > 0 && u.side === side);
-const heroCap = side => cmdLvl[side];
-// a new hero of side goes onto the field next to vat b while the field has room, else onto the bench; null when both are full
+const heroCap = side => heroCapOverride || tierHeroCap(runTier); // v0.21: fixed per land tier, same for both sides
+// a new hero of side goes onto the field next to vat b while the field has room, else onto the bench; null when both are full.
+// A hero that completes a trio always fits: it waits on the bench for a moment and merges at once (mergeBench).
 function placeHero(side, c, star, b) {
   const t = fieldHeroes(side).length < heroCap(side) && b && freeTileNear(b);
   if (t) { const h = makeHero(side, c, star, t.x, t.y); effects.push({ ring: true, x: t.x, y: t.y, side, t: 0.5 }); return h; }
-  if (heroBench[side].length >= HERO_BENCH_SIZE || (side === PLAYER && stage < UNLOCK_ALL)) return null; // v0.19: no bench before it unlocks
+  const trio = star < HERO_MAX_STAR && [...fieldHeroes(side), ...heroBench[side]].filter(h => h.char === c && h.star === star).length >= 2;
+  if (!trio && (heroBench[side].length >= HERO_BENCH_SIZE || (side === PLAYER && stage < UNLOCK_ALL))) return null; // v0.19: no bench before it unlocks
   const h = makeHero(side, c, star, -1, -1);
   units.splice(units.indexOf(h), 1);
   heroBench[side].push(h);
@@ -76,7 +86,7 @@ function placeHero(side, c, star, b) {
 function deployHero(side, i, b) {
   const h = heroBench[side][i];
   if (!h || gameOver) return false;
-  if (fieldHeroes(side).length >= heroCap(side)) { if (side === PLAYER) notify(L('필드가 가득 찼습니다 (지휘 레벨 ' + heroCap(side) + ')', 'Field is full (Command level ' + heroCap(side) + ')')); return false; }
+  if (fieldHeroes(side).length >= heroCap(side)) { if (side === PLAYER) notify(L('필드가 가득 찼습니다 (최대 ' + heroCap(side) + '명)', 'Field is full (max ' + heroCap(side) + ')')); return false; }
   b = b && b.alive && b.side === side ? b : barracks.find(v => v.alive && v.side === side);
   const t = b && freeTileNear(b);
   if (!t) return false;
@@ -87,28 +97,17 @@ function deployHero(side, i, b) {
   effects.push({ ring: true, x: t.x, y: t.y, side, t: 0.5 });
   return true;
 }
-// sell a player hero (bench or field) for what it cost; its copies go back to the pool, its items to the item bench
+// sell a player hero (bench or field) for what it cost
 function sellHero(h) {
   if (!h || !h.isHero || h.side !== PLAYER || gameOver) return false;
   const bi = heroBench[PLAYER].indexOf(h);
   if (bi < 0 && h.hp <= 0) return false;
   const n = heroCopies(h);
   gold += n * HERO_COST;
-  pool[PLAYER][h.char] = (pool[PLAYER][h.char] || 0) + n;
   if (bi >= 0) heroBench[PLAYER].splice(bi, 1); else { h.hp = 0; h.sold = true; units = units.filter(u => u.hp > 0); }
-  const hb = heroSpawnBarracks() || { x: 0, y: 0 };
-  returnItems(h.items, bi >= 0 ? hb.x : h.x, bi >= 0 ? hb.y : h.y); h.items = [];
   if (selected === h) selected = null;
   if (group) group = group.filter(g => g !== h);
   notify(L(CHARS[h.char].name + ' 판매 +' + n * HERO_COST + '골드', CHARS[h.char].name + ' sold +' + n * HERO_COST + ' gold'));
-  return true;
-}
-// E / HUD button: XP_COST gold for XP_GAIN XP; each level lets one more hero onto the field
-function buyXp() {
-  if (gameOver || stage < UNLOCK_ALL || gold < XP_COST || cmdLvl[PLAYER] >= CMD_MAX_LEVEL) return false;
-  gold -= XP_COST; cmdXp += XP_GAIN;
-  while (cmdLvl[PLAYER] < CMD_MAX_LEVEL && cmdXp >= xpToNext(cmdLvl[PLAYER])) { cmdXp -= xpToNext(cmdLvl[PLAYER]); cmdLvl[PLAYER]++; notify(L('지휘 레벨 ', 'Command level ') + cmdLvl[PLAYER] + '!'); }
-  if (cmdLvl[PLAYER] >= CMD_MAX_LEVEL) cmdXp = 0;
   return true;
 }
 // three of the same character and star merge across bench and field (field merges with no bench hero need adjacency, see mergeHeroes)
@@ -133,10 +132,9 @@ function mergeBench(side) {
 function buyHero(i) {
   if (gameOver || !shop[i] || gold < HERO_COST) return null;
   const c = charKey(shop[i]);
-  if (pool[PLAYER][c] !== undefined && pool[PLAYER][c] <= 0) { notify(L('남은 카드가 없습니다', 'No cards left')); return null; } // (characters outside the deck only come from self-test shops)
   const h = placeHero(PLAYER, c, 1, heroSpawnBarracks());
   if (!h) { notify(stage < UNLOCK_ALL ? L('필드가 가득 찼습니다', 'Field is full') : L('대기석이 가득 찼습니다', 'Bench is full')); return null; }
-  gold -= HERO_COST; if (pool[PLAYER][c] !== undefined) pool[PLAYER][c]--;
+  gold -= HERO_COST;
   shop[i] = null;
   resolveMerges();
   units = units.filter(u => u.hp > 0);

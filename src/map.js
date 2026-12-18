@@ -253,13 +253,12 @@ function enemyBuyHero() {
   const b = vats.reduce((a, v) => ((press(v) - press(a)) || (nearP(a) - nearP(v))) > 0 ? v : a);
   const counts = {};
   for (const h of [...units, ...heroBench[ENEMY]]) if (h.isHero && h.side === ENEMY && h.hp > 0 && h.star === 1) counts[h.char] = (counts[h.char] || 0) + 1;
-  const left = CHAR_KEYS.filter(c => pool[ENEMY][c] > 0);
-  const pairs = Object.keys(counts).filter(c => counts[c] === 2 && pool[ENEMY][c] > 0);
-  if (!left.length) return null;
+  const left = CHAR_KEYS;
+  const pairs = Object.keys(counts).filter(c => counts[c] === 2);
   const c = pairs.length && Math.random() < 0.6 ? pairs[Math.floor(Math.random() * pairs.length)] : left[Math.floor(Math.random() * left.length)];
-  const h = placeHero(ENEMY, c, 1, b); // same level cap, bench and pool as the player
+  const h = placeHero(ENEMY, c, 1, b); // same field cap and bench as the player
   if (!h) return null;
-  egold -= HERO_COST; eBought++; pool[ENEMY][c]--;
+  egold -= HERO_COST; eBought++;
   setHeroAuto(h);
   resolveMerges();
   return h;
@@ -353,13 +352,6 @@ function goldTickFx(s, p) {
   for (const h of houses) if (h.side === s && h.hp > 0)
     effects.push({ text: '+' + (HOUSE_GOLD + (inVillage(h) ? VILLAGE_GOLD : 0)), x: h.x, y: h.y, t: 1.0, max: 1.0, color: '#ffd24a', small: true, rise: 0.2 });
 }
-function setStance(s) {
-  if (s === undefined && stage < UNLOCK_ALL) return stance; // v0.19: the work button unlocks later
-  hintT = 0;
-  stance = s === undefined ? STANCE_CYCLE[(STANCE_CYCLE.indexOf(stance) + 1) % STANCE_CYCLE.length] : s;
-  if (!autotest) notify(L(STANCE_NAME[stance] + ': 슬라임 ' + pct(WORK_SHARE[stance]) + '가 일꾼 (집 짓기, 땅 넓히기), 나머지는 진격', STANCE_NAME[stance] + ': ' + pct(WORK_SHARE[stance]) + ' of slimes work (build houses, grab land), the rest push'));
-  return stance;
-}
 
 // Time-to-goal field (reverse Dijkstra) so soldiers prefer cheap paths around hills.
 function fieldTo(gx, gy) {
@@ -385,7 +377,7 @@ function fieldTo(gx, gy) {
   return dist;
 }
 
-const baseRange = u => u.isHero ? HERO_TYPES[u.type].range + itemCount(u, 'long') * LONG_SHOT_RANGE + cardN(u, 'range') : BASE_RANGE;
+const baseRange = u => u.isHero ? HERO_TYPES[u.type].range + cardN(u, 'range') : BASE_RANGE;
 // range of unit u if it stood on (fx, fy), against a target on (tx, ty)
 const rangeAt = (u, fx, fy, tx, ty) => baseRange(u) + Math.max(0, heights[fy][fx] - heights[ty][tx]) * RANGE_PER_HEIGHT;
 function rangeOf(u, tx, ty) { return rangeAt(u, u.x, u.y, tx, ty); }
