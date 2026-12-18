@@ -276,24 +276,20 @@ function takeCard(h, k) {
   if (k === 'hp') h.hp += heroMaxHp(h) - before;
   if (k === 'cd') h.skillCd = Math.min(h.skillCd, heroSkillCd(h));
 }
-// v0.26: pending level-ups wait in lvQueue (badge on the shop bar); the picker opens only when asked and never holds the battle
+// v0.26.1: pending level-ups wait in lvQueue; while any is pending the 3-card row is always shown above the shop (never holds the battle)
 const lvEl = document.createElement('div');
 lvEl.id = 'lvpick';
 document.body.appendChild(lvEl);
-const lvBadge = document.createElement('button');
-lvBadge.id = 'lvbadge';
-lvBadge.addEventListener('mousedown', e => { e.preventDefault(); toggleLvPick(); });
-const shopEl0 = document.getElementById('shop');
-if (shopEl0) shopEl0.insertBefore(lvBadge, document.getElementById('cards'));
+const LV_KEYS = ['Z', 'X', 'C']; // 1-5 buy shop cards, Q is the skill
 const lvPending = () => { lvQueue = lvQueue.filter(q => q.h.hp > 0); return lvQueue.length + (lvPick ? 1 : 0); };
 function openNextPick() {
   lvPending();
   if (lvPick || !lvQueue.length || gameOver) return;
   lvPick = lvQueue.shift();
-  if (!lvPick.opts) lvPick.opts = drawCards(); // the 3 cards are rolled when the level-up is opened
+  if (!lvPick.opts) lvPick.opts = drawCards(); // the 3 cards are rolled when the level-up is shown
   const h = lvPick.h, c = CHARS[h.char];
-  lvEl.innerHTML = '<div class="lvh"><b style="color:' + c.color + '">' + c.name + L('</b> 레벨 ' + h.rlv + ' <span class="lvk">1, 2, 3 키 또는 클릭 \u00b7 E 닫기</span></div><div class="lvc">', '</b> level ' + h.rlv + ' <span class="lvk">keys 1, 2, 3 or click \u00b7 E closes</span></div><div class="lvc">') +
-    lvPick.opts.map((k, i) => '<div class="lvcard' + (CARDS[k].rare ? ' rare' : '') + '" data-i="' + i + '"><span class="n">' + (i + 1) + '</span>' + CARDS[k].name + (CARDS[k].rare ? L('<span class="r">희귀</span>', '<span class="r">Rare</span>') : '') + '</div>').join('') + '</div>';
+  lvEl.innerHTML = '<div class="lvh"><b style="color:' + c.color + '">' + c.name + '</b> ' + L('레벨 ', 'level ') + h.rlv + ' <span class="lvm"></span></div><div class="lvc">' +
+    lvPick.opts.map((k, i) => '<div class="lvcard' + (CARDS[k].rare ? ' rare' : '') + '" data-i="' + i + '"><span class="n">' + LV_KEYS[i] + '</span>' + CARDS[k].name + (CARDS[k].rare ? L('<span class="r">희귀</span>', '<span class="r">Rare</span>') : '') + '</div>').join('') + '</div>';
   lvEl.style.display = 'block';
   placeLvPick();
 }
@@ -303,29 +299,29 @@ function placeLvPick() {
   const r = canvas.getBoundingClientRect();
   lvEl.style.left = (r.left + r.width / 2 - lvEl.offsetWidth / 2) + 'px'; lvEl.style.top = (r.bottom - lvEl.offsetHeight - 6) + 'px';
 }
-function closeLvPick() { if (lvPick) { lvQueue.unshift(lvPick); lvPick = null; } lvEl.style.display = 'none'; } // stays pending with the same 3 cards
-function toggleLvPick() { if (lvPick) closeLvPick(); else openNextPick(); }
 function choosePick(i) {
   if (!lvPick) return;
   const k = lvPick.opts[i];
   takeCard(lvPick.h, k);
   effects.push({ text: CARDS[k].name, x: lvPick.h.x, y: lvPick.h.y, t: 1.4, max: 1.4, color: '#ffe680', small: true });
   lvPick = null; lvEl.style.display = 'none';
+  openNextPick(); // the next pending one shows right away
 }
-// battle over (or a bot/test that never opens the picker): every pending level-up takes a random one of its cards
+// battle over (or a bot/test that never shows the row): every pending level-up takes a random one of its cards
 function autoPickAll() {
-  if (lvPick) closeLvPick();
+  if (lvPick) { lvQueue.unshift(lvPick); lvPick = null; lvEl.style.display = 'none'; }
   for (const q of lvQueue) if (q.h.hp > 0) { const o = q.opts || drawCards(); takeCard(q.h, o[Math.floor(Math.random() * o.length)]); }
   lvQueue = [];
 }
-// once per frame (real time): badge, a picked hero that died, battle end
+// once per frame (real time): show the next pending level-up, drop a dead hero's, battle end, "+N more"
 function tickPick() {
-  if (gameOver || metaScreen) { if (lvPick || lvQueue.length) autoPickAll(); }
-  else if (lvPick && lvPick.h.hp <= 0) { lvPick = null; lvEl.style.display = 'none'; }
-  const n = gameOver || metaScreen ? 0 : lvPending();
-  lvBadge.style.display = n ? '' : 'none';
-  if (n) { const t = L('레벨업 ', 'Level up ') + n; if (lvBadge.dataset.t !== t) { lvBadge.dataset.t = t; lvBadge.innerHTML = '<kbd>E</kbd> ' + t; } lvBadge.classList.toggle('open', !!lvPick); }
-  if (lvPick) placeLvPick();
+  if (gameOver || metaScreen) { if (lvPick || lvQueue.length) autoPickAll(); return; }
+  if (lvPick && lvPick.h.hp <= 0) { lvPick = null; lvEl.style.display = 'none'; }
+  if (!lvPick) openNextPick();
+  if (!lvPick) return;
+  const n = lvPending() - 1, m = lvEl.querySelector('.lvm'), t = n > 0 ? L('+' + n + '개 더', '+' + n + ' more') : '';
+  if (m && m.textContent !== t) m.textContent = t;
+  placeLvPick();
 }
 lvEl.addEventListener('mousedown', e => { const c = e.target.closest('.lvcard'); if (c) { e.preventDefault(); choosePick(+c.dataset.i); } });
 

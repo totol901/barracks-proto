@@ -165,10 +165,9 @@ function onWinUp(e) {
 window.addEventListener('mouseup', onWinUp);
 window.addEventListener('keydown', e => {
   if (metaScreen) { if (e.code === 'Escape' && metaScreen !== 'menu') showMeta('menu'); return; }
-  if (lvPick && /^Digit[1-3]$/.test(e.code)) { choosePick(+e.code[5] - 1); return; }
-  if (e.code === 'KeyE') { if (!gameOver) toggleLvPick(); return; } // v0.26: open / close the oldest pending level-up
+  if (lvPick && /^Key[ZXC]$/.test(e.code)) { choosePick('ZXC'.indexOf(e.code[3])); return; } // v0.26.1: level-up cards
   if (e.code === 'Space') { e.preventDefault(); if (!gameOver) paused = !paused; }
-  else if (e.code === 'Escape') { if (lvPick) closeLvPick(); else if (aiming) aiming = null; else { selected = null; group = null; } }
+  else if (e.code === 'Escape') { if (aiming) aiming = null; else { selected = null; group = null; } }
   else if (e.code === 'Tab') { e.preventDefault(); if (!gameOver) cycleHero(e.shiftKey ? -1 : 1); }
   else if (e.code === 'KeyF') speed = speed === 1 ? 2 : 1;
   else if (e.code === 'KeyR') { if (gameOver) { resultAt = null; showMeta('result'); } else { reset(); renderDeckRow(); } } // restart: same tier, no rewards
