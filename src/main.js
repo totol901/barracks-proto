@@ -9,7 +9,7 @@ function frame(now) {
   last = now;
   rt += dt; shakeT = Math.max(0, shakeT - dt); flashT = Math.max(0, flashT - dt); msgT = Math.max(0, msgT - dt);
   tickPick();
-  for (let i = 0; i < speed; i++) if (!paused && !gameOver && !metaScreen && !lvPick && !(tut && tut.hold)) update(dt); // 2x = two normal steps per frame; a level-up pick holds the battle
+  for (let i = 0; i < speed; i++) if (!paused && !gameOver && !metaScreen && !(tut && tut.hold)) update(dt); // 2x = two normal steps per frame; v0.26: a level-up pick no longer holds the battle
   if (gameOver && resultAt !== null && rt >= resultAt && !metaScreen) { resultAt = null; showMeta('result'); }
   draw();
   drawGoal();
@@ -35,7 +35,6 @@ renderDeckRow();
 // v0.17 screenshots: index.html#shot=1 (slot spins and mutated slimes) or #shot=2 (a level-up pick), after a simulated fight
 const shot = /^#shot=([12])$/.exec(location.hash);
 if (shot) {
-  lvNoAuto = true;
   for (let t = 0; t < 30 * 50; t++) {
     if (gold >= HERO_COST + 2) { const i = shop.findIndex(Boolean); if (i >= 0) buyHero(i); else reroll(); }
     update(1 / 30);
@@ -47,7 +46,7 @@ if (shot) {
     for (const b of barracks) if (b.alive) { b.bias = b.side === PLAYER ? { sym: 'ember', n: 10 } : b.bias; spawn(b); }
     for (let t = 0; t < 26; t++) update(1 / 30);
     lvQueue = []; speed = 0; // frozen for the screenshot (no pause overlay, no pick)
-  }
+  } else { openNextPick(); speed = 0; }
 } else if (/^#shot=[34]$/.test(location.hash)) { // v0.19 screenshots on a throwaway save: 3 = first land (goal line, arrow, buy hint), 4 = the 3-merge hint
   storageOk = false; save = freshSave(); save.map.intro = true;
   startRun(0, 1);

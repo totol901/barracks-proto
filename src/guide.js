@@ -86,7 +86,7 @@ const HINTS = {
            done: () => !!hmHouse },
   bench: { when: () => stage >= UNLOCK_ALL && heroBench[PLAYER].length > 0, text: () => L('필드가 가득 차서 대기석에서 기다립니다. 솥으로 끌어다 놓으면 출전', 'Field full: this hero waits on the bench. Drag it onto a cauldron to deploy'),
            el: () => document.getElementById('hbenchbox'), done: () => !heroBench[PLAYER].length },
-  pick:  { when: () => !!lvPick, text: () => L('카드 하나를 고르세요', 'Pick one card'), el: () => lvEl, done: () => !lvPick, below: true },
+  pick:  { when: () => lvQueue.length > 0 && !lvPick, text: () => L('레벨업! 눌러서 카드 고르기 (E), 전투는 계속됩니다', 'Level up! Click to pick a card (E); the battle keeps going'), el: () => lvBadge, done: () => !!lvPick || !lvQueue.length },
 };
 function tickGuide(dt) {
   const live = !metaScreen && !gameOver && barracks && !autotest && !tut;
@@ -108,7 +108,7 @@ function tickGuide(dt) {
     const r = canvas.getBoundingClientRect(), k = r.width / CW, [X, Y] = P(t.x, t.y);
     x = r.left + X * k - hintEl.offsetWidth / 2; y = r.top + (Y - t.up) * k - hintEl.offsetHeight;
   } else {
-    const e = H.el(); if (!e || !e.offsetParent && e !== lvEl) { hintEl.style.display = 'none'; return; }
+    const e = H.el(); if (!e || !e.offsetParent) { hintEl.style.display = 'none'; return; }
     const r = e.getBoundingClientRect();
     if (mobile && r.top > innerHeight / 2) { x = r.left + r.width / 2 - hintEl.offsetWidth / 2; y = r.top - hintEl.offsetHeight - 8; } // phone bottom bar: above it
     else if (H.below) { x = r.left + r.width / 2 - hintEl.offsetWidth / 2; y = r.bottom + 8; }

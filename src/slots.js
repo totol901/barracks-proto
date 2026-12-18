@@ -3,7 +3,8 @@
 //  1) 솥 슬롯: every vat spawn spins a 3x3 board of ingredients; lines mutate the slime (traits + one small stat roll).
 //     솥에 넣기: melt one of your houses (and its fields) into the nearest vat to weight its next SLOT_FEED_SPINS spins.
 //  2) 영웅 쓸어버리기: enemy slimes come twice as often at half HP; hero basic attacks hit an area.
-//  3) 레벨업 3택1: heroes gain XP from kills and pick one of 3 upgrade cards on level-up (auto-pick after LV_AUTO_PICK s).
+//  3) 레벨업 3택1: heroes gain XP from kills and queue a level-up (v0.26: badge on the shop bar, no pause);
+//     opening one rolls 3 cards and shows a compact picker above the shop while the battle keeps running.
 // Everything is gated by v17 (the self-test's old checks run with it off, so their random sequence is unchanged).
 // Classic script: shares the global scope with the other src/ files; index.html loads them in order.
 
@@ -31,7 +32,6 @@ const SLOT_FEED_SPINS = 10, SLOT_FEED_WEIGHT = 5; // 솥에 넣기: next 10 spin
 const TRAIT_CAP = 3;
 const ENEMY_HORDE_SPAWN = 0.5, ENEMY_HORDE_HP = 0.5; // enemy vats: twice as often, half HP
 const HERO_CLEAVE = { spear: [1.5, 1], knight: [1.5, 1], archer: [1.5, 0.6], mage: [1.5, 1] }; // radius (tiles, euclid) around the target, damage share
-const LV_AUTO_PICK = 5;                     // seconds before a level-up pick chooses for you
 const xpNeed = lv => 3 + 2 * (lv - 1);      // v0.23: kills from run level lv to lv + 1 (first card after 3 kills)
 // ---- v0.23: sweeping and mutation juice ----
 const MUT_FORCE = 0.25, JACKPOT_FORCE = 0.03; // a spin with no line gets a forced line this often (about 1 in 3 spawns mutate); a forced full board this often
@@ -42,7 +42,7 @@ const WAVE_HP = 1.5;                        // a wave slime's HP: one hero hit p
 const COMBO_TIME = 2.0;                     // seconds a combo stays alive without a new hero kill
 let waveT = WAVE_FIRST, waveN = 0, combo = { n: 0, t: 0, pop: 0 }, swingKills = 0, banners = [];
 
-let v17 = true, lvPick = null, lvQueue = [], lvNoAuto = false;
+let v17 = true, lvPick = null, lvQueue = [];
 
 const traitsOf = u => u.traits || [];
 const hasTrait = (u, k) => !!u.traits && u.traits.includes(k);
@@ -258,7 +258,7 @@ function heroKill(h, t) {
   while (h.xp >= xpNeed(h.rlv)) {
     h.xp -= xpNeed(h.rlv); h.rlv++;
     effects.push({ heroMerge: true, x: h.x, y: h.y, star: 0, t: 0.9, max: 0.9, lvText: L('레벨 ', 'Level ') + h.rlv });
-    if (h.side === PLAYER) lvQueue.push({ h, opts: drawCards() }); else takeCard(h, drawCards()[0]);
+    if (h.side === PLAYER) lvQueue.push({ h }); else takeCard(h, drawCards()[0]);
   }
 }
 function drawCards() {
@@ -276,37 +276,56 @@ function takeCard(h, k) {
   if (k === 'hp') h.hp += heroMaxHp(h) - before;
   if (k === 'cd') h.skillCd = Math.min(h.skillCd, heroSkillCd(h));
 }
-// the pick panel (HTML over the canvas); the game waits while it is open (see main.js frame)
+// v0.26: pending level-ups wait in lvQueue (badge on the shop bar); the picker opens only when asked and never holds the battle
 const lvEl = document.createElement('div');
 lvEl.id = 'lvpick';
 document.body.appendChild(lvEl);
+const lvBadge = document.createElement('button');
+lvBadge.id = 'lvbadge';
+lvBadge.addEventListener('mousedown', e => { e.preventDefault(); toggleLvPick(); });
+const shopEl0 = document.getElementById('shop');
+if (shopEl0) shopEl0.insertBefore(lvBadge, document.getElementById('cards'));
+const lvPending = () => { lvQueue = lvQueue.filter(q => q.h.hp > 0); return lvQueue.length + (lvPick ? 1 : 0); };
 function openNextPick() {
-  while (lvQueue.length && (lvQueue[0].h.hp <= 0)) lvQueue.shift();
+  lvPending();
   if (lvPick || !lvQueue.length || gameOver) return;
-  lvPick = lvQueue.shift(); lvPick.at = rt;
+  lvPick = lvQueue.shift();
+  if (!lvPick.opts) lvPick.opts = drawCards(); // the 3 cards are rolled when the level-up is opened
   const h = lvPick.h, c = CHARS[h.char];
-  lvEl.innerHTML = '<div class="lvh"><b style="color:' + c.color + '">' + c.name + L('</b> 레벨 ' + h.rlv + '! 하나를 고르세요 <span class="lvk">(1, 2, 3 키 또는 클릭)</span></div><div class="lvc">', '</b> Level ' + h.rlv + '! Pick one <span class="lvk">(keys 1, 2, 3 or click)</span></div><div class="lvc">') +
-    lvPick.opts.map((k, i) => '<div class="lvcard' + (CARDS[k].rare ? ' rare' : '') + '" data-i="' + i + '"><span class="n">' + (i + 1) + '</span>' + CARDS[k].name + (CARDS[k].rare ? L('<span class="r">희귀</span>', '<span class="r">Rare</span>') : '') + '</div>').join('') +
-    '</div><div class="lvt"></div>';
-  const r = canvas.getBoundingClientRect();
-  lvEl.style.left = (r.left + r.width / 2 - 230) + 'px'; lvEl.style.top = (r.top + r.height * 0.3) + 'px';
+  lvEl.innerHTML = '<div class="lvh"><b style="color:' + c.color + '">' + c.name + L('</b> 레벨 ' + h.rlv + ' <span class="lvk">1, 2, 3 키 또는 클릭 \u00b7 E 닫기</span></div><div class="lvc">', '</b> level ' + h.rlv + ' <span class="lvk">keys 1, 2, 3 or click \u00b7 E closes</span></div><div class="lvc">') +
+    lvPick.opts.map((k, i) => '<div class="lvcard' + (CARDS[k].rare ? ' rare' : '') + '" data-i="' + i + '"><span class="n">' + (i + 1) + '</span>' + CARDS[k].name + (CARDS[k].rare ? L('<span class="r">희귀</span>', '<span class="r">Rare</span>') : '') + '</div>').join('') + '</div>';
   lvEl.style.display = 'block';
+  placeLvPick();
 }
+// compact row just above the shop: the bottom of the battlefield on a computer, above the touch bar on a phone
+function placeLvPick() {
+  if (lvEl.style.display === 'none' || typeof mobile !== 'undefined' && mobile) { lvEl.style.left = lvEl.style.top = ''; return; }
+  const r = canvas.getBoundingClientRect();
+  lvEl.style.left = (r.left + r.width / 2 - lvEl.offsetWidth / 2) + 'px'; lvEl.style.top = (r.bottom - lvEl.offsetHeight - 6) + 'px';
+}
+function closeLvPick() { if (lvPick) { lvQueue.unshift(lvPick); lvPick = null; } lvEl.style.display = 'none'; } // stays pending with the same 3 cards
+function toggleLvPick() { if (lvPick) closeLvPick(); else openNextPick(); }
 function choosePick(i) {
   if (!lvPick) return;
   const k = lvPick.opts[i];
   takeCard(lvPick.h, k);
   effects.push({ text: CARDS[k].name, x: lvPick.h.x, y: lvPick.h.y, t: 1.4, max: 1.4, color: '#ffe680', small: true });
   lvPick = null; lvEl.style.display = 'none';
-  openNextPick();
 }
-// once per frame (real time): open queued picks, tick the auto-pick timer
+// battle over (or a bot/test that never opens the picker): every pending level-up takes a random one of its cards
+function autoPickAll() {
+  if (lvPick) closeLvPick();
+  for (const q of lvQueue) if (q.h.hp > 0) { const o = q.opts || drawCards(); takeCard(q.h, o[Math.floor(Math.random() * o.length)]); }
+  lvQueue = [];
+}
+// once per frame (real time): badge, a picked hero that died, battle end
 function tickPick() {
-  if (!lvPick) { openNextPick(); return; }
-  if (gameOver || metaScreen) { lvPick = null; lvQueue = []; lvEl.style.display = 'none'; return; }
-  const left = LV_AUTO_PICK - (rt - lvPick.at), tEl = lvEl.querySelector('.lvt');
-  if (tEl) tEl.textContent = lvNoAuto ? '' : L(Math.ceil(Math.max(0, left)) + '초 뒤 자동 선택', 'Auto-pick in ' + Math.ceil(Math.max(0, left)) + 's');
-  if (!lvNoAuto && left <= 0) choosePick(Math.floor(Math.random() * 3));
+  if (gameOver || metaScreen) { if (lvPick || lvQueue.length) autoPickAll(); }
+  else if (lvPick && lvPick.h.hp <= 0) { lvPick = null; lvEl.style.display = 'none'; }
+  const n = gameOver || metaScreen ? 0 : lvPending();
+  lvBadge.style.display = n ? '' : 'none';
+  if (n) { const t = L('레벨업 ', 'Level up ') + n; if (lvBadge.dataset.t !== t) { lvBadge.dataset.t = t; lvBadge.innerHTML = '<kbd>E</kbd> ' + t; } lvBadge.classList.toggle('open', !!lvPick); }
+  if (lvPick) placeLvPick();
 }
 lvEl.addEventListener('mousedown', e => { const c = e.target.closest('.lvcard'); if (c) { e.preventDefault(); choosePick(+c.dataset.i); } });
 

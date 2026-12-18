@@ -139,7 +139,7 @@ function tickTutorial(dt) {
   const S = TUT_STEPS[tut.step];
   tut.hold = !!(S && S.hold);
   tut.t += dt;
-  if (lvQueue.length) lvQueue = [];
+  if (lvQueue.length || lvPick) { lvQueue = []; if (lvPick) { lvPick = null; lvEl.style.display = 'none'; } }
   if (tut.step === 2 || tut.step === 3) { // the rigged shop: the same hero in every slot, gold for it
     const c = tutChar();
     for (let i = 0; i < shop.length; i++) shop[i] = c;

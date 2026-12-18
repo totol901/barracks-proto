@@ -112,14 +112,16 @@
   .uprow { display: grid; grid-template-columns: 150px 70px 1fr 140px; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid #2c2f36; }
   .note { color: #889; font-size: 11px; }
   /* v0.17 level-up pick and house menu */
-  #lvpick { position: fixed; width: 460px; display: none; z-index: 15; background: rgba(22,18,32,0.96); border: 2px solid #ffd24a; border-radius: 8px; padding: 10px 12px; box-shadow: 0 0 24px rgba(255,210,74,0.35); }
-  #lvpick .lvh { font-size: 15px; color: #fff; margin-bottom: 8px; } #lvpick .lvk { font-size: 11px; color: #99a; }
-  #lvpick .lvc { display: flex; gap: 8px; }
-  #lvpick .lvcard { flex: 1; min-height: 64px; background: #2a2e38; border: 1px solid #5a6070; border-radius: 6px; padding: 8px; cursor: pointer; font-size: 13px; color: #eee; position: relative; user-select: none; }
+  #lvpick { position: fixed; max-width: 620px; display: none; z-index: 15; background: rgba(22,18,32,0.94); border: 2px solid #ffd24a; border-radius: 8px; padding: 5px 8px 6px; box-shadow: 0 0 16px rgba(255,210,74,0.3); }
+  #lvpick .lvh { font-size: 12px; color: #fff; margin-bottom: 4px; } #lvpick .lvk { font-size: 11px; color: #99a; margin-left: 6px; }
+  #lvpick .lvc { display: flex; gap: 6px; }
+  #lvpick .lvcard { flex: 1; min-width: 150px; background: #2a2e38; border: 1px solid #5a6070; border-radius: 6px; padding: 4px 8px; cursor: pointer; font-size: 12px; color: #eee; position: relative; user-select: none; }
   #lvpick .lvcard:hover { border-color: #ffd24a; background: #3a3520; }
   #lvpick .lvcard.rare { border-color: #b07aff; background: #2c2440; }
-  #lvpick .lvcard .n { display: block; color: #ffd24a; font-weight: bold; font-size: 12px; } #lvpick .lvcard .r { position: absolute; top: 6px; right: 8px; font-size: 10px; color: #d9a0ff; }
-  #lvpick .lvt { margin-top: 6px; font-size: 11px; color: #aab; text-align: right; }
+  #lvpick .lvcard .n { color: #ffd24a; font-weight: bold; font-size: 12px; margin-right: 5px; } #lvpick .lvcard .r { position: absolute; top: 3px; right: 6px; font-size: 10px; color: #d9a0ff; }
+  #lvbadge { display: block; width: 100%; margin-bottom: 6px; padding: 5px 6px; background: #3a3520; color: #ffd24a; border: 2px solid #ffd24a; border-radius: 6px; font: bold 13px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; cursor: pointer; animation: lvGlow 0.9s ease-in-out infinite alternate; }
+  #lvbadge.open { animation: none; background: #ffd24a; color: #1b1d22; }
+  @keyframes lvGlow { from { box-shadow: 0 0 4px rgba(255,210,74,0.4); } to { box-shadow: 0 0 14px rgba(255,210,74,0.95); } }
   #housemenu { position: fixed; display: none; z-index: 16; width: 220px; background: rgba(22,18,32,0.97); border: 1px solid #b07aff; border-radius: 6px; padding: 7px 9px; font-size: 12px; color: #dde; }
   #housemenu button { margin: 6px 0 4px; width: 100%; background: #3a2858; color: #fff; border: 1px solid #b07aff; border-radius: 4px; padding: 5px; cursor: pointer; font: bold 13px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
   #housemenu button:hover { background: #4d3478; } #housemenu .hs { font-size: 11px; color: #aab; }
@@ -156,8 +158,10 @@
   body.mobile #meta { touch-action: pan-y; }
   body.mobile .mb { min-height: 44px; } body.mobile .mb.small { min-height: 38px; padding: 6px 12px; font-size: 13px; }
   body.mobile .mb.big { width: auto; min-width: 280px; }
-  body.mobile #lvpick { left: 2vw !important; right: 2vw; width: auto; top: 8px !important; }
-  body.mobile #lvpick .lvcard { min-height: 80px; }
+  body.mobile #lvpick { left: 2vw; right: 2vw; max-width: none; bottom: 64px; top: auto; padding: 4px 6px; }
+  body.mobile #lvpick .lvk { display: none; }
+  body.mobile #lvpick .lvcard { min-width: 0; min-height: 44px; display: flex; align-items: center; font-size: 13px; }
+  body.mobile #lvbadge { width: auto; margin: 0; padding: 0 6px; font-size: 12px; line-height: 1.2; flex: 0 0 62px; white-space: normal; } body.mobile #lvbadge kbd { display: none; }
   body.mobile #tutbox { max-width: min(420px, 60vw); font-size: 13px; padding: 6px 10px; }
   body.mobile #tutbox button { min-height: 36px; }
   body.mobile #housemenu button { min-height: 44px; }
@@ -372,23 +376,23 @@
   </div>
 </template>
 
-<script src="src/i18n.js?v=v0.25.2"></script>
-<script src="src/config.js?v=v0.25.2"></script>
-<script src="src/meta.js?v=v0.25.2"></script>
-<script src="src/state.js?v=v0.25.2"></script>
-<script src="src/map.js?v=v0.25.2"></script>
-<script src="src/heroes.js?v=v0.25.2"></script>
-<script src="src/units.js?v=v0.25.2"></script>
-<script src="src/slots.js?v=v0.25.2"></script>
-<script src="src/render.js?v=v0.25.2"></script>
-<script src="src/sprites.js?v=v0.25.2"></script>
-<script src="src/ui.js?v=v0.25.2"></script>
-<script src="src/input.js?v=v0.25.2"></script>
-<script src="src/menus.js?v=v0.25.2"></script>
-<script src="src/guide.js?v=v0.25.2"></script>
-<script src="src/tutorial.js?v=v0.25.2"></script>
-<script src="src/mobile.js?v=v0.25.2"></script>
-<script src="src/main.js?v=v0.25.2"></script>
-<script src="src/autotest.js?v=v0.25.2"></script>
+<script src="src/i18n.js?v=v0.26"></script>
+<script src="src/config.js?v=v0.26"></script>
+<script src="src/meta.js?v=v0.26"></script>
+<script src="src/state.js?v=v0.26"></script>
+<script src="src/map.js?v=v0.26"></script>
+<script src="src/heroes.js?v=v0.26"></script>
+<script src="src/units.js?v=v0.26"></script>
+<script src="src/slots.js?v=v0.26"></script>
+<script src="src/render.js?v=v0.26"></script>
+<script src="src/sprites.js?v=v0.26"></script>
+<script src="src/ui.js?v=v0.26"></script>
+<script src="src/input.js?v=v0.26"></script>
+<script src="src/menus.js?v=v0.26"></script>
+<script src="src/guide.js?v=v0.26"></script>
+<script src="src/tutorial.js?v=v0.26"></script>
+<script src="src/mobile.js?v=v0.26"></script>
+<script src="src/main.js?v=v0.26"></script>
+<script src="src/autotest.js?v=v0.26"></script>
 </body>
 </html>
