@@ -211,7 +211,7 @@ if (autotest) {
   for (const c of save.deck.slice()) if (c !== 'archer_storm') toggleDeck(c); // shrink the deck to one character...
   const lastOne = toggleDeck('archer_storm');                                    // ...which cannot be removed
   toggleDeck('spear_fire');
-  let shopOk = true; for (let i = 0; i < 50; i++) { rollShop(); if (shop.some(c => !save.deck.includes(c))) shopOk = false; }
+  let shopOk = true; for (let i = 0; i < 50; i++) { rollShop(); if (shop.some(c => c && !save.deck.includes(c))) shopOk = false; }
   out.push('deck pull=' + np.kind + ' slots=' + slots4 + '->' + slots5 + ' autoAdd=' + inDeck + ' out=' + outOk + ' in=' + inAgain +
            ' notOwned=' + extra + ' keepLast=' + !lastOne + ' deck=' + save.deck.join(',') + ' shopOnlyDeck=' + shopOk);
   // 5) upgrades: shown current -> next, applied to the next run

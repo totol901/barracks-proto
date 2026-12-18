@@ -150,13 +150,20 @@ function castSkill(h, tx, ty) {
 
 // Three same-side, same-type, same-star heroes: the middle one has the other two within 1 tile (Chebyshev).
 function mergeHeroes() {
+  let merged = false;
   for (const c of units) {
     if (!c.isHero || c.hp <= 0 || c.moving || c.star >= HERO_MAX_STAR) continue;
     const mates = units.filter(o => o !== c && o.isHero && o.hp > 0 && !o.moving && o.side === c.side &&
                                     o.char === c.char && o.star === c.star && cheb(o.x, o.y, c.x, c.y) <= 1);
     if (mates.length < 2) continue;
-    starUp(c, mates.slice(0, 2));
+    starUp(c, mates.slice(0, 2)); merged = true;
   }
+  return merged;
+}
+// field merges and bench merges can feed each other (three field 1-stars make a 2-star that pairs with two bench 2-stars),
+// so both kinds run until nothing changes
+function resolveMerges() {
+  for (let again = true; again;) { again = mergeHeroes(); for (const s of [PLAYER, ENEMY]) if (mergeBench(s)) again = true; }
 }
 // c absorbs the two heroes in gone (already off the bench if they were there): star +1, items handed over, full HP
 function starUp(c, gone) {
@@ -296,12 +303,48 @@ function stepToward(u, gx, gy) {
     const v = field[ny * COLS + nx] + unitStepCost(u, u.x, u.y, nx, ny) * 0.001; // tie-break toward cheaper step
     if (v < bv) { bv = v; best = [nx, ny]; } else if (v < av && isFinite(v)) { av = v; alt = [nx, ny]; }
   }
+  // once blocked for a second, route around occupied tiles for a while (the plain field would lead straight back into the block)
+  if (u.detour && (u.detour.gx !== gx || u.detour.gy !== gy || time > u.detour.until)) u.detour = null;
+  if (u.detour) best = freeStepToward(u, gx, gy);
   if (best) u.blockT = undefined;
   else {
     if (u.blockT === undefined) u.blockT = time;
-    if (time - u.blockT >= 1 && alt) { best = alt; u.blockT = undefined; }
+    if (time - u.blockT >= 1) {
+      u.blockT = undefined; u.detour = { gx, gy, until: time + DETOUR_SECS };
+      best = freeStepToward(u, gx, gy) || alt;
+    }
   }
   if (best) u.moving = { x: best[0], y: best[1], t: 0, total: unitStepCost(u, u.x, u.y, best[0], best[1]) };
+}
+
+const DETOUR_SECS = 5;
+// first step of the cheapest path to (gx, gy) that treats tiles held by other units as walls (the goal itself stays open); null if none
+function freeStepToward(u, gx, gy) {
+  const N = COLS * ROWS, dist = new Float64Array(N).fill(Infinity), done = new Uint8Array(N), wall = new Uint8Array(N);
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (tileTaken(u, x, y) && !(x === gx && y === gy)) wall[y * COLS + x] = 1;
+  dist[gy * COLS + gx] = 0;
+  const start = u.y * COLS + u.x;
+  for (;;) {
+    let bi = -1;
+    for (let i = 0; i < N; i++) if (!done[i] && dist[i] < Infinity && (bi < 0 || dist[i] < dist[bi])) bi = i;
+    if (bi < 0 || bi === start) break;
+    done[bi] = 1;
+    const bx = bi % COLS, by = (bi / COLS) | 0;
+    for (const [dx, dy] of DIRS) {
+      const ax = bx + dx, ay = by + dy, ai = ay * COLS + ax;
+      if (!inBounds(ax, ay) || (wall[ai] && ai !== start)) continue;
+      const nd = dist[bi] + unitStepCost(u, ax, ay, bx, by);
+      if (nd < dist[ai]) dist[ai] = nd;
+    }
+  }
+  let best = null, bv = Infinity;
+  for (const [dx, dy] of DIRS) {
+    const nx = u.x + dx, ny = u.y + dy;
+    if (!inBounds(nx, ny) || tileTaken(u, nx, ny)) continue;
+    const v = dist[ny * COLS + nx] + unitStepCost(u, u.x, u.y, nx, ny);
+    if (v < bv) { bv = v; best = [nx, ny]; }
+  }
+  return best;
 }
 
 const MODE_RANK = { hold: 2, rally: 1, march: 0 };
@@ -352,10 +395,11 @@ function update(dt) {
   if (enemyHeroT >= tierHeroInterval(runTier)) {
     enemyHeroT -= tierHeroInterval(runTier);
     const b = barracks.find(b => b.alive && b.side === ENEMY);
-    const left = CHAR_KEYS.filter(c => pool[ENEMY][c] > 0); // the enemy obeys the same pool, level cap and bench
-    if (b && left.length) { const r = Math.random(), star = r < tierStar3(runTier) ? 3 : r < tierStar3(runTier) + tierStar2(runTier) ? 2 : 1;
-             const c = left[Math.floor(Math.random() * left.length)];
-             const eh = placeHero(ENEMY, c, star, b); if (eh) { pool[ENEMY][c]--; if (enemyShop) setHeroAuto(eh); mergeBench(ENEMY); } }
+    // the enemy obeys the same pool, level cap and bench: a hero of star s takes 3^(s-1) copies, so it drops a star when too few are left
+    const r = Math.random(); let star = r < tierStar3(runTier) ? 3 : r < tierStar3(runTier) + tierStar2(runTier) ? 2 : 1, left = [];
+    for (; star >= 1; star--) { const n = heroCopies({ star }); left = CHAR_KEYS.filter(c => pool[ENEMY][c] >= n); if (left.length) break; }
+    if (b && left.length) { const c = left[Math.floor(Math.random() * left.length)];
+             const eh = placeHero(ENEMY, c, star, b); if (eh) { pool[ENEMY][c] -= heroCopies(eh); if (enemyShop) setHeroAuto(eh); resolveMerges(); } }
   }
   eshopT += dt;
   if (enemyShop && eshopT >= tierShopGap(runTier) && eBudget >= HERO_COST && egold >= HERO_COST + enemySlimeReserve() && enemyBuyHero()) { eshopT = 0; eBudget -= HERO_COST; }
@@ -363,9 +407,9 @@ function update(dt) {
   for (const b of barracks) if (b.alive) {
     b.spawnT -= dt;
     if (b.spawnT > 0) continue;
+    if (b.blocked) { b.spawnT += b.interval; b.broke = false; oozeBack(b); continue; } // oozing back needs no free vat tile
     if (tileTaken({ side: b.side }, b.x, b.y)) { b.spawnT = 0; continue; } // one unit per tile: wait until the vat tile is clear
-    if (b.blocked) { b.spawnT += b.interval; b.broke = false; oozeBack(b); }
-    else if (paySlime(b.side)) { b.spawnT += b.interval; b.broke = false; spawn(b); spawnedN[b.side]++; }
+    if (paySlime(b.side)) { b.spawnT += b.interval; b.broke = false; spawn(b); spawnedN[b.side]++; }
     else { b.spawnT = 0; b.broke = true; } // waits, ready to go the moment the side can pay
   }
   updateHouses(dt);
@@ -377,7 +421,7 @@ function update(dt) {
   for (const b of barracks) if (b.alive && b.hp <= 0) { b.alive = false; b.hp = 0; }
   removeDeadHouses();
   mergeUnits();
-  mergeHeroes();
+  resolveMerges();
   units = units.filter(u => u.hp > 0);
   updateTerritory(dt);
   pickupDrops();

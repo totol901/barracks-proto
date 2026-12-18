@@ -262,8 +262,7 @@ function enemyBuyHero() {
   if (!h) return null;
   egold -= HERO_COST; eBought++; pool[ENEMY][c]--;
   setHeroAuto(h);
-  mergeBench(ENEMY);
-  mergeHeroes();
+  resolveMerges();
   return h;
 }
 // a slime costs slimeCost gold from its side's purse (the enemy pays from egold)

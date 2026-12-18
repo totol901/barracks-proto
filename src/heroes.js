@@ -44,8 +44,9 @@ function freeTileNear(b) {
 
 // the shop only offers deck characters with copies left in this run's pool
 function rollShop() {
-  const d = save.deck.filter(c => (pool[PLAYER][c] || 0) > 0); shop = [];
-  for (let i = 0; i < SHOP_SIZE; i++) shop.push(d.length ? d[Math.floor(Math.random() * d.length)] : null);
+  // drawn without replacement: a slot takes one of the copies left, so one copy fills at most one slot
+  const left = {}; for (const c of save.deck) left[c] = pool[PLAYER][c] || 0; shop = [];
+  for (let i = 0; i < SHOP_SIZE; i++) { const d = save.deck.filter(c => left[c] > 0); const c = d.length ? d[Math.floor(Math.random() * d.length)] : null; if (c) left[c]--; shop.push(c); }
 }
 
 // ---------------- v0.13: commander level, hero bench, card pool ----------------
@@ -112,6 +113,7 @@ function buyXp() {
 }
 // three of the same character and star merge across bench and field (field merges with no bench hero need adjacency, see mergeHeroes)
 function mergeBench(side) {
+  let merged = false;
   for (let again = true; again;) {
     again = false;
     const groups = new Map();
@@ -122,9 +124,10 @@ function mergeBench(side) {
       const gone = g.filter(h => h !== keep).sort((a, b) => heroBench[side].includes(b) - heroBench[side].includes(a)).slice(0, 2);
       for (const h of gone) { const i = heroBench[side].indexOf(h); if (i >= 0) { heroBench[side].splice(i, 1); h.hp = 0; } }
       starUp(keep, gone);
-      again = true; break;
+      again = merged = true; break;
     }
   }
+  return merged;
 }
 
 function buyHero(i) {
@@ -135,8 +138,7 @@ function buyHero(i) {
   if (!h) { notify('대기석이 가득 찼습니다'); return null; }
   gold -= HERO_COST; if (pool[PLAYER][c] !== undefined) pool[PLAYER][c]--;
   shop[i] = null;
-  mergeBench(PLAYER);
-  mergeHeroes();
+  resolveMerges();
   units = units.filter(u => u.hp > 0);
   return h;
 }
