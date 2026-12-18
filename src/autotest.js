@@ -640,3 +640,33 @@ if (autotest) {
   runTier = 1; reset(); draw(); updateHud();
   document.title = 'AUTOTEST OK ' + out.join(' | ');
 }
+
+// v0.18.2 language scan: open index.html?lang=en#langscan. It walks every menu screen, the conquest map, a 60 s battle
+// (shop buys, level-up picks, house menu, stance, result) and collects every Hangul string that reaches the screen
+// (DOM text and titles, canvas fillText, floating texts, notices, all tooltips). The page title shows LANGSCAN OK (only the
+// 한국어 button is allowed) or LANGSCAN LEFT n :: the strings. It plays on the real save of this browser, so use a fresh profile.
+if (location.hash === '#langscan') {
+  window.__hits=new Set();const HG=/[\uAC00-\uD7A3]/;const note=(w,s)=>{if(typeof s==='string'&&HG.test(s))__hits.add(w+': '+s.replace(/\s+/g,' ').slice(0,90));};
+  const ft=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(t,...a){note('canvas',String(t));return ft.call(this,t,...a);};
+  const _n=notify;notify=function(t,u){note('notify',t);return _n(t,u);};
+  window.addEventListener('error',e=>__hits.add('ERROR '+e.message+' @'+e.lineno));
+  setTimeout(()=>{
+   const domScan=w=>{const tw=document.createTreeWalker(document.body,NodeFilter.SHOW_ELEMENT);let n;while(n=tw.nextNode()){if(n.tagName==='TEMPLATE'||n.closest('template'))continue;for(const c of n.childNodes)if(c.nodeType===3)note(w+' dom',c.textContent);if(n.title)note(w+' title',n.title);}};
+   save.owned={};for(const c of CHAR_KEYS)save.owned[c]={lvl:3,bt:2};save.crystals=999;save.map.intro=true;
+   for(const scr of['menu','tiers','intro','collection','deck','upgrades','map','ending']){if(scr==='map'){metaAction('map');}else showMeta(scr);domScan(scr);for(let r=0;r<REGIONS.length;r++){mapSel=r;if(scr==='map'){renderMeta();domScan('map'+r);}}}
+   metaAction('reset');domScan('reset1');confirmReset=false;
+   startRun(0,2);
+   for(let t=0;t<30*60;t++){if(gold>=HERO_COST+2){const i=shop.findIndex(Boolean);if(i>=0)buyHero(i);else reroll();}update(1/30);
+     for(const e of effects)note('fx',e.text||e.label||e.lvText);
+     if(t%30===0){draw();updateHud();domScan('battle');for(const u of units)note('tip',u.isHero?heroTip(u):slimeTip(u));for(const b of barracks)note('tip',vatTip(b));for(const h of houses){note('tip',houseTip(h));}for(const d of drops)note('tip',dropTip(d));for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++)note('tip',tileTip(x,y));for(const s of shop)if(s)note('tip',cardTip(s));}
+     if(lvQueue.length&&!lvPick){openNextPick();domScan('lvpick');tickPick();domScan('lvpick');choosePick(0);}
+   }
+   const hs=units.filter(u=>u.isHero&&u.side===PLAYER);if(hs[0]){selectHero(hs[0]);hs[0].mode='hold';draw();updateHud();domScan('sel');paused=true;draw();}
+   const h=houses.find(o=>o.side===PLAYER&&o.hp>0);if(h){openHouseMenu(h);domScan('hm');feedHouse(h);for(const e of effects)note('fx',e.text);}
+   setStance();setStance();updateHud();domScan('stance');
+   for(const k of Object.keys(UPGRADES))note('upv',String(upgradeValue(k,1)));
+   gameOver='lose';draw();endRun(false);showMeta('result');domScan('result');
+   retreatEl.click();
+   __hits.delete('menu dom: 한국어');document.title=(__hits.size?'LANGSCAN LEFT '+__hits.size+' :: ':'LANGSCAN OK')+[...__hits].join(' || ');
+  },300);
+}
