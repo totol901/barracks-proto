@@ -3,8 +3,7 @@
 //  1) 솥 슬롯: every vat spawn spins a 3x3 board of ingredients; lines mutate the slime (traits + one small stat roll).
 //     솥에 넣기: melt one of your houses (and its fields) into the nearest vat to weight its next SLOT_FEED_SPINS spins.
 //  2) 영웅 쓸어버리기: enemy slimes come twice as often at half HP; hero basic attacks hit an area.
-//  3) 레벨업: heroes gain XP from kills; v0.27: every level-up rolls a small stat card at once (slot spin over the head),
-//     every LV_BIG_EVERY levels queue a big-card pick (v0.26: badge on the shop bar, no pause);
+//  3) 레벨업 3택1: heroes gain XP from kills and queue a level-up (v0.26: badge on the shop bar, no pause);
 //     opening one rolls 3 cards and shows a compact picker above the shop while the battle keeps running.
 // Everything is gated by v17 (the self-test's old checks run with it off, so their random sequence is unchanged).
 // Classic script: shares the global scope with the other src/ files; index.html loads them in order.
@@ -232,17 +231,13 @@ const CARDS = {
   move:     { name: L('이동 속도 +25%', 'Move speed +25%'), rare: false },
   killgold: { name: L('처치 골드 +1', 'Kill gold +1'), rare: false },
   cd:       { name: L('스킬 쿨다운 -30%', 'Skill cooldown -30%'), rare: false },
-  leech:    { name: L('흡혈: 준 피해의 10% 회복', 'Lifesteal: heal 10% of damage dealt'), rare: false, big: true },
-  feedheal: { name: L('솥 잔치: 솥에 넣기 때 이 영웅과 둘레 영웅 HP 40% 회복', 'Cauldron Feast: Melt it down heals this hero and nearby heroes 40% HP'), rare: false, big: true },
-  raise:    { name: L('처치한 슬라임 20% 확률로 내 편 부활', 'Slain slimes have a 20% chance to rise on your side'), rare: true, big: true },
-  boom:     { name: L('처치 폭발: 쓰러진 적 둘레에 피해 50%', 'Kill blast: 50% damage around fallen foes'), rare: true, big: true },
-  range:    { name: L('사거리 +1', 'Range +1'), rare: true, big: true },
+  leech:    { name: L('흡혈: 준 피해의 10% 회복', 'Lifesteal: heal 10% of damage dealt'), rare: false },
+  feedheal: { name: L('솥 잔치: 솥에 넣기 때 이 영웅과 둘레 영웅 HP 40% 회복', 'Cauldron Feast: Melt it down heals this hero and nearby heroes 40% HP'), rare: false },
+  raise:    { name: L('처치한 슬라임 20% 확률로 내 편 부활', 'Slain slimes have a 20% chance to rise on your side'), rare: true },
+  boom:     { name: L('처치 폭발: 쓰러진 적 둘레에 피해 50%', 'Kill blast: 50% damage around fallen foes'), rare: true },
+  range:    { name: L('사거리 +1', 'Range +1'), rare: true },
 };
 const CARD_KEYS = Object.keys(CARDS);
-// v0.27: small cards (plain stat bumps) are rolled and applied on every level-up; big cards (rare, new effects) are picked every LV_BIG_EVERY levels
-const SMALL_KEYS = CARD_KEYS.filter(k => !CARDS[k].big), BIG_KEYS = CARD_KEYS.filter(k => CARDS[k].big);
-const LV_BIG_EVERY = 5;           // levels 5, 10, 15...: the 3-card row with big cards
-const LV_SPIN = 0.6;              // seconds the small-card slot spins over the hero's head
 const cardN = (h, k) => h.cards ? h.cards.reduce((n, c) => n + (c === k), 0) : 0;
 const cardMul = (h, k, per) => 1 + per * cardN(h, k);
 
@@ -263,19 +258,14 @@ function heroKill(h, t) {
   while (h.xp >= xpNeed(h.rlv)) {
     h.xp -= xpNeed(h.rlv); h.rlv++;
     effects.push({ heroMerge: true, x: h.x, y: h.y, star: 0, t: 0.9, max: 0.9, lvText: L('레벨 ', 'Level ') + h.rlv });
-    if (h.rlv % LV_BIG_EVERY === 0) { if (h.side === PLAYER) lvQueue.push({ h }); else takeCard(h, drawCards()[0]); }
-    else { // small card: a quick slot spin over the head, applied at once
-      const k = SMALL_KEYS[Math.floor(Math.random() * SMALL_KEYS.length)];
-      takeCard(h, k);
-      if (h.side === PLAYER) effects.push({ text: CARDS[k].name, spin: SMALL_KEYS, x: h.x, y: h.y, t: LV_SPIN + 1.2, max: LV_SPIN + 1.2, color: '#ffe680', small: true, rise: 1.0 });
-    }
+    if (h.side === PLAYER) lvQueue.push({ h }); else takeCard(h, drawCards()[0]);
   }
 }
 function drawCards() {
   const opts = [];
   while (opts.length < 3) {
-    const k = BIG_KEYS[Math.floor(Math.random() * BIG_KEYS.length)];
-    if (opts.includes(k) || (CARDS[k].rare && Math.random() < 0.4)) continue;
+    const k = CARD_KEYS[Math.floor(Math.random() * CARD_KEYS.length)];
+    if (opts.includes(k) || (CARDS[k].rare && Math.random() < 0.6)) continue;
     opts.push(k);
   }
   return opts;
@@ -290,6 +280,7 @@ function takeCard(h, k) {
 const lvEl = document.createElement('div');
 lvEl.id = 'lvpick';
 document.body.appendChild(lvEl);
+const LV_PICK_TIME = 3; // v0.27.1: seconds a shown row waits before it picks at random (paused game: the timer waits too)
 const LV_KEYS = ['Z', 'X', 'C']; // 1-5 buy shop cards, Q is the skill
 const lvPending = () => { lvQueue = lvQueue.filter(q => q.h.hp > 0); return lvQueue.length + (lvPick ? 1 : 0); };
 function openNextPick() {
@@ -297,9 +288,10 @@ function openNextPick() {
   if (lvPick || !lvQueue.length || gameOver) return;
   lvPick = lvQueue.shift();
   if (!lvPick.opts) lvPick.opts = drawCards(); // the 3 cards are rolled when the level-up is shown
+  lvPick.left = LV_PICK_TIME;
   const h = lvPick.h, c = CHARS[h.char];
-  lvEl.innerHTML = '<div class="lvh"><b style="color:' + c.color + '">' + c.name + '</b> ' + L('레벨 ', 'level ') + h.rlv + L(' \u00b7 큰 카드 고르기', ' \u00b7 pick a big card') + ' <span class="lvm"></span></div><div class="lvc">' +
-    lvPick.opts.map((k, i) => '<div class="lvcard' + (CARDS[k].rare ? ' rare' : '') + '" data-i="' + i + '"><span class="n">' + LV_KEYS[i] + '</span>' + CARDS[k].name + (CARDS[k].rare ? L('<span class="r">희귀</span>', '<span class="r">Rare</span>') : '') + '</div>').join('') + '</div>';
+  lvEl.innerHTML = '<div class="lvh"><b style="color:' + c.color + '">' + c.name + '</b> ' + L('레벨 ', 'level ') + h.rlv + ' <span class="lvm"></span></div><div class="lvc">' +
+    lvPick.opts.map((k, i) => '<div class="lvcard' + (CARDS[k].rare ? ' rare' : '') + '" data-i="' + i + '"><span class="n">' + LV_KEYS[i] + '</span>' + CARDS[k].name + (CARDS[k].rare ? L('<span class="r">희귀</span>', '<span class="r">Rare</span>') : '') + '</div>').join('') + '</div><div class="lvbar"><i></i></div>';
   lvEl.style.display = 'block';
   placeLvPick();
 }
@@ -323,14 +315,16 @@ function autoPickAll() {
   for (const q of lvQueue) if (q.h.hp > 0) { const o = q.opts || drawCards(); takeCard(q.h, o[Math.floor(Math.random() * o.length)]); }
   lvQueue = [];
 }
-// once per frame (real time): show the next pending level-up, drop a dead hero's, battle end, "+N more"
-function tickPick() {
+// once per frame (real time): the 3 s countdown, show the next pending level-up, drop a dead hero's, battle end, "+N more"
+function tickPick(dt) {
   if (gameOver || metaScreen) { if (lvPick || lvQueue.length) autoPickAll(); return; }
   if (lvPick && lvPick.h.hp <= 0) { lvPick = null; lvEl.style.display = 'none'; }
   if (!lvPick) openNextPick();
   if (!lvPick) return;
   const n = lvPending() - 1, m = lvEl.querySelector('.lvm'), t = n > 0 ? L('+' + n + '개 더', '+' + n + ' more') : '';
   if (m && m.textContent !== t) m.textContent = t;
+  if (dt && !paused && speed > 0 && (lvPick.left -= dt) <= 0) { choosePick(Math.floor(Math.random() * 3)); if (!lvPick) return; } // time's up: a random card, next row starts fresh
+  const bar = lvEl.querySelector('.lvbar i'); if (bar) bar.style.width = Math.max(0, lvPick.left / LV_PICK_TIME * 100) + '%';
   placeLvPick();
 }
 lvEl.addEventListener('mousedown', e => { const c = e.target.closest('.lvcard'); if (c) { e.preventDefault(); choosePick(+c.dataset.i); } });
