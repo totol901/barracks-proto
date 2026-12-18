@@ -363,48 +363,48 @@ if (autotest) {
   const lotsOk = lh.length >= 3 && lh.every(h => onLattice(PLAYER, h.x, h.y)) && lhGaps.every(g => g >= HOUSE_SPACING) && Math.min(...lhGaps) === HOUSE_SPACING && lotNoTill && !lotFieldsTilled;
   units = []; setStance('off');
   out.push('houseLots built=' + lh.length + '@' + lotT.toFixed(1) + 's lots=' + lots0.length + ' fields=' + fieldN[PLAYER] + ' gaps=' + lhGaps.join(',') +
-           ' noTillLots=' + (lotNoTill && !lotFieldsTilled) + ' due(' + HOUSE_FIELD_RATIO + '/house)=' + houseDue(PLAYER) + ' ok=' + lotsOk);
-  // ==================== farming and building (개척) ====================
+           ' noTillLots=' + (lotNoTill && !lotFieldsTilled) + ' due=' + houseDue(PLAYER) + ' ok=' + lotsOk);
+  // ==================== farming and building (개척), v0.14: workers only build houses, fields sprout around houses ====================
   runTier = 1; reset(); for (const b of barracks) b.spawnT = 999;
   enemyHeroT = -9999; // no enemy heroes wandering into the checks
   own(PLAYER, 4, 4, 9, 9);
-  // 1) no workers (self-test 'off'): a held slime on its own plain land does nothing
-  const w1 = tslime(PLAYER, 5, 5, 2);
+  // 1) no workers (self-test 'off'): a held slime on its own plain land (not a lot) does nothing
+  const w1 = tslime(PLAYER, 6, 5, 2);
   steps(4);
-  const offOk = stance === 'off' && tileKind[5 * COLS + 5] === PLAIN && tillP[5 * COLS + 5] === 0 && w1.hp === 6 && w1.power === 2;
-  // 2) everyone works ('all', so the check does not depend on which ids are workers): it tills its tile into a field in TILL_TIME s, paying TILL_TIME x TILL_HP_PER_SEC HP; power follows HP down
-  setStance('all'); const tillHp0 = w1.hp;
-  let tillT = 0; while (tileKind[5 * COLS + 5] !== FIELD && tillT < 10) { update(0.1); tillT += 0.1; }
-  const tillOk = tileKind[5 * COLS + 5] === FIELD && Math.abs(tillHp0 - w1.hp - TILL_TIME * TILL_HP_PER_SEC) < 0.11 && w1.power < 2 && slimeRadius(w1.hp) < slimeRadius(tillHp0);
-  const tillTxt = 'till=' + tillOk + '@' + tillT.toFixed(1) + 's hp=' + tillHp0 + '->' + fmt(w1.hp) + ' power=2->' + fmt(w1.power) + ' radius=' + fmt(slimeRadius(tillHp0)) + '->' + fmt(slimeRadius(w1.hp)) + ' fields=' + fieldN[PLAYER];
-  // the held slime stays put on its field (nothing left to do there); toggling back to 전투 stops work at once
-  const w2 = tslime(PLAYER, 7, 5, 1); update(0.3); const w2Working = w2.work === 'till';
-  setStance('off'); const p7 = tillP[5 * COLS + 7]; steps(1);
-  const stanceStop = w2.work === null && tillP[5 * COLS + 7] === p7 && Math.abs(w2.hp - (3 - (INSTANT_WORK ? TILL_TIME : 0.3) * TILL_HP_PER_SEC)) < (INSTANT_WORK ? 0.3 : 1e-6); // instant: it then rests on its new field and heals a little
-  tileKind[5 * COLS + 7] = PLAIN; countTerritory(); // instant work finished that field at once; the checks below expect it plain as before
-  setStance('all');
-  // 3) field income: 5 fields = +1 gold per GOLD_INTERVAL on top of land; gold floats off a field
-  clearUnits();
-  for (const [x, y] of [[4, 4], [5, 4], [6, 4], [4, 5]]) { tileKind[y * COLS + x] = FIELD; fieldAt[y * COLS + x] = time; }
+  const offOk = stance === 'off' && tileKind[5 * COLS + 6] === PLAIN && w1.hp === 6 && w1.power === 2;
+  // 2) everyone works ('all'): nobody tills any more, the held slime's plain tile stays plain
+  setStance('all'); steps(TILL_TIME + 1);
+  const noTill = tileKind[5 * COLS + 6] === PLAIN && fieldN[PLAYER] === 0 && w1.work !== 'till';
+  clearUnits(); setStance('off');
+  // 3) a standing house sprouts one field every FIELD_SPROUT_SECS on its free own neighbours (never on lots); destroyed, it stops
+  const sh = makeHouse(PLAYER, 7, 7); sh.spawnT = 999;
+  steps(FIELD_SPROUT_SECS - 0.5); const sprout0 = fieldN[PLAYER];
+  steps(1); const sprout1 = fieldN[PLAYER], popFx = effects.some(e => e.text === '밭!');
+  steps(FIELD_SPROUT_SECS * 8); const sprout8 = fieldN[PLAYER];
+  let spOk = true; for (let i = 0; i < owner.length; i++) if (tileKind[i] === FIELD) { const x = i % COLS, y = (i / COLS) | 0; if (cheb(x, y, 7, 7) !== 1 || onLattice(PLAYER, x, y)) spOk = false; }
+  tileKind[6 * COLS + 6] = PLAIN; countTerritory(); sh.hp = 0; steps(FIELD_SPROUT_SECS * 2);
+  const stopOk = fieldN[PLAYER] === 7 && !houses.length && tileKind[6 * COLS + 6] === PLAIN;
+  const tillTxt = 'noTill=' + noTill + ' sprout=' + sprout0 + '->' + sprout1 + '->' + sprout8 + ' pop=' + popFx + ' onNeighboursNotLots=' + spOk + ' stopsWhenDestroyed=' + stopOk;
+  for (let i = 0; i < owner.length; i++) tileKind[i] = PLAIN; countTerritory(); clearUnits(); setStance('all');
+  // 4) field income: 5 fields = +1 gold per GOLD_INTERVAL on top of land; gold floats off a field
+  for (const [x, y] of [[4, 4], [5, 4], [6, 4], [4, 5], [5, 5]]) { tileKind[y * COLS + x] = FIELD; fieldAt[y * COLS + x] = time; }
   countTerritory();
-  let coinFx = false; // seen at any gold tick in the 10 s (instant work shifted the clock, so the last tick's coin may have faded by the end)
+  let coinFx = false; // seen at any gold tick in the 10 s
   const fp = incomeParts(PLAYER), fg = (() => { const g = gold; for (let k = 0; k < 100; k++) { update(0.1); if (effects.some(e => e.text === '+' + fp.field && e.color === '#ffd24a')) coinFx = true; } return gold - g; })();
   const incomeTxt = 'fieldIncome fields=' + fieldN[PLAYER] + ' parts=' + fp.base + '/' + fp.land + '/' + fp.field + '/' + fp.house + ' gold10s=' + fg + ' coinFx=' + coinFx;
-  // 4) a marching slime in 개척 walks to nearby work by itself
-  const kinds0 = tileKind.slice();
+  // 5) a marching worker walks to a nearby house lot by itself (the first house is due, so even a small one builds)
   const wm = tslime(PLAYER, 8, 8, 1); wm.mode = 'march'; wm.order = null; steps(0.2);
-  const seekOk = wm.work === 'till' || !!wm.moving;
-  tileKind.set(kinds0); countTerritory(); // instant work: whatever it tilled is undone so the house checks see the same land as before
-  clearUnits(); for (let i = 0; i < tillP.length; i++) tillP[i] = 0;
-  // 5) house: a power 5 slime on own plain land next to a field builds one, paying HOUSE_POWER_COST power; the house adds gold and spawns
-  const hb = tslime(PLAYER, 7, 5, 5); // with a field right next to it
+  const seekOk = wm.work === 'house' || !!wm.moving;
+  clearUnits(); houses = []; for (let i = 0; i < buildP.length; i++) buildP[i] = 0; countTerritory();
+  // 6) house: a power 5 slime on an own lot builds one (no field needed), paying HOUSE_POWER_COST power; the house adds gold and spawns
+  const hb = tslime(PLAYER, 7, 5, 5);
   tileKind[6 * COLS + 6] = FIELD; countTerritory();
   const hInc0 = incomeOf(PLAYER);
   let hT = 0; while (!houseAt(7, 5) && hT < 8) { update(0.1); hT += 0.1; }
-  const house = houseAt(7, 5);
+  const house = houseAt(7, 5); if (house) house.sproutT = 999; // keep the field count fixed for the checks below
   const hbPow = hb.power;
   const houseOk = !!house && Math.abs(hbPow - (5 - HOUSE_POWER_COST)) < 0.04 && Math.abs(hb.hp - (15 - HOUSE_POWER_COST * HP_PER_POWER)) < 0.11 && incomeOf(PLAYER) === hInc0 + HOUSE_GOLD;
-  const nearOk = !canBuild(PLAYER, 8, 6) && !canBuild(PLAYER, 7, 9); // too close to the house / no field next to it
+  const nearOk = !canBuild(PLAYER, 8, 6) && canBuild(PLAYER, 7, 9); // off the lattice / any free lot, no field needed
   hb.hp = 0; units = units.filter(u => u.hp > 0); setStance('off'); // stop new slimes from working so the spawn is easy to see
   house.spawnT = 0.05; steps(0.1);
   const hSpawn = units.find(u => u.house === house.id);
@@ -415,11 +415,11 @@ if (autotest) {
   mouseTile = { x: 5, y: 5, px: P(5, 5)[0], py: P(5, 5)[1] }; const ftip = hoverTarget(mouseTile.px, mouseTile.py);
   mouseTile = { x: 7, y: 5, px: P(7, 5)[0], py: P(7, 5)[1] }; const htip = hoverTarget(mouseTile.px, mouseTile.py);
   clearUnits(); draw(); updateHud(); mouseTile = null;
-  const tipOk = ftip.includes('밭') && htip.includes('집') && document.getElementById('incb').textContent.includes('집 0.5');
-  // 6) trampling: an enemy slime stepping on a player field turns it back to plain land and takes it
+  const tipOk = ftip.includes('밭') && htip.includes('집') && htip.includes('돋아') && document.getElementById('incb').textContent.includes('집 0.5');
+  // 7) trampling: an enemy slime stepping on a player field turns it back to plain land and takes it
   const tr = tslime(ENEMY, 4, 4, 1); tr.hp = 999; update(0.1);
   const trampleOk = tileKind[4 * COLS + 4] === PLAIN && ownerAt(4, 4) === ENEMY && fieldN[PLAYER] === 6 - 1;
-  // 7) house destroyed: an enemy slime next to it attacks it down; its gold goes, the tile can be taken again
+  // 8) house destroyed: an enemy slime next to it attacks it down; its gold goes, the tile can be taken again
   tr.order = { x: 8, y: 6 }; tr.power = 30;
   house.spawnT = 999; // no fresh defenders popping out
   let dT = 0; while (houses.length && dT < 20) { update(0.1); dT += 0.1; }
@@ -428,29 +428,25 @@ if (autotest) {
   const retaken = ownerAt(7, 5) === ENEMY;
   const destroyTxt = 'trample=' + trampleOk + ' houseDestroyed=' + destroyOk + '@' + dT.toFixed(1) + 's retaken=' + retaken;
   clearUnits();
-  // 8) overwork: a power 1 slime (3 HP) keeps tilling until it collapses; its work stays on the tile for the next one
+  // 9) overwork: a 2 HP worker builds the due first house until it collapses; the work stays on the lot and the next one finishes it
   setStance('all');
-  own(PLAYER, 12, 0, 14, 0); for (const x of [12, 13, 14]) tileKind[x] = PLAIN;
-  const ow = tslime(PLAYER, 12, 0, 1); ow.order = null; ow.mode = 'march';
-  const tilled0 = fieldN[PLAYER];
+  own(PLAYER, 11, 1, 13, 3); for (let y = 1; y <= 3; y++) for (let x = 11; x <= 13; x++) { tileKind[y * COLS + x] = PLAIN; buildP[y * COLS + x] = 0; }
+  const ow = tslime(PLAYER, 12, 2, 1); ow.hp = 2; ow.order = null; ow.mode = 'march';
   let owT = 0; while (ow.hp > 0 && owT < 20) { update(0.1); owT += 0.1; }
-  const leftover = [12, 13, 14].reduce((n, x) => n + tillP[x], 0);
-  const owOk = ow.hp <= 0 && !!ow.overworked && !units.includes(ow);
-  const owTxt = 'overwork died=' + (ow.hp <= 0) + '@' + owT.toFixed(1) + 's fields+' + (fieldN[PLAYER] - tilled0) + ' leftover=' + fmt(leftover) + 's ok=' + owOk;
-  // a worker that dies mid-field leaves its progress: a 2.5 HP slime pays out after 2.5 / TILL_HP_PER_SEC s of a field
-  own(PLAYER, 16, 0, 16, 0); tileKind[16] = PLAIN; tillP[16] = 0;
-  const half = tslime(PLAYER, 16, 0, 1); half.hp = TILL_TIME * TILL_HP_PER_SEC * 0.5; steps(TILL_TIME * 0.5 + 0.3);
-  const kept = half.hp <= 0 && tillP[16] > TILL_TIME * 0.4 && tillP[16] < TILL_TIME;
-  const fin = tslime(PLAYER, 16, 0, 1); steps(TILL_TIME * 0.5 + 0.3);
-  const finished = tileKind[16] === FIELD;
-  // 9) enemy AI farms when no player unit is near (its workers: WORK_SHARE.auto of the slimes), and stops when one comes next to it
+  let lot = -1; for (let i = 0; i < buildP.length; i++) if (buildP[i] > 0) lot = i;
+  const leftover = lot >= 0 ? buildP[lot] : 0;
+  const owOk = ow.hp <= 0 && !!ow.overworked && !units.includes(ow) && !houses.length;
+  const owTxt = 'overwork died=' + (ow.hp <= 0) + '@' + owT.toFixed(1) + 's leftover=' + fmt(leftover) + 's ok=' + owOk;
+  const kept = leftover > 0 && leftover < HOUSE_BUILD_TIME;
+  if (lot >= 0) tslime(PLAYER, lot % COLS, (lot / COLS) | 0, 1); steps(0.5);
+  const finished = houses.some(h => h.side === PLAYER);
+  // 10) enemy AI builds when no player unit is near (its workers: WORK_SHARE.auto of the slimes), fields sprout, and it stops when one comes next to it
   clearUnits();
-  own(ENEMY, 16, 10, 19, 12); for (let y = 10; y <= 12; y++) for (let x = 16; x <= 19; x++) { tileKind[y * COLS + x] = PLAIN; tillP[y * COLS + x] = 0; }
+  own(ENEMY, 16, 10, 19, 12); for (let y = 10; y <= 12; y++) for (let x = 16; x <= 19; x++) { tileKind[y * COLS + x] = PLAIN; buildP[y * COLS + x] = 0; }
   while (!isWorkerId(nextId, WORK_SHARE[ENEMY_STANCE])) nextId++;
   const ew = tslime(ENEMY, 17, 11, 4); ew.mode = 'march'; ew.order = null;
-  const ef0 = fieldN[ENEMY]; steps(TILL_TIME + 0.5);
-  const enemyFarms = fieldN[ENEMY] > ef0;
-  steps(HOUSE_BUILD_TIME + 3); const enemyHouse = houses.some(h => h.side === ENEMY);
+  const ef0 = fieldN[ENEMY]; steps(HOUSE_BUILD_TIME + FIELD_SPROUT_SECS + 3);
+  const enemyHouse = houses.some(h => h.side === ENEMY), enemyFarms = fieldN[ENEMY] > ef0;
   // a player unit two tiles off does not stop the work (only a fight right next to it does)
   if (ew.hp <= 0) { ew.hp = 3; ew.overworked = false; units.push(ew); } // instant work may have spent it all; the check is about who stops working
   const far = tslime(PLAYER, Math.max(0, ew.x - 1 - WORK_SAFE_RADIUS), ew.y, 1); far.hp = 999; far.atkCd = 999;
@@ -460,17 +456,17 @@ if (autotest) {
   const enemyStops = !wantsWork(ew);
   const enemyTxt = 'enemyAI farms=' + enemyFarms + ' house=' + enemyHouse + ' notStoppedAt' + (WORK_SAFE_RADIUS + 1) + '=' + keepsWorking + ' stopsNextToPlayer=' + enemyStops;
   clearUnits(); draw(); updateHud();
-  out.push('farm stanceOff=' + offOk + ' ' + tillTxt + ' working=' + w2Working + ' stanceStop=' + stanceStop + ' seek=' + seekOk);
+  out.push('farm stanceOff=' + offOk + ' ' + tillTxt + ' seek=' + seekOk);
   out.push(incomeTxt + ' tips=' + tipOk);
   out.push(houseTxt + ' | ' + destroyTxt);
   out.push(owTxt + ' progressKept=' + kept + ' nextFinishes=' + finished + ' | ' + enemyTxt);
   // idle spot: a slime waiting on its vat looks WORK_IDLE_SEEK_RADIUS tiles out, a marching one only WORK_SEEK_RADIUS
   runTier = 1; reset(); for (const b of barracks) b.spawnT = 999; enemyHeroT = -9999; setStance('all');
   for (const [x, y] of [[0, 2], [1, 2], [2, 2], [0, 3], [2, 3], [0, 4], [1, 4], [2, 4]]) tileKind[y * COLS + x] = FIELD; // vat ground already farmed
-  own(PLAYER, 4, 3, 4, 3); // (5, 3) would be a house lot, which nobody tills
+  own(PLAYER, 5, 3, 5, 3); // (5, 3) is a house lot: the first house is due, so even a small worker goes for it
   const iv = tslime(PLAYER, 1, 3, 1); iv.mode = 'march'; iv.order = null; iv.home = 0;
   const ivFind = findWork(iv); iv.x = 6; iv.y = 7; const mvFind = findWork(iv); iv.x = 1; iv.y = 3;
-  const idleOk = !!ivFind && ivFind.x === 4 && ivFind.y === 3 && !mvFind;
+  const idleOk = !!ivFind && ivFind.x === 5 && ivFind.y === 3 && !mvFind;
   // the real game starts in 개척 with the hint up (the self-test itself starts its old checks in 전투)
   startStance = DEFAULT_STANCE; reset(); const realStart = stance + '/' + (hintT > 0); draw(); updateHud();
   const btnHint = document.getElementById('stance').className;
@@ -495,7 +491,9 @@ if (autotest) {
   out.push('auto90s fields=' + fieldN[PLAYER] + ' houses=' + houses.filter(h => h.side === PLAYER).length + ' land=' + terr[PLAYER] +
            ' income=' + fmt(incomeOf(PLAYER) / GOLD_INTERVAL) + '/s slimes=' + units.filter(u => u.side === PLAYER).length + ' gold=' + gold);
   // 11) the same with a live enemy (no heroes bought; the self-test's save has the upgrades bought above): both sides run the same rule
-  runTier = 1; reset(); setStance(DEFAULT_STANCE); steps(90);
+  runTier = 1; reset(); setStance(DEFAULT_STANCE);
+  const firstH = [-1, -1]; for (let k = 0; k < 900; k++) { update(0.1); for (const sd of [PLAYER, ENEMY]) if (firstH[sd] < 0 && houses.some(h => h.side === sd)) firstH[sd] = Math.round(time); }
+  out.push('firstHouse P/E=' + firstH.join('/') + 's');
   out.push('auto90sVsAI fields P/E=' + fieldN[PLAYER] + '/' + fieldN[ENEMY] + ' houses P/E=' + houses.filter(h => h.side === PLAYER).length + '/' +
            houses.filter(h => h.side === ENEMY).length + ' vats P/E=' + barracks.filter(b => b.alive && b.side === PLAYER).length + '/' +
            barracks.filter(b => b.alive && b.side === ENEMY).length + ' land P/E=' + terr[PLAYER] + '/' + terr[ENEMY] + ' over=' + gameOver + ' gold=' + gold);
@@ -587,6 +585,16 @@ if (autotest) {
   out.push('econ120s noInput spawned P/E=' + spawnedN.join('/') + ' gold P/E=' + gold + '/' + egold + ' fields P/E=' + fieldN[PLAYER] + '/' + fieldN[ENEMY] +
            ' houses P/E=' + houses.filter(h => h.side === PLAYER && h.hp > 0).length + '/' + houses.filter(h => h.side === ENEMY && h.hp > 0).length + ' vats P/E=' +
            barracks.filter(b => b.alive && b.side === PLAYER).length + '/' + barracks.filter(b => b.alive && b.side === ENEMY).length + ' over=' + gameOver + ' houseGaps=' + gapOf(PLAYER) + '|' + gapOf(ENEMY));
+  // 13b) a real no-input run (fresh save, real economy, enemy shop on, auto heroes): both sides build houses and fields sprout
+  {
+    const keep = [save, enemyShop, startHeroAuto, startCmdLevel, slimeCost, baseGold];
+    save = freshSave(); enemyShop = ENEMY_SHOP; startHeroAuto = HERO_AUTO_DEFAULT; startCmdLevel = 0; slimeCost = SLIME_COST; baseGold = BASE_GOLD;
+    runTier = 1; reset(); setStance(DEFAULT_STANCE); steps(60);
+    const hn = sd => houses.filter(h => h.side === sd && h.hp > 0).length;
+    out.push('real60s houses P/E=' + hn(PLAYER) + '/' + hn(ENEMY) + ' fields P/E=' + fieldN[PLAYER] + '/' + fieldN[ENEMY] + ' vats P/E=' +
+             barracks.filter(b => b.alive && b.side === PLAYER).length + '/' + barracks.filter(b => b.alive && b.side === ENEMY).length + ' over=' + gameOver + ' enemyOk=' + (hn(ENEMY) >= 3 && fieldN[ENEMY] > 0));
+    [save, enemyShop, startHeroAuto, startCmdLevel, slimeCost, baseGold] = keep;
+  }
   // 14) enemy shop: with gold to spare the enemy buys a hero (auto), at the vat the player is pressing; poor or without budget it does not
   enemyShop = true;
   {

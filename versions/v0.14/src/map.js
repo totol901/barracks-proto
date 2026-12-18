@@ -1,0 +1,355 @@
+'use strict';
+// Territory, fields, houses and house lots, workers, enemy shop buy, path fields and ranges.
+// Classic script: shares the global scope with the other src/ files; index.html loads them in order.
+
+// ---------------- territory (land grab) ----------------
+function forGround(b, r, fn) { for (let y = b.y - r; y <= b.y + r; y++) for (let x = b.x - r; x <= b.x + r; x++) if (inBounds(x, y)) fn(x, y); }
+const ownerAt = (x, y) => owner[y * COLS + x];
+function countTerritory() {
+  terr = [0, 0]; fieldN = [0, 0];
+  for (let i = 0; i < owner.length; i++) if (owner[i] >= 0) { terr[owner[i]]++; if (tileKind[i] === FIELD) fieldN[owner[i]]++; }
+}
+const territoryShare = s => terr[s] / (COLS * ROWS);
+// gold every GOLD_INTERVAL, by source: base, plain land (all owned tiles), fields, houses (village houses give more)
+function incomeParts(s) {
+  let house = 0;
+  for (const h of houses) if (h.side === s && h.hp > 0) house += HOUSE_GOLD + (inVillage(h) ? VILLAGE_GOLD : 0);
+  return { base: baseGold, land: Math.floor(terr[s] / TERRITORY_TILES_PER_GOLD), field: Math.floor(fieldN[s] / FIELDS_PER_GOLD), house };
+}
+const incomeOf = s => { const p = incomeParts(s); return p.base + p.land + p.field + p.house; };
+function groundShare(b) { let n = 0, m = 0; forGround(b, VAT_GROUND_RADIUS, (x, y) => { n++; if (ownerAt(x, y) === b.side) m++; }); return m / n; }
+// A standing house keeps its tile. Taking a field tramples it back to plain land; half-done work on the tile is lost.
+function captureTile(x, y, side) {
+  const i = y * COLS + x;
+  if (owner[i] === side) return false;
+  if (houses.some(h => h.hp > 0 && h.x === x && h.y === y && h.side !== side)) return false;
+  if (tileKind[i] === FIELD) {
+    tileKind[i] = PLAIN;
+    effects.push({ burst: true, x, y, t: 0.5, max: 0.5, color: '#8a6a3a', colors: ['#8a6a3a', '#6fae3f', '#5a4020'], n: 8 });
+    effects.push({ text: '짓밟힘', x, y, t: 0.8, max: 0.8, color: '#d9b77a', small: true });
+  }
+  tillP[i] = 0; buildP[i] = 0;
+  owner[i] = side; capAt[i] = time;
+  return true;
+}
+// Every living unit claims the tile it stands on (units only change tile when a step completes, so a walk paints
+// every tile it passes). A tile with both sides standing on it stays as it is.
+function updateTerritory(dt) {
+  const pres = new Uint8Array(COLS * ROWS); // bit 1 = player, bit 2 = enemy
+  for (const u of units) if (u.hp > 0) pres[u.y * COLS + u.x] |= 1 << u.side;
+  for (let i = 0; i < pres.length; i++) if (pres[i] === 1 || pres[i] === 2) captureTile(i % COLS, (i / COLS) | 0, pres[i] - 1);
+  // vats: enemy units on the ground with none of the vat's own side fill a capture bar; full = the vat changes sides
+  for (const b of barracks) {
+    if (!b.alive) { b.capT = 0; b.blocked = false; continue; }
+    let mine = 0, theirs = 0;
+    for (const u of units) if (u.hp > 0 && cheb(u.x, u.y, b.x, b.y) <= VAT_GROUND_RADIUS) { if (u.side === b.side) mine++; else theirs++; }
+    if (theirs && !mine) { b.capT += dt; b.capBy = 1 - b.side; } else b.capT = Math.max(0, b.capT - dt);
+    if (b.capT >= VAT_CAPTURE_TIME) flipVat(b, 1 - b.side);
+    b.blocked = groundShare(b) <= VAT_GROUND_NEEDED;
+  }
+  countTerritory();
+  for (const s of [PLAYER, ENEMY]) holdT[s] = TERRITORY_WIN && territoryShare(s) >= TERRITORY_WIN_SHARE ? holdT[s] + dt : 0;
+}
+// A vat that lost its ground spends each spawn on oozing back one ground tile (centre first) that no enemy stands on.
+function oozeBack(b) {
+  const cand = [];
+  forGround(b, VAT_GROUND_RADIUS, (x, y) => { if (ownerAt(x, y) !== b.side && !units.some(u => u.hp > 0 && u.side !== b.side && u.x === x && u.y === y)) cand.push([x, y]); });
+  cand.sort((p, q) => cheb(p[0], p[1], b.x, b.y) - cheb(q[0], q[1], b.x, b.y));
+  if (!cand.length) return false;
+  captureTile(cand[0][0], cand[0][1], b.side);
+  effects.push({ ring: true, x: cand[0][0], y: cand[0][1], side: b.side, t: 0.4 });
+  countTerritory();
+  return true;
+}
+function flipVat(b, side) {
+  const mine = side === PLAYER, frac = Math.max(0, b.hp) / b.maxHp;
+  b.side = side; b.capT = 0; b.capBy = -1;
+  b.maxHp = mine ? playerVatHp() : BARRACKS_HP; b.hp = Math.max(1, frac * b.maxHp);
+  b.interval = mine ? playerSpawnInterval() : tierSpawn(runTier); b.spawnT = b.interval;
+  b.power = mine ? playerSpawnPower() : SPAWN_POWER + tierEnemyPower(runTier);
+  b.flag = mine ? { x: b.x + (b.x < COLS / 2 ? 1 : -1), y: b.y } : null; // a captured vat rallies one tile toward the middle
+  forGround(b, VAT_GROUND_RADIUS, (x, y) => captureTile(x, y, side));
+  for (const u of units) if (u.home === b.id && u.mode === 'rally') u.mode = 'march';
+  effects.push({ burst: true, x: b.x, y: b.y, t: 0.7, max: 0.7, color: SIDE_COLOR[side], n: 14 });
+  effects.push({ text: mine ? '통 점령!' : '통 빼앗김', x: b.x, y: b.y, t: 1.6, max: 1.6, color: mine ? '#9cf' : '#f99' });
+  shake(0.3, mine ? 4 : 3);
+  if (!mine && !autotest) notify('내 통을 빼앗겼습니다!');
+}
+
+// ---------------- farming and building (개척) ----------------
+// A slime that wants to work tills its own plain tile into a field, or (big enough, next to a field) builds a house there.
+// Work is paid with the worker's HP, and its power follows its HP down, so a working blob visibly shrinks. A worker whose
+// HP runs out dies of overwork; the work done stays on the tile for the next one.
+const houseAt = (x, y) => houses.find(h => h.hp > 0 && h.x === x && h.y === y);
+function inVillage(h) {
+  let n = 0;
+  for (const o of houses) if (o !== h && o.hp > 0 && o.side === h.side && cheb(o.x, o.y, h.x, h.y) <= VILLAGE_RADIUS) n++;
+  return n >= VILLAGE_MIN;
+}
+const canTill = (side, x, y, lotOk) => { const i = y * COLS + x; return owner[i] === side && tileKind[i] === PLAIN && !barracksAt(x, y) && !houseAt(x, y) && (lotOk || houseCount(side) >= HOUSE_MAX || !houseLot(side, x, y)); };
+// house lot: own land on the side's lattice (same x and y parity as its first vat) that keeps HOUSE_SPACING from vats and houses
+const houseCount = side => houses.filter(h => h.side === side && h.hp > 0).length;
+const onLattice = (side, x, y) => { const v = barracks.find(b => b.startSide === side) || barracks.find(b => b.side === side); return !v || (((x - v.x) & 1) === 0 && ((y - v.y) & 1) === 0); };
+function houseLot(side, x, y) {
+  const i = y * COLS + x;
+  if (owner[i] !== side || !onLattice(side, x, y) || barracksAt(x, y) || houseAt(x, y)) return false;
+  return !barracks.some(b => cheb(b.x, b.y, x, y) < HOUSE_SPACING) && !houses.some(h => h.hp > 0 && cheb(h.x, h.y, x, y) < HOUSE_SPACING);
+}
+// v0.14: fields come from houses, so the side's first house is due at once (any worker builds it, paying HP); after that
+// big slimes build and small workers clump into one first
+const houseDue = side => houseCount(side) === 0;
+// a house goes on any own lot (plain land or a field)
+const canBuild = (side, x, y) => houseLot(side, x, y) && houseCount(side) < HOUSE_MAX;
+const HOUSE_HP_RATE = HOUSE_POWER_COST * HP_PER_POWER / HOUSE_BUILD_TIME; // HP per second while building
+// what slime u would do on (x, y): 'house', 'till' or null. A big slime builds when it can pay the rest; any worker carries on
+// a house already started, and when a house is due even a small one builds, paying HP until it drops (the work stays on the lot).
+function workKind(u, x, y) {
+  const i = y * COLS + x;
+  // v0.14: workers no longer till; fields sprout around standing houses (sproutField)
+  return canBuild(u.side, x, y) && ((u.power >= HOUSE_MIN_POWER && u.hp > (HOUSE_BUILD_TIME - buildP[i]) * HOUSE_HP_RATE + 0.01) || buildP[i] > 0 || houseDue(u.side)) ? 'house' : null;
+}
+// Same rule for both sides: the slime is one of its side's workers (WORK_SHARE of them, spread evenly by id) and no
+// enemy is right next to it. Heroes never work. Enemy slimes on hold (self-test dummies) do not work either.
+const isWorkerId = (id, share) => (id * 0.6180339887) % 1 < share;
+function wantsWork(u) {
+  if (u.isHero || u.hp <= 0 || (u.side === ENEMY && u.mode === 'hold')) return false;
+  if (!isWorkerId(u.id, WORK_SHARE[u.side === PLAYER ? stance : ENEMY_STANCE])) return false;
+  return !units.some(e => e.side !== u.side && e.hp > 0 && cheb(e.x, e.y, u.x, u.y) <= WORK_SAFE_RADIUS);
+}
+// nearest tile within WORK_SEEK_RADIUS this slime could work on (big slimes prefer a house spot)
+// a slime on its own vat, a house or its rally flag is idle: it looks for work further out
+function idleSpot(u) {
+  if (barracks.some(b => b.alive && b.side === u.side && b.x === u.x && b.y === u.y) || houseAt(u.x, u.y)) return true;
+  const b = barracks[u.home];
+  return !!(b && b.side === u.side && b.flag && b.flag.x === u.x && b.flag.y === u.y);
+}
+// own houses exactly HOUSE_SPACING away: a house spot next to them packs the village (one tile between houses)
+const packCount = (side, x, y) => houses.filter(h => h.hp > 0 && h.side === side && cheb(h.x, h.y, x, y) === HOUSE_SPACING).length;
+function findWork(u) {
+  let best = null, bd = Infinity;
+  const due = houseDue(u.side), R = idleSpot(u) ? WORK_IDLE_SEEK_RADIUS : WORK_SEEK_RADIUS;
+  for (let y = Math.max(0, u.y - R); y <= Math.min(ROWS - 1, u.y + R); y++)
+    for (let x = Math.max(0, u.x - R); x <= Math.min(COLS - 1, u.x + R); x++) {
+      const k = workKind(u, x, y);
+      if (!k) continue;
+      const d = cheb(x, y, u.x, u.y) + Math.hypot(x - u.x, y - u.y) * 0.01 - (k === 'house' ? (due ? HOUSE_DUE_BONUS : 2) + 1.5 * packCount(u.side, x, y) : 0);
+      if (d < bd) { bd = d; best = { x, y }; }
+    }
+  return best;
+}
+// Returns true when the slime spent this tick working or walking to work. Held slimes only work on their order tile.
+function doWork(u, dt) {
+  // too small for a house but a house spot is near: clump into a fellow worker first (they merge, then the blob builds)
+  if (u.mode !== 'hold' && u.work !== 'house') {
+    const p = clumpPartner(u);
+    if (p) {
+      u.work = null; u.clumping = true;
+      if (p.x !== u.x || p.y !== u.y) stepToward(u, p.x, p.y);
+      return true;
+    }
+  }
+  u.clumping = false;
+  const atPost = u.mode !== 'hold' || (u.order && u.x === u.order.x && u.y === u.order.y);
+  const k = atPost ? workKind(u, u.x, u.y) : null;
+  if (k) { workTile(u, k, dt); return true; }
+  u.work = null;
+  if (u.mode === 'hold') return false;
+  const t = findWork(u) || findExpand(u);
+  if (!t) return false;
+  stepToward(u, t.x, t.y);
+  return !!u.moving;
+}
+// The partner is the nearest fellow worker with a lower id (so two never walk toward each other) within CLUMP_RADIUS.
+const HOUSE_HP_NEED = () => HOUSE_MIN_POWER * HP_PER_POWER;
+function clumpPartner(u) {
+  if (u.hp >= HOUSE_HP_NEED() || houseCount(u.side) >= HOUSE_MAX || houseDue(u.side)) return null; // a due house is built by anyone
+  let spot = false;
+  for (let y = Math.max(0, u.y - CLUMP_RADIUS); y <= Math.min(ROWS - 1, u.y + CLUMP_RADIUS) && !spot; y++)
+    for (let x = Math.max(0, u.x - CLUMP_RADIUS); x <= Math.min(COLS - 1, u.x + CLUMP_RADIUS) && !spot; x++) if (canBuild(u.side, x, y)) spot = true;
+  if (!spot) return null;
+  let best = null, bd = Infinity, follower = false;
+  for (const p of units) {
+    if (p === u || p.isHero || p.hp <= 0 || p.side !== u.side) continue;
+    const d = cheb(p.x, p.y, u.x, u.y);
+    if (d > CLUMP_RADIUS || !wantsWork(p)) continue;
+    if (p.id > u.id) { if (p.hp < HOUSE_HP_NEED()) follower = true; continue; }
+    if (!p.moving && d < bd) { bd = d; best = p; }
+  }
+  // no one to walk to, but a small worker is coming to us: stay put as the anchor of the clump
+  return best || (follower ? u : null);
+}
+// nothing to work on: the nearest unowned tile touching own land (standing on it claims it, then it can be tilled)
+function findExpand(u) {
+  let best = null, bd = Infinity;
+  const R = WORK_EXPAND_RADIUS;
+  for (let y = Math.max(0, u.y - R); y <= Math.min(ROWS - 1, u.y + R); y++)
+    for (let x = Math.max(0, u.x - R); x <= Math.min(COLS - 1, u.x + R); x++) {
+      if (owner[y * COLS + x] !== -1 || barracksAt(x, y)) continue;
+      if (!DIRS.some(([dx, dy]) => inBounds(x + dx, y + dy) && owner[(y + dy) * COLS + x + dx] === u.side)) continue;
+      const d = cheb(x, y, u.x, u.y) + Math.hypot(x - u.x, y - u.y) * 0.01;
+      if (d < bd) { bd = d; best = { x, y }; }
+    }
+  return best;
+}
+// instant work (INSTANT_WORK): the worker pays what is left of the cost at once, or all its HP if that is less (the progress stays on the tile)
+function instantStep(u, done, total, rate) { return INSTANT_WORK ? Math.min(total - done, Math.max(0, u.hp) / rate) : null; }
+function workTile(u, k, dt) {
+  const i = u.y * COLS + u.x, x = u.x, y = u.y;
+  u.work = k;
+  if (k === 'till') {
+    const st = instantStep(u, tillP[i], TILL_TIME, TILL_HP_PER_SEC); if (st !== null) dt = st;
+    tillP[i] += dt; payWork(u, TILL_HP_PER_SEC * dt);
+    if (tillP[i] >= TILL_TIME - 1e-6) {
+      tillP[i] = 0; buildP[i] = 0; tileKind[i] = FIELD; fieldAt[i] = time; countTerritory();
+      effects.push({ burst: true, x, y, t: 0.55, max: 0.55, color: '#c9a25e', colors: ['#8a6a3a', '#7fd04a', '#c9a25e'], n: 10 });
+      effects.push({ text: '밭!', x, y, t: 0.9, max: 0.9, color: '#b8e07a', small: true });
+    }
+  } else {
+    const st = instantStep(u, buildP[i], HOUSE_BUILD_TIME, HOUSE_HP_RATE); if (st !== null) dt = st;
+    buildP[i] += dt; payWork(u, HOUSE_HP_RATE * dt);
+    if (buildP[i] >= HOUSE_BUILD_TIME - 1e-6) {
+      buildP[i] = 0; tillP[i] = 0;
+      // still allowed (another house may have gone up next to it meanwhile)? otherwise the lot stays as it is
+      if (canBuild(u.side, x, y)) makeHouse(u.side, x, y);
+    }
+  }
+}
+function payWork(u, c) {
+  u.hp -= c; u.workPaid = (u.workPaid || 0) + c;
+  if (u.hp <= 1e-6) {
+    u.hp = 0; u.overworked = true;
+    effects.push({ text: '과로로 쓰러짐', x: u.x, y: u.y, t: 1.1, max: 1.1, color: '#ff9a8a', small: true });
+    effects.push({ burst: true, x: u.x, y: u.y, t: 0.5, max: 0.5, color: SIDE_COLOR[u.side], n: 6 });
+    return;
+  }
+  if (u.workPaid >= 1) { effects.push({ text: '-' + Math.round(u.workPaid) + ' HP', x: u.x, y: u.y, t: 0.7, max: 0.7, color: '#ff9a8a', small: true, rise: 0.4 }); u.workPaid = 0; }
+}
+function makeHouse(side, x, y) {
+  const i = y * COLS + x;
+  tileKind[i] = PLAIN; tillP[i] = 0; buildP[i] = 0;
+  const h = { id: nextHouseId++, isHouse: true, side, x, y, hp: HOUSE_HP * HOUSE_START_HP_FRAC, maxHp: HOUSE_HP, spawnT: HOUSE_SPAWN_INTERVAL, sproutT: FIELD_SPROUT_SECS, builtAt: time, growT: HOUSE_GROW_TIME };
+  houses.push(h);
+  effects.push({ burst: true, x, y, t: 0.8, max: 0.8, color: '#ffd24a', colors: ['#ffd24a', SIDE_COLOR[side], '#e8d6a8'], n: 16 });
+  effects.push({ text: inVillage(h) ? '마을!' : '집!', x, y, t: 1.3, max: 1.3, color: '#ffe8a0' });
+  if (side === PLAYER) shake(0.15, 2);
+  countTerritory();
+  return h;
+}
+// houses make a weak slime now and then; destroyed houses leave plain land behind
+// The enemy shop: a random hero (60% a character it already has two 1-stars of, so it can merge), placed at the vat
+// under the most pressure (player HP near it), else the one nearest the player. Its heroes are auto like the player's.
+function enemyBuyHero() {
+  const vats = barracks.filter(b => b.alive && b.side === ENEMY);
+  if (!vats.length) return null;
+  const press = b => units.reduce((n, u) => n + (u.side === PLAYER && u.hp > 0 && cheb(u.x, u.y, b.x, b.y) <= AUTO_GUARD_RADIUS ? (u.isHero ? 30 : u.hp) : 0), 0);
+  const nearP = b => Math.min(99, ...barracks.filter(o => o.alive && o.side === PLAYER).map(o => Math.hypot(o.x - b.x, o.y - b.y)));
+  const b = vats.reduce((a, v) => ((press(v) - press(a)) || (nearP(a) - nearP(v))) > 0 ? v : a);
+  const counts = {};
+  for (const h of [...units, ...heroBench[ENEMY]]) if (h.isHero && h.side === ENEMY && h.hp > 0 && h.star === 1) counts[h.char] = (counts[h.char] || 0) + 1;
+  const left = CHAR_KEYS.filter(c => pool[ENEMY][c] > 0);
+  const pairs = Object.keys(counts).filter(c => counts[c] === 2 && pool[ENEMY][c] > 0);
+  if (!left.length) return null;
+  const c = pairs.length && Math.random() < 0.6 ? pairs[Math.floor(Math.random() * pairs.length)] : left[Math.floor(Math.random() * left.length)];
+  const h = placeHero(ENEMY, c, 1, b); // same level cap, bench and pool as the player
+  if (!h) return null;
+  egold -= HERO_COST; eBought++; pool[ENEMY][c]--;
+  setHeroAuto(h);
+  resolveMerges();
+  return h;
+}
+// a slime costs slimeCost gold from its side's purse (the enemy pays from egold)
+function paySlime(side) {
+  if (side === PLAYER) { if (gold < slimeCost) return false; gold -= slimeCost; }
+  else { if (egold < slimeCost) return false; egold -= slimeCost; }
+  return true;
+}
+// v0.14: a standing house sprouts a field on one free own plain tile among its 8 neighbours every FIELD_SPROUT_SECS
+// (never on a vat, a house or a house lot); with no free tile it tries again next tick
+function sproutField(h) {
+  const cand = [];
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const x = h.x + dx, y = h.y + dy;
+    if ((dx || dy) && inBounds(x, y) && canTill(h.side, x, y) && !houseLot(h.side, x, y)) cand.push([x, y]);
+  }
+  if (!cand.length) return false;
+  const [x, y] = cand[Math.floor(Math.random() * cand.length)], i = y * COLS + x;
+  tileKind[i] = FIELD; fieldAt[i] = time; tillP[i] = 0; buildP[i] = 0; countTerritory();
+  effects.push({ burst: true, x, y, t: 0.45, max: 0.45, color: '#7fd04a', colors: ['#8a6a3a', '#7fd04a', '#c9a25e'], n: 8 });
+  effects.push({ text: '밭!', x, y, t: 0.7, max: 0.7, color: '#b8e07a', small: true, rise: 0.3 });
+  return true;
+}
+function updateHouses(dt) {
+  for (const h of houses) if (h.hp > 0) {
+    h.sproutT -= dt;
+    if (h.sproutT <= 0) h.sproutT = sproutField(h) ? h.sproutT + FIELD_SPROUT_SECS : 0;
+    // a fresh house grows from HOUSE_START_HP_FRAC to full HP over HOUSE_GROW_TIME (the HP bar fills up)
+    if (h.growT > 0) { const k = Math.min(dt, h.growT); h.growT -= k; h.hp = Math.min(h.maxHp, h.hp + HOUSE_HP * (1 - HOUSE_START_HP_FRAC) / HOUSE_GROW_TIME * k); }
+    h.spawnT -= dt;
+    if (h.spawnT > 0) continue;
+    if (tileTaken({ side: h.side }, h.x, h.y)) { h.spawnT = 0; continue; } // one unit per tile
+    if (!paySlime(h.side)) { h.spawnT = 0; h.broke = true; continue; }
+    h.broke = false; spawnedN[h.side]++;
+    h.spawnT += HOUSE_SPAWN_INTERVAL;
+    units.push(makeSlime({ id: nextId++, side: h.side, hp: HOUSE_SPAWN_POWER * HP_PER_POWER, x: h.x, y: h.y, moving: null, atkCd: 0,
+                 home: -1, house: h.id, mode: 'march', order: null }));
+    effects.push({ ring: true, x: h.x, y: h.y, side: h.side, t: 0.4 });
+  }
+}
+function removeDeadHouses() {
+  if (!houses.some(h => h.hp <= 0)) return;
+  for (const h of houses) if (h.hp <= 0) {
+    effects.push({ burst: true, x: h.x, y: h.y, t: 0.7, max: 0.7, color: '#9a8a70', colors: ['#9a8a70', SIDE_COLOR[h.side], '#555'], n: 14 });
+    effects.push({ text: h.side === PLAYER ? '집 무너짐' : '적 집 부숨', x: h.x, y: h.y, t: 1.2, max: 1.2, color: h.side === PLAYER ? '#f99' : '#9cf' });
+    if (h.side === PLAYER) shake(0.2, 3);
+  }
+  houses = houses.filter(h => h.hp > 0);
+}
+// a gold tick floats off one field (rotating) and off every house
+function goldTickFx(s, p) {
+  if (p.field > 0) {
+    const fs = [];
+    for (let i = 0; i < owner.length; i++) if (owner[i] === s && tileKind[i] === FIELD) fs.push(i);
+    if (fs.length) { const i = fs[(fxSeq++) % fs.length]; effects.push({ text: '+' + p.field, x: i % COLS, y: (i / COLS) | 0, t: 1.0, max: 1.0, color: '#ffd24a', small: true, rise: 0.2 }); }
+  }
+  for (const h of houses) if (h.side === s && h.hp > 0)
+    effects.push({ text: '+' + (HOUSE_GOLD + (inVillage(h) ? VILLAGE_GOLD : 0)), x: h.x, y: h.y, t: 1.0, max: 1.0, color: '#ffd24a', small: true, rise: 0.2 });
+}
+function setStance(s) {
+  hintT = 0;
+  stance = s === undefined ? STANCE_CYCLE[(STANCE_CYCLE.indexOf(stance) + 1) % STANCE_CYCLE.length] : s;
+  if (!autotest) notify(STANCE_NAME[stance] + ': 슬라임 ' + pct(WORK_SHARE[stance]) + '가 일꾼 (집 짓기, 땅 넓히기), 나머지는 진격');
+  return stance;
+}
+
+// Time-to-goal field (reverse Dijkstra) so soldiers prefer cheap paths around hills.
+function fieldTo(gx, gy) {
+  const key = gx + ',' + gy;
+  if (fieldCache.has(key)) return fieldCache.get(key);
+  const dist = new Float64Array(COLS * ROWS).fill(Infinity);
+  const done = new Uint8Array(COLS * ROWS);
+  dist[gy * COLS + gx] = 0;
+  for (;;) {
+    let best = -1;
+    for (let i = 0; i < dist.length; i++) if (!done[i] && dist[i] < Infinity && (best < 0 || dist[i] < dist[best])) best = i;
+    if (best < 0) break;
+    done[best] = 1;
+    const bx = best % COLS, by = (best / COLS) | 0;
+    for (const [dx, dy] of DIRS) {
+      const ax = bx + dx, ay = by + dy;
+      if (!inBounds(ax, ay)) continue;
+      const nd = dist[best] + stepCost(ax, ay, bx, by);
+      if (nd < dist[ay * COLS + ax]) dist[ay * COLS + ax] = nd;
+    }
+  }
+  fieldCache.set(key, dist);
+  return dist;
+}
+
+const baseRange = u => u.isHero ? HERO_TYPES[u.type].range + itemCount(u, 'long') * LONG_SHOT_RANGE : BASE_RANGE;
+// range of unit u if it stood on (fx, fy), against a target on (tx, ty)
+const rangeAt = (u, fx, fy, tx, ty) => baseRange(u) + Math.max(0, heights[fy][fx] - heights[ty][tx]) * RANGE_PER_HEIGHT;
+function rangeOf(u, tx, ty) { return rangeAt(u, u.x, u.y, tx, ty); }
+function unitStepCost(u, ax, ay, bx, by) {
+  if (!u.isHero) return stepCost(ax, ay, bx, by);
+  return heroMove(u) + Math.max(0, heights[by][bx] - heights[ay][ax]) * UPHILL_DELAY;
+}

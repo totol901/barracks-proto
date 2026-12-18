@@ -3,7 +3,7 @@
 // Classic script: shares the global scope with the other src/ files; index.html loads them in order.
 
 // game version: bump this, add a CHANGELOG.md section, and tag the commit (see README, 버전)
-const GAME_VERSION = 'v0.13.1';
+const GAME_VERSION = 'v0.14.1';
 // self-test errors go to the page title so a headless run can read them
 if (location.hash.startsWith('#autotest')) window.addEventListener('error', e => { document.title = 'AUTOTEST FAIL ' + e.message + ' @line ' + e.lineno; });
 
@@ -131,7 +131,7 @@ const TERRITORY_WIN = true;         // owning TERRITORY_WIN_SHARE of the map for
 const TERRITORY_WIN_SHARE = 0.7;
 const TERRITORY_WIN_TIME = 10;
 const CAPTURE_FLASH = 0.45;         // seconds a freshly captured tile flashes
-// ---- farming and building (개척): slimes turn their own land into fields and build houses, paying with their own HP ----
+// ---- farming and building (개척): slimes build houses with their own HP; fields sprout around standing houses (v0.14) ----
 const TILL_TIME = 3.0;              // seconds of work to turn one plain tile into a field
 const TILL_HP_PER_SEC = 0.5;        // HP a tilling slime pays per second (1.5 HP a field: a fresh slime tills two). Progress stays on the tile if the worker dies
 const FIELDS_PER_GOLD = 5;          // +1 gold every GOLD_INTERVAL for every this many fields (plain land: TERRITORY_TILES_PER_GOLD)
@@ -153,8 +153,8 @@ const HOUSE_SPACING = 2;            // a house keeps at least this distance (Che
 const HOUSE_MAX = 12;                // houses per side (was 6: the village stopped growing at about 60 s while fields kept spreading)
 // House lots (Lord Monarch style): each side's houses go on a lattice one tile apart (every other tile in both directions,
 // lined up with its first vat), so houses stand two tiles apart with fields between them. Workers never till an open lot.
-const HOUSE_FIELD_RATIO = 3;        // more than this many fields per house: a house is due and workers go for a lot first
-const HOUSE_DUE_BONUS = 5;          // findWork: a due house lot counts as this many tiles closer than a field
+const FIELD_SPROUT_SECS = 3;        // v0.14: a standing house sprouts a field on a free neighbour tile this often (workers no longer till)
+const HOUSE_DUE_BONUS = 5;          // findWork: the side's first house lot counts as this many tiles closer
 const OPENING_SPAWN = 0.3;
 const SLIME_COST = 1;               // gold per slime out of a vat or a house (both sides); a broke side's spawn timer waits
 const BASE_GOLD = 2;                // base gold per GOLD_INTERVAL (was 1 before slimes cost gold)          // seconds until each vat's first slime (both sides), so the map wakes up at once                // houses per side
@@ -228,7 +228,7 @@ document.getElementById('r-twin').textContent = TERRITORY_WIN ? '맵의 ' + Math
   '초 동안 지키면 승리 (적도 마찬가지). 맵 위 배너가 초를 셉니다.' : '영토 승리는 꺼져 있습니다.';
 for (const [id, v] of Object.entries({ 'r-tillt': TILL_TIME, 'r-tillhp': TILL_TIME * TILL_HP_PER_SEC, 'r-fpg': FIELDS_PER_GOLD, 'r-hmin': HOUSE_MIN_POWER * HP_PER_POWER,
   'r-hcost': HOUSE_POWER_COST * HP_PER_POWER, 'r-hgold': HOUSE_GOLD, 'r-hspawn': HOUSE_SPAWN_INTERVAL, 'r-hhp': HOUSE_HP, 'r-hmax': HOUSE_MAX, 'r-safe': WORK_SAFE_RADIUS,
-  'r-seek': WORK_SEEK_RADIUS, 'r-tpg2': TERRITORY_TILES_PER_GOLD })) document.getElementById(id).textContent = v;
+  'r-seek': WORK_SEEK_RADIUS, 'r-sprout': FIELD_SPROUT_SECS, 'r-tpg2': TERRITORY_TILES_PER_GOLD })) document.getElementById(id).textContent = v;
 document.getElementById('r-pulls').textContent = PULLS_PER_RUN;
 document.getElementById('hudver').textContent = GAME_VERSION;
 document.getElementById('r-lvl').textContent = Math.round(LEVEL_BONUS * 100);

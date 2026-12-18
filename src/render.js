@@ -276,7 +276,7 @@ function draw() {
   }
   if (hintT > 0 && !gameOver) { // start-of-run hint: what 개척 does and that W switches it
     const a = Math.min(1, hintT / 1.5);
-    const l1 = '슬라임이 스스로 밭을 갈고, 집을 짓고, 땅을 넓히고, 싸웁니다 (일은 HP를 씀)';
+    const l1 = '슬라임이 스스로 집을 짓고 (집 둘레에 밭이 돋음), 땅을 넓히고, 싸웁니다 (일은 HP를 씀)';
     const l2 = 'W 키 또는 오른쪽 위 버튼: 자동 \u2192 개척 위주 \u2192 전투 위주';
     ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.font = 'bold 15px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';

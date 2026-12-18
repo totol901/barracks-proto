@@ -95,25 +95,18 @@ function houseLot(side, x, y) {
   if (owner[i] !== side || !onLattice(side, x, y) || barracksAt(x, y) || houseAt(x, y)) return false;
   return !barracks.some(b => cheb(b.x, b.y, x, y) < HOUSE_SPACING) && !houses.some(h => h.hp > 0 && cheb(h.x, h.y, x, y) < HOUSE_SPACING);
 }
-// a house is due when the side has more than HOUSE_FIELD_RATIO fields per house (the first one after two fields)
-const houseDue = side => houseCount(side) < HOUSE_MAX && fieldN[side] >= Math.max(2, HOUSE_FIELD_RATIO * houseCount(side));
-// a house goes on an own lot (plain land or a field) next to another own field
-function canBuild(side, x, y) {
-  if (!houseLot(side, x, y) || houseCount(side) >= HOUSE_MAX) return false;
-  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-    const ax = x + dx, ay = y + dy;
-    if ((dx || dy) && inBounds(ax, ay) && owner[ay * COLS + ax] === side && tileKind[ay * COLS + ax] === FIELD) return true;
-  }
-  return false;
-}
+// v0.14: fields come from houses, so the side's first house is due at once (any worker builds it, paying HP); after that
+// big slimes build and small workers clump into one first
+const houseDue = side => houseCount(side) === 0;
+// a house goes on any own lot (plain land or a field)
+const canBuild = (side, x, y) => houseLot(side, x, y) && houseCount(side) < HOUSE_MAX;
 const HOUSE_HP_RATE = HOUSE_POWER_COST * HP_PER_POWER / HOUSE_BUILD_TIME; // HP per second while building
 // what slime u would do on (x, y): 'house', 'till' or null. A big slime builds when it can pay the rest; any worker carries on
 // a house already started, and when a house is due even a small one builds, paying HP until it drops (the work stays on the lot).
 function workKind(u, x, y) {
   const i = y * COLS + x;
-  if (canBuild(u.side, x, y) && ((u.power >= HOUSE_MIN_POWER && u.hp > (HOUSE_BUILD_TIME - buildP[i]) * HOUSE_HP_RATE + 0.01) || buildP[i] > 0 || houseDue(u.side))) return 'house';
-  // a slime held on a tile by a player order tills it even if it is a house lot (the order wins)
-  return canTill(u.side, x, y) || (u.mode === 'hold' && u.order && u.order.x === x && u.order.y === y && canTill(u.side, x, y, true)) ? 'till' : null;
+  // v0.14: workers no longer till; fields sprout around standing houses (sproutField)
+  return canBuild(u.side, x, y) && ((u.power >= HOUSE_MIN_POWER && u.hp > (HOUSE_BUILD_TIME - buildP[i]) * HOUSE_HP_RATE + 0.01) || buildP[i] > 0 || houseDue(u.side)) ? 'house' : null;
 }
 // Same rule for both sides: the slime is one of its side's workers (WORK_SHARE of them, spread evenly by id) and no
 // enemy is right next to it. Heroes never work. Enemy slimes on hold (self-test dummies) do not work either.
@@ -216,9 +209,8 @@ function workTile(u, k, dt) {
     buildP[i] += dt; payWork(u, HOUSE_HP_RATE * dt);
     if (buildP[i] >= HOUSE_BUILD_TIME - 1e-6) {
       buildP[i] = 0; tillP[i] = 0;
-      // still allowed (another house may have gone up next to it meanwhile)? otherwise it settles for a field
+      // still allowed (another house may have gone up next to it meanwhile)? otherwise the lot stays as it is
       if (canBuild(u.side, x, y)) makeHouse(u.side, x, y);
-      else { tileKind[i] = FIELD; fieldAt[i] = time; countTerritory(); }
     }
   }
 }
@@ -235,7 +227,7 @@ function payWork(u, c) {
 function makeHouse(side, x, y) {
   const i = y * COLS + x;
   tileKind[i] = PLAIN; tillP[i] = 0; buildP[i] = 0;
-  const h = { id: nextHouseId++, isHouse: true, side, x, y, hp: HOUSE_HP * HOUSE_START_HP_FRAC, maxHp: HOUSE_HP, spawnT: HOUSE_SPAWN_INTERVAL, builtAt: time, growT: HOUSE_GROW_TIME };
+  const h = { id: nextHouseId++, isHouse: true, side, x, y, hp: HOUSE_HP * HOUSE_START_HP_FRAC, maxHp: HOUSE_HP, spawnT: HOUSE_SPAWN_INTERVAL, sproutT: FIELD_SPROUT_SECS, builtAt: time, growT: HOUSE_GROW_TIME };
   houses.push(h);
   effects.push({ burst: true, x, y, t: 0.8, max: 0.8, color: '#ffd24a', colors: ['#ffd24a', SIDE_COLOR[side], '#e8d6a8'], n: 16 });
   effects.push({ text: inVillage(h) ? '마을!' : '집!', x, y, t: 1.3, max: 1.3, color: '#ffe8a0' });
@@ -271,8 +263,25 @@ function paySlime(side) {
   else { if (egold < slimeCost) return false; egold -= slimeCost; }
   return true;
 }
+// v0.14: a standing house sprouts a field on one free own plain tile among its 8 neighbours every FIELD_SPROUT_SECS
+// (never on a vat, a house or a house lot); with no free tile it tries again next tick
+function sproutField(h) {
+  const cand = [];
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const x = h.x + dx, y = h.y + dy;
+    if ((dx || dy) && inBounds(x, y) && canTill(h.side, x, y) && !houseLot(h.side, x, y)) cand.push([x, y]);
+  }
+  if (!cand.length) return false;
+  const [x, y] = cand[Math.floor(Math.random() * cand.length)], i = y * COLS + x;
+  tileKind[i] = FIELD; fieldAt[i] = time; tillP[i] = 0; buildP[i] = 0; countTerritory();
+  effects.push({ burst: true, x, y, t: 0.45, max: 0.45, color: '#7fd04a', colors: ['#8a6a3a', '#7fd04a', '#c9a25e'], n: 8 });
+  effects.push({ text: '밭!', x, y, t: 0.7, max: 0.7, color: '#b8e07a', small: true, rise: 0.3 });
+  return true;
+}
 function updateHouses(dt) {
   for (const h of houses) if (h.hp > 0) {
+    h.sproutT -= dt;
+    if (h.sproutT <= 0) h.sproutT = sproutField(h) ? h.sproutT + FIELD_SPROUT_SECS : 0;
     // a fresh house grows from HOUSE_START_HP_FRAC to full HP over HOUSE_GROW_TIME (the HP bar fills up)
     if (h.growT > 0) { const k = Math.min(dt, h.growT); h.growT -= k; h.hp = Math.min(h.maxHp, h.hp + HOUSE_HP * (1 - HOUSE_START_HP_FRAC) / HOUSE_GROW_TIME * k); }
     h.spawnT -= dt;
@@ -308,7 +317,7 @@ function goldTickFx(s, p) {
 function setStance(s) {
   hintT = 0;
   stance = s === undefined ? STANCE_CYCLE[(STANCE_CYCLE.indexOf(stance) + 1) % STANCE_CYCLE.length] : s;
-  if (!autotest) notify(STANCE_NAME[stance] + ': 슬라임 ' + pct(WORK_SHARE[stance]) + '가 일꾼 (밭, 집, 땅 넓히기), 나머지는 진격');
+  if (!autotest) notify(STANCE_NAME[stance] + ': 슬라임 ' + pct(WORK_SHARE[stance]) + '가 일꾼 (집 짓기, 땅 넓히기), 나머지는 진격');
   return stance;
 }
 

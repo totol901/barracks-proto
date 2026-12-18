@@ -15,7 +15,7 @@ function drawHover() {
   ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2;
   diamondPath(mx, my); ctx.stroke(); ctx.lineWidth = 1;
   const fi = my * COLS + mx;
-  const label = '높이 ' + hh + (houseAt(mx, my) ? ' \u00b7 집' : tileKind[fi] === FIELD ? ' \u00b7 밭' : tillP[fi] > 0 ? ' \u00b7 갈고 있음' : '') + (h && !aiming ? '  사거리 ' + rangeAt(h, mx, my, mx, my) + (hh > 0 ? '+' : '') : '');
+  const label = '높이 ' + hh + (houseAt(mx, my) ? ' \u00b7 집' : tileKind[fi] === FIELD ? ' \u00b7 밭' : '') + (h && !aiming ? '  사거리 ' + rangeAt(h, mx, my, mx, my) + (hh > 0 ? '+' : '') : '');
   ctx.font = 'bold 11px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
   const w = ctx.measureText(label).width + 6, [tx, ty] = P(mx, my, hh), lx = Math.max(0, Math.min(canvas.width - w, tx - w / 2)), ly = Math.max(0, ty + ISO_H / 2 + 3);
   ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(lx, ly, w, 14);
@@ -70,7 +70,7 @@ function updateHud() {
   document.getElementById('fe').textContent = fieldN[ENEMY] + ' / ' + hn(ENEMY);
   const nxt = STANCE_CYCLE[(STANCE_CYCLE.indexOf(stance) + 1) % STANCE_CYCLE.length];
   const sth = '<kbd>W</kbd> 일/전투 비율: ' + STANCE_NAME[stance] + ' <span class="sub">슬라임 ' + pct(WORK_SHARE[stance]) +
-    '가 스스로 밭을 갈고 집을 짓고 땅을 넓힘 (HP 소모), 나머지는 진격. 누르면 ' + (STANCE_NAME[nxt] || '자동') + '.</span>';
+    '가 스스로 집을 짓고 땅을 넓힘 (HP 소모, 밭은 집 둘레에 돋음), 나머지는 진격. 누르면 ' + (STANCE_NAME[nxt] || '자동') + '.</span>';
   if (stanceEl.innerHTML !== sth) { stanceEl.innerHTML = sth; }
   const scls = (stance === 'fight' ? 'fight' : 'farm') + (hintT > 0 ? ' hint' : '');
   if (stanceEl.className !== scls) stanceEl.className = scls;
@@ -218,7 +218,7 @@ function houseTip(h) {
   const vil = inVillage(h), g = HOUSE_GOLD + (vil ? VILLAGE_GOLD : 0);
   return '<b>' + sideName(h.side) + ' 집' + (vil ? ' (마을)' : '') + '</b>\nHP ' + Math.ceil(h.hp) + ' / ' + h.maxHp +
     '\n2초마다 +' + g + '골드' + (vil ? ' (마을 보너스 +' + VILLAGE_GOLD + ')' : ' (집 ' + (VILLAGE_MIN + 1) + '채가 ' + VILLAGE_RADIUS + '타일 안에 모이면 마을: +' + VILLAGE_GOLD + ')') +
-    '\n다음 슬라임 ' + (h.broke ? '골드 부족: 골드 ' + slimeCost + '이 모이면 바로' : Math.max(0, h.spawnT).toFixed(1) + '초 뒤') + ' (HP ' + HOUSE_SPAWN_POWER * HP_PER_POWER + ', ' + HOUSE_SPAWN_INTERVAL + '초마다, 하나에 ' + slimeCost + '골드)\n적이 공격해 부술 수 있습니다.';
+    '\n다음 슬라임 ' + (h.broke ? '골드 부족: 골드 ' + slimeCost + '이 모이면 바로' : Math.max(0, h.spawnT).toFixed(1) + '초 뒤') + ' (HP ' + HOUSE_SPAWN_POWER * HP_PER_POWER + ', ' + HOUSE_SPAWN_INTERVAL + '초마다, 하나에 ' + slimeCost + '골드)\n' + FIELD_SPROUT_SECS + '초마다 둘레 8칸의 빈 내 땅에 밭이 하나씩 돋아납니다.\n적이 공격해 부술 수 있습니다 (부서지면 밭이 더 돋지 않음).';
 }
 function tileTip(x, y) {
   const i = y * COLS + x, o = owner[i];
@@ -227,10 +227,10 @@ function tileTip(x, y) {
     const stage = Math.min(3, Math.floor((time - fieldAt[i]) / CROP_GROW_STEP));
     return '<b>' + sideName(o) + ' 밭</b> (' + ['씨앗', '새싹', '푸른 작물', '황금 작물'][stage] + ')\n밭 ' + FIELDS_PER_GOLD + '개마다 2초에 +1골드 (맨땅은 ' +
       TERRITORY_TILES_PER_GOLD + '타일마다)\n' + (o === PLAYER ? '내 밭: ' + fieldN[PLAYER] + '개' : '적 밭: ' + fieldN[ENEMY] + '개') +
-      '\n적 유닛이 밟으면 짓밟혀 맨땅이 됩니다.';
+      '\n집 둘레에 저절로 돋아납니다. 적 유닛이 밟으면 짓밟혀 맨땅이 됩니다.';
   }
   if (tillP[i] > 0) return '<b>밭 가는 중</b> ' + pct(tillP[i] / TILL_TIME) + '\n일꾼이 쓰러져도 진행은 남습니다.';
-  if (o >= 0 && houseLot(o, x, y) && houseCount(o) < HOUSE_MAX) return '<b>' + sideName(o) + ' 집터</b>\n일꾼이 밭으로 갈지 않고 집 자리로 비워 둡니다 (한 칸 띄운 바둑판).\n옆에 밭이 생기면 집이 들어섭니다.';
+  if (o >= 0 && houseLot(o, x, y) && houseCount(o) < HOUSE_MAX) return '<b>' + sideName(o) + ' 집터</b>\n집 자리로 비워 둡니다 (한 칸 띄운 바둑판, 밭이 돋지 않음).\n일꾼이 HP를 들여 집을 짓습니다.';
   return '';
 }
 function vatTip(b) {
