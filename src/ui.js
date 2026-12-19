@@ -33,11 +33,22 @@ function hpBar(x, y, w, frac) {
 const UPKEEP_COLOR = ['#8f8', '#fc4', '#f66'];
 const upkeepNext = k => upSteps(PLAYER)[Math.min(k + 1, upSteps(PLAYER).length - 1)].at;
 const upkeepText = (k, short) => supplyN[PLAYER] + '/' + upkeepNext(k) + ' ' + (short ? '' : '\u00b7 ') + UPKEEP_NAME[k] + (k && !short ? ' -' + upkeepCut(k) + '%' : '');
+let hudMusou = false;
+const GOLD_ROW_TIP = (document.getElementById('gold') || {}).parentElement ? document.getElementById('gold').parentElement.title : '';
+const MUSOU_UPKEEP_TIP = () => L('유지비 (무쌍): 필드 영웅마다 1 + 별 수. ' + upSteps(PLAYER)[1].at + '부터 낮음 (모든 골드 수입 -' + upkeepCut(1) + '%), ' + upSteps(PLAYER)[2].at + '부터 높음 (-' + upkeepCut(2) + '%).',
+  'Upkeep (Musou): each field hero counts 1 + its stars. From ' + upSteps(PLAYER)[1].at + ': Low (all gold income -' + upkeepCut(1) + '%), from ' + upSteps(PLAYER)[2].at + ': High (-' + upkeepCut(2) + '%).');
 const UPKEEP_TIP = () => L('유지비 (워크래프트 3처럼): 필드 유닛 수 = 보급. 슬라임은 크기와 상관없이 1 (합칠수록 줄어듦), 영웅은 1 + 별 수. 보급 ' + upSteps(PLAYER)[1].at + '부터 낮음 (모든 골드 수입 -' + upkeepCut(1) + '%), ' +
   upSteps(PLAYER)[2].at + '부터 높음 (-' + upkeepCut(2) + '%). 적도 같은 규칙. 집을 솥에 넣으면 슬라임이 덜 나옵니다.',
   'Upkeep (Warcraft 3 style): units on the field = supply. A slime counts 1 whatever its size (merging cuts it), a hero 1 + its stars. From ' + upSteps(PLAYER)[1].at + ' supply: Low (all gold income -' + upkeepCut(1) + '%), from ' +
   upSteps(PLAYER)[2].at + ': High (-' + upkeepCut(2) + '%). The enemy plays by the same rule. Melting houses means fewer slimes.');
 function updateHud() {
+  if (musou) { // v0.30.1: hide the slime and base rows in 무쌍 모드 (applyStage shows them again on the next classic reset)
+    for (const id of ['pbar', 'herobar']) { const e = document.getElementById(id); if (e && e.parentElement) e.parentElement.style.display = 'none'; }
+    const c = document.getElementById('r-scost'); if (c && c.parentElement) c.parentElement.style.display = 'none';
+    const g = document.getElementById('gold').parentElement; if (g.title) g.title = ''; hudMusou = true;
+  } else if (hudMusou) { hudMusou = false;
+    for (const id of ['pbar', 'r-scost']) { const e = document.getElementById(id); if (e && e.parentElement) e.parentElement.style.display = ''; }
+    applyStage(); const g = document.getElementById('gold').parentElement; g.title = GOLD_ROW_TIP; }
   const m = Math.floor(time / 60), s = Math.floor(time % 60);
   document.getElementById('time').textContent = m + ':' + String(s).padStart(2, '0');
   const p = document.getElementById('paused');
@@ -54,7 +65,7 @@ function updateHud() {
   const ib = document.getElementById('incb'); if (ib.textContent !== ibt) ib.textContent = ibt;
   { const k = upkeepStep(PLAYER), el = document.getElementById('upk'), t = upkeepText(k); // v0.24 upkeep
     if (el.textContent !== t) { el.textContent = t; el.style.color = UPKEEP_COLOR[k]; }
-    const row = document.getElementById('upkrow'), tip = UPKEEP_TIP(); if (row.title !== tip) row.title = tip; }
+    const row = document.getElementById('upkrow'), tip = musou ? MUSOU_UPKEEP_TIP() : UPKEEP_TIP(); if (row.title !== tip) row.title = tip; }
   const hn = s => houses.filter(h => h.side === s && h.hp > 0).length;
   document.getElementById('fp').textContent = fieldN[PLAYER] + ' / ' + hn(PLAYER);
   document.getElementById('fe').textContent = fieldN[ENEMY] + ' / ' + hn(ENEMY);

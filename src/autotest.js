@@ -595,7 +595,7 @@ if (autotest) {
   { const keep = save, v17was = v17, shopWas = enemyShop, capWas = heroCapOverride, autoWas = startHeroAuto, costWas = slimeCost, baseWas = baseGold;
   v17 = true; enemyShop = true; heroCapOverride = 0; startHeroAuto = true; slimeCost = SLIME_COST; baseGold = BASE_GOLD;
   save = freshSave(); save.musou = true; save.map.intro = true; save.tutorial = true;
-  const started = startRun(1);
+  const started = startRun(1), noBase = !barracks.some(b => b.side === PLAYER), startHeroes = fieldHeroes(PLAYER).length + heroBench[PLAYER].length;
   for (let f = 0; f < 90 * 30 && !gameOver; f++) {
     if (gold >= HERO_COST) { const i = shop.findIndex(Boolean); if (i >= 0) buyHero(i); else reroll(); }
     while (lvQueue.length) { const q = lvQueue.shift(); if (q.h.hp > 0) takeCard(q.h, (q.opts || drawCards())[0]); }
@@ -606,8 +606,13 @@ if (autotest) {
   const eh = makeHouse(ENEMY, 12, 1); eh.hp = 0; removeDeadHouses(); const freed = !!houseAt(12, 1) && houseAt(12, 1).side === PLAYER;
   const ev = barracks.find(b => b.alive && b.side === ENEMY); let trait = '';
   if (ev && heroesN) { for (const h of fieldHeroes(PLAYER)) h.traits = []; flipVat(ev, PLAYER); for (let f = 0; f < 60; f++) musouTick(1 / 30); trait = fieldHeroes(PLAYER).map(h => traitsOf(h).join('')).join(''); }
-  const ok = started && spawnedN[PLAYER] === 0 && mySlimes === 0 && heroesN > 0 && freed && !!trait && upSteps(PLAYER) === MUSOU_UPKEEP_STEPS && !!ev && ev.slot;
-  out.push('musou started=' + started + ' over=' + gameOver + ' t=' + Math.round(time) + ' mySpawn=' + spawnedN[PLAYER] + ' heroes=' + heroesN + ' freed=' + freed + ' trait=' + trait + ' ok=' + ok);
+  // a fallen field hero is replaced from the bench; with nobody left anywhere the battle is lost
+  const slotOk = !!ev && ev.slot; if (ev) flipVat(ev, ENEMY); gameOver = null; runRewarded = true; // keep an enemy cauldron so the loss is what ends it
+  const gw = gameOver, f0 = fieldHeroes(PLAYER); let stepIn = true;
+  if (!gw && f0.length) { const keepN = f0.length; heroBench[PLAYER] = [makeHero(PLAYER, save.deck[0], 1, -1, -1)]; units.pop(); f0[0].hp = 0; update(1 / 30); stepIn = fieldHeroes(PLAYER).length === keepN && !heroBench[PLAYER].length; }
+  for (const h of fieldHeroes(PLAYER)) h.hp = 0; heroBench[PLAYER] = []; update(1 / 30); const lost = gameOver === 'lose' && overBy === 'heroes';
+  const ok = noBase && startHeroes === MUSOU_START_HEROES && stepIn && lost && started && spawnedN[PLAYER] === 0 && mySlimes === 0 && heroesN > 0 && freed && !!trait && upSteps(PLAYER) === MUSOU_UPKEEP_STEPS && slotOk;
+  out.push('musou started=' + started + ' over=' + gameOver + ' t=' + Math.round(time) + ' mySpawn=' + spawnedN[PLAYER] + ' mySlimes=' + mySlimes + ' heroes=' + heroesN + ' freed=' + freed + ' trait=' + trait + ' noBase=' + noBase + ' start=' + startHeroes + ' stepIn=' + stepIn + ' lost=' + lost + ' ok=' + ok);
   if (!ok) throw new Error('musou smoke: ' + out[out.length - 1]);
   save = keep; v17 = v17was; enemyShop = shopWas; heroCapOverride = capWas; startHeroAuto = autoWas; slimeCost = costWas; baseGold = baseWas; musou = false; gameOver = null; metaScreen = null; showMeta(null); }
   runTier = 1; reset(); draw(); updateHud();

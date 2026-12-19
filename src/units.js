@@ -215,6 +215,7 @@ function spawn(b) {
 }
 
 function nearestEnemyBarracks(u) {
+  if (musou && u.side === ENEMY) return musouFoeGoal(u); // v0.30.1: no base of mine, go for my heroes and houses
   let best = null, bd = Infinity;
   for (const b of barracks) if (b.alive && b.side !== u.side) {
     const d = Math.hypot(b.x - u.x, b.y - u.y);
@@ -433,6 +434,6 @@ function update(dt) {
   effects = effects.filter(e => e.t > 0);
   const alive = s => barracks.some(b => b.alive && b.side === s);
   if (!alive(ENEMY)) { gameOver = 'win'; overBy = 'vats'; }
-  else if (!alive(PLAYER)) { gameOver = 'lose'; overBy = 'vats'; }
+  else if (musou ? musouLost() : !alive(PLAYER)) { gameOver = 'lose'; overBy = musou ? 'heroes' : 'vats'; } // v0.30.1 무쌍: all heroes fell
   if (gameOver) endRun(gameOver === 'win');
 }

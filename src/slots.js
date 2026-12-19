@@ -372,7 +372,7 @@ function drawCards() {
   const opts = [];
   while (opts.length < 3) {
     const k = CARD_KEYS[Math.floor(Math.random() * CARD_KEYS.length)];
-    if (opts.includes(k) || (CARDS[k].rare && Math.random() < 0.6)) continue;
+    if (opts.includes(k) || (CARDS[k].rare && Math.random() < 0.6) || (musou && k === 'raise')) continue; // v0.30.1 무쌍: no slimes of mine
     opts.push(k);
   }
   return opts;

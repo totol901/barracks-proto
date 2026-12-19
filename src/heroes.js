@@ -87,7 +87,7 @@ function deployHero(side, i, b) {
   const h = heroBench[side][i];
   if (!h || gameOver) return false;
   if (fieldHeroes(side).length >= heroCap(side)) { if (side === PLAYER) notify(L('필드가 가득 찼습니다 (최대 ' + heroCap(side) + '명)', 'Field is full (max ' + heroCap(side) + ')')); return false; }
-  b = b && b.alive && b.side === side ? b : barracks.find(v => v.alive && v.side === side);
+  b = musou && side === PLAYER ? musouSpawnSpot() : b && b.alive && b.side === side ? b : barracks.find(v => v.alive && v.side === side); // v0.30.1
   const t = b && freeTileNear(b);
   if (!t) return false;
   heroBench[side].splice(i, 1);
@@ -143,6 +143,7 @@ function buyHero(i) {
 
 // the barracks whose rally flag was dragged last (default the top one); falls back to any living one
 function heroSpawnBarracks() {
+  if (musou) return musouSpawnSpot(); // v0.30.1
   const b = barracks[heroBarracks];
   return b && b.alive && b.side === PLAYER ? b : barracks.find(b => b.alive && b.side === PLAYER);
 }

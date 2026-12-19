@@ -1,19 +1,21 @@
 'use strict';
 // v0.30 무쌍 모드 (Musou mode): a second mode next to the classic one (menu toggle, save.musou). The classic rules stay as they are;
 // every change below is gated by `musou` (false in the classic mode, the tutorial and the self-test's old checks).
-//  - My side makes no slimes: my cauldrons are camps (no spawning, no builders); heroes are the whole army.
+//  - My side makes no slimes and has no cauldron (v0.30.1): three heroes start on my starting land; heroes are the whole army.
+//    Dead heroes stay dead; a bench hero steps in when a field hero falls.
 //  - The enemy is as in the classic mode (cauldrons with slot mutations, waves, villages, heroes).
 //  - Razing a red house frees it: the tile becomes my house ("마을 해방!"), paying income under the estate cap.
 //  - A captured enemy cauldron makes no slimes for me: it spins its slot and gives a mutation trait to a field hero
 //    on capture and every MUSOU_TRAIT_EVERY s.
 //  - Upkeep counts heroes only, with lower steps (MUSOU_UPKEEP_STEPS).
-//  - Win: break or take every enemy cauldron. Lose: every cauldron of mine (camps and taken ones) falls.
+//  - Win: break or take every enemy cauldron. Lose (v0.30.1): no hero of mine left on the field or the bench.
 // Classic script: shares the global scope with the other src/ files; index.html loads them in order.
 
 let musou = false; // set by startRun from save.musou (never in the tutorial)
-const MUSOU_START_GOLD = 9;          // three heroes at once
-const MUSOU_CAMP_HP = 400;           // HP of each of my cauldrons (camps and taken ones)
-const MUSOU_ENEMY_VAT_MULT = 3;      // enemy cauldron HP x this (the classic mode: VAT_HP_MULT)
+const MUSOU_START_GOLD = 3;          // gold at the start (plus the free starting heroes)
+const MUSOU_START_HEROES = 3;        // free 1-star deck heroes on my starting land
+const MUSOU_CAMP_HP = 400;           // HP of a taken cauldron of mine
+const MUSOU_ENEMY_VAT_MULT = 5;      // enemy cauldron HP x this (the classic mode: VAT_HP_MULT)
 const MUSOU_CAPTURE_TIME = 6;        // seconds on the ground of a worn-down cauldron to take it (both sides)
 const MUSOU_TRAIT_EVERY = 25;        // seconds between trait spins of a taken cauldron
 const MUSOU_REGEN = 0.03;            // share of max HP per second a hero heals near its own cauldron or house (no foe next to it)
@@ -34,10 +36,30 @@ const heroTraitMul = (h, k) => (musou && h.side === PLAYER ? (k === 'dmg' ? MUSO
 const heroTraitOnly = (h, k) => !h.traits ? 1 : k === 'dmg' ? (hasTrait(h, 'grudge') ? 1.3 : 1) * (hasTrait(h, 'jackpot') ? 1.3 : 1)
   : k === 'hp' ? (hasTrait(h, 'giant') ? 1.4 : 1) * (hasTrait(h, 'jackpot') ? 1.3 : 1) : 1;
 
-// end of reset(): camps, gold
+// end of reset(): my cauldrons go (their ground stays my starting land), three heroes stand there instead
+let musouHome = [];
 function musouSetup() {
   gold = MUSOU_START_GOLD + regionBonus('gold'); musouFreed = 0;
-  for (const b of barracks) b.camp = b.side === PLAYER;
+  musouHome = barracks.filter(b => b.side === PLAYER).map(b => ({ x: b.x, y: b.y, side: PLAYER }));
+  barracks = barracks.filter(b => b.side !== PLAYER); barracks.forEach((b, i) => { b.id = i; });
+  heroBarracks = -1;
+  for (let i = 0; i < MUSOU_START_HEROES; i++) placeHero(PLAYER, save.deck[Math.floor(Math.random() * save.deck.length)], 1, musouHome[i % musouHome.length]);
+  resolveMerges();
+}
+// where a bought or benched hero walks in: next to my first living hero, else a taken cauldron, else the starting land
+function musouSpawnSpot() {
+  const h = fieldHeroes(PLAYER).sort((a, b) => a.id - b.id)[0];
+  if (h) return { x: h.x, y: h.y, side: PLAYER };
+  return barracks.find(b => b.alive && b.side === PLAYER) || musouHome[0];
+}
+const musouLost = () => !fieldHeroes(PLAYER).length && !heroBench[PLAYER].length;
+// enemy units march on my nearest hero, house or taken cauldron (I have no base)
+function musouFoeGoal(u) {
+  let best = null, bd = Infinity;
+  for (const o of [...barracks.filter(b => b.alive && b.side === PLAYER), ...houses.filter(h => h.hp > 0 && h.side === PLAYER), ...fieldHeroes(PLAYER)]) {
+    const d = Math.hypot(o.x - u.x, o.y - u.y); if (d < bd) { bd = d; best = o; }
+  }
+  return best;
 }
 // flipVat hook: a taken enemy cauldron becomes a trait slot
 function musouFlip(b, mine) {
@@ -70,18 +92,19 @@ function musouSpin(b) {
 }
 // once per update(): trait slots, heroes healing at home
 function musouTick(dt) {
+  if (heroBench[PLAYER].length && fieldHeroes(PLAYER).length < heroCap(PLAYER)) deployHero(PLAYER, 0, null); // a bench hero steps in
   for (const b of barracks) if (b.alive && b.side === PLAYER && b.slot && (b.traitT -= dt) <= 0) { b.traitT = MUSOU_TRAIT_EVERY; musouSpin(b); }
   for (const h of units) if (h.isHero && h.side === PLAYER && h.hp > 0 && h.hp < heroMaxHp(h) && atHome(h) && !units.some(e => e.side === ENEMY && e.hp > 0 && cheb(e.x, e.y, h.x, h.y) <= 1))
     h.hp = Math.min(heroMaxHp(h), h.hp + heroMaxHp(h) * MUSOU_REGEN * dt);
 }
-const atHome = h => barracks.some(b => b.alive && b.side === h.side && cheb(b.x, b.y, h.x, h.y) <= HOME_TURF_RADIUS) || houses.some(o => o.hp > 0 && o.side === h.side && cheb(o.x, o.y, h.x, h.y) <= 1);
+const atHome = h => ownerAt(h.x, h.y) === h.side || barracks.some(b => b.alive && b.side === h.side && cheb(b.x, b.y, h.x, h.y) <= HOME_TURF_RADIUS) || houses.some(o => o.hp > 0 && o.side === h.side && cheb(o.x, o.y, h.x, h.y) <= 1);
 // planAutoHeroes hook: where an idle musou hero goes. Low HP: home to heal. Else the whole band pushes on the enemy house or
 // cauldron nearest the band's centre (houses first: each one freed is income and home ground).
 function musouGoal(h, autos) {
   const f = h.hp / heroMaxHp(h);
   if (f < MUSOU_REST_BELOW) h.resting = true; else if (f >= MUSOU_REST_UNTIL) h.resting = false;
   if (h.resting) {
-    const homes = [...barracks.filter(b => b.alive && b.side === PLAYER), ...houses.filter(o => o.hp > 0 && o.side === PLAYER)];
+    const homes = [...barracks.filter(b => b.alive && b.side === PLAYER), ...houses.filter(o => o.hp > 0 && o.side === PLAYER), ...musouHome.filter(o => ownerAt(o.x, o.y) === PLAYER)];
     const s = homes.reduce((a, o) => !a || cheb(o.x, o.y, h.x, h.y) < cheb(a.x, a.y, h.x, h.y) ? o : a, null);
     if (s) return { g: s, why: '회복' };
   }
@@ -104,5 +127,5 @@ function drawHeroTraits(u, X, top) {
   tr.forEach((k, i) => ctx.fillText(TRAITS[k].icon, X + (i - (tr.length - 1) / 2) * 12, top - 14));
 }
 // goal line text
-const musouGoalText = n => L('무쌍: 적 솥을 모두 부수거나 점령 (남은 솥 ' + n + ') · 내 솥이 모두 무너지면 패배',
-  'Musou: break or take every enemy cauldron (' + n + ' left) · lose if all your cauldrons fall');
+const musouGoalText = n => L('무쌍: 적 솥을 모두 부수거나 점령 (남은 솥 ' + n + ') · 영웅이 모두 쓰러지면 패배',
+  'Musou: break or take every enemy cauldron (' + n + ' left) · lose when all heroes fall');
