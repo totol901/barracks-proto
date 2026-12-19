@@ -6,6 +6,7 @@ function dealDamage(src, t, dmg, reflected) {
   if (t.hp <= 0) return;
   if (hasPassive(t, 'armor')) dmg *= 1 - passiveVal(t);     // Stone Spear
   if (t.markT > 0) dmg *= 1 + t.markAmt;                     // Void Mage mark
+  if (t.isHero && t.side === PLAYER && deckOn()) dmg *= heroTakenMul(t); // v0.31 synergies and card guards
   if (t.isHouse && t.side === PLAYER && src.side === ENEMY && ruleIs('arson')) dmg *= ARSON_MULT; // 화공 영주
   if (v17) { dmg *= fightMul(src, t); if (t.isBarracks) dmg = Math.min(dmg, VAT_HIT_CAP); } // v0.29: longer fights, home turf, overextension, comeback
   t.hp -= dmg;
@@ -419,6 +420,7 @@ function update(dt) {
   for (const u of units) if (u.hp > 0) updateUnit(u, dt);
   if (v17) { updateTraits(dt); updateWaves(dt); juiceTick(dt); updateMutHouses(dt); }
   if (musou) musouTick(dt);
+  if (deckOn()) deckTick(dt); // v0.31 hero cards, synergies (src/deck.js)
   for (const h of units) if (h.hp > 0 && hasPassive(h, 'heal')) // Sun Mage
     for (const f of units) if (f.side === h.side && f.hp > 0 && cheb(f.x, f.y, h.x, h.y) <= HEAL_RANGE) heal(f, passiveVal(h) * starMult(h) * dt);
   for (const b of barracks) if (b.alive && b.hp <= 0) { b.alive = false; b.hp = 0; }

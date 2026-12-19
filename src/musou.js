@@ -32,7 +32,7 @@ const HERO_TRAIT_TEXT = {
 };
 const upSteps = s => musou && s === PLAYER ? MUSOU_UPKEEP_STEPS : UPKEEP_STEPS;
 // hero stat multipliers from traits (only musou heroes ever carry traits)
-const heroTraitMul = (h, k) => (musou && h.side === PLAYER ? (k === 'dmg' ? MUSOU_HERO_DMG : k === 'hp' ? MUSOU_HERO_HP : 1) : 1) * heroTraitOnly(h, k);
+const heroTraitMul = (h, k) => (musou && h.side === PLAYER ? (k === 'dmg' ? MUSOU_HERO_DMG : k === 'hp' ? MUSOU_HERO_HP : 1) : 1) * (k === 'dmg' && h.side === PLAYER && deckOn() ? heroSynDmg(h) : 1) * heroTraitOnly(h, k); // v0.31 archer synergy
 const heroTraitOnly = (h, k) => !h.traits ? 1 : k === 'dmg' ? (hasTrait(h, 'grudge') ? 1.3 : 1) * (hasTrait(h, 'jackpot') ? 1.3 : 1)
   : k === 'hp' ? (hasTrait(h, 'giant') ? 1.4 : 1) * (hasTrait(h, 'jackpot') ? 1.3 : 1) : 1;
 

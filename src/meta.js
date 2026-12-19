@@ -31,7 +31,8 @@ function sanitizeSave(s) {
   out.unlock = Math.max(Math.min(UNLOCK_ALL, Math.max(0, Math.floor(+s.unlock) || 0)), Math.min(UNLOCK_ALL, ow.length));
   out.hints = (Array.isArray(s.hints) ? s.hints : []).filter((h, i, a) => HINT_IDS.includes(h) && a.indexOf(h) === i);
   out.tutorial = typeof s.tutorial === 'boolean' ? s.tutorial : (out.runs > 0 || ow.length > 0); // v0.20: pre-v0.20 saves (no field) already know the game; a stored value is kept as is
-  if (s.musou === true) out.musou = true; // v0.30 무쌍 모드 choice
+  // v0.31: 무쌍 모드 is shelved (the menu toggle is hidden), so a stored choice is not loaded; the code stays
+  if (s.autoCards === true) out.autoCards = true; // v0.31 auto-play hero cards
   if (s.calm === true) out.calm = true; // v0.25 reduce motion
   if (s.lang === 'en' || s.lang === 'ko') out.lang = s.lang; // v0.18 language choice (see src/i18n.js)
   return out;

@@ -165,6 +165,10 @@ function onWinUp(e) {
 window.addEventListener('mouseup', onWinUp);
 window.addEventListener('keydown', e => {
   if (metaScreen) { if (e.code === 'Escape' && metaScreen !== 'menu') showMeta('menu'); return; }
+  if (deckOn() && !gameOver) { // v0.31: Z/X/C pick the open epiphany, else play the hand; M melts the selected hero
+    if (/^Key[ZXC]$/.test(e.code)) { if (lvPick) { const i = 'ZXC'.indexOf(e.code[3]); if (i < lvPick.opts.length) choosePick(i); } else playCard('ZXC'.indexOf(e.code[3])); return; }
+    if (e.code === 'KeyM') { if (selected) askMelt(selected); return; }
+  }
   if (lvPick && /^Key[ZXC]$/.test(e.code)) { choosePick('ZXC'.indexOf(e.code[3])); return; } // v0.26.1: level-up cards
   if (e.code === 'Space') { e.preventDefault(); if (!gameOver) paused = !paused; }
   else if (e.code === 'Escape') { if (aiming) aiming = null; else { selected = null; group = null; } }

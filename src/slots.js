@@ -323,7 +323,7 @@ function onSlimeDeath(src, t) {
 // extra targets of a hero's basic attack on t: enemy units around t (not t itself)
 function cleave(u, t, dmg) {
   if (t.isBarracks || t.isHouse) return;
-  const [r0, share] = HERO_CLEAVE[u.type], r = r0 * (1 + 0.5 * cardN(u, 'aoe') + (u.isHero && hasTrait(u, 'split') ? 0.5 : 0));
+  const [r0, share0] = HERO_CLEAVE[u.type], share = deckOn() && u.side === PLAYER && u.type === 'archer' && synN.archer >= 3 ? 1 : share0, r = r0 * (1 + 0.5 * cardN(u, 'aoe') + (u.isHero && hasTrait(u, 'split') ? 0.5 : 0));
   let n = 0;
   for (const e of units) if (e !== t && e.side !== u.side && e.hp > 0 && !e.isHero && Math.hypot(e.x - t.x, e.y - t.y) <= r) { dealDamage(u, e, dmg * share); n++; }
   effects.push({ blast: true, x: t.x, y: t.y, r: Math.floor(r), side: u.side, t: 0.25, color: u.side === PLAYER ? '#ffe066' : '#ff9a8a' });
@@ -378,6 +378,7 @@ function drawCards() {
   return opts;
 }
 function takeCard(h, k) {
+  if (k && typeof k === 'object') return epiApply(h, k); // v0.31 epiphany (lvOpts gives my heroes epiphany options)
   const before = heroMaxHp(h);
   (h.cards = h.cards || []).push(k);
   if (k === 'hp') h.hp += heroMaxHp(h) - before;
@@ -394,10 +395,10 @@ function openNextPick() {
   lvPending();
   if (lvPick || !lvQueue.length || gameOver) return;
   lvPick = lvQueue.shift();
-  if (!lvPick.opts) lvPick.opts = drawCards(); // the 3 cards are rolled when the level-up is shown
+  if (!lvPick.opts) lvPick.opts = lvOpts(lvPick.h); // the cards are rolled when the level-up is shown (v0.31: 2 epiphany upgrades)
   lvPick.left = LV_PICK_TIME;
   const h = lvPick.h, c = CHARS[h.char];
-  lvEl.innerHTML = '<div class="lvh"><b style="color:' + c.color + '">' + c.name + '</b> ' + L('레벨 ', 'level ') + h.rlv + ' <span class="lvm"></span></div><div class="lvc">' +
+  if (typeof lvPick.opts[0] === 'object') lvEl.innerHTML = epiHtml(h, lvPick.opts); else lvEl.innerHTML = '<div class="lvh"><b style="color:' + c.color + '">' + c.name + '</b> ' + L('레벨 ', 'level ') + h.rlv + ' <span class="lvm"></span></div><div class="lvc">' +
     lvPick.opts.map((k, i) => '<div class="lvcard' + (CARDS[k].rare ? ' rare' : '') + '" data-i="' + i + '"><span class="n">' + LV_KEYS[i] + '</span>' + CARDS[k].name + (CARDS[k].rare ? L('<span class="r">희귀</span>', '<span class="r">Rare</span>') : '') + '</div>').join('') + '</div><div class="lvbar"><i></i></div>';
   lvEl.style.display = 'block';
   placeLvPick();
@@ -405,21 +406,21 @@ function openNextPick() {
 // compact row just above the shop: the bottom of the battlefield on a computer, above the touch bar on a phone
 function placeLvPick() {
   if (lvEl.style.display === 'none' || typeof mobile !== 'undefined' && mobile) { lvEl.style.left = lvEl.style.top = ''; return; }
-  const r = canvas.getBoundingClientRect();
+  const r = canvas.getBoundingClientRect(); // v0.31: the hand hides while this row is open (one bottom row at a time)
   lvEl.style.left = (r.left + r.width / 2 - lvEl.offsetWidth / 2) + 'px'; lvEl.style.top = (r.bottom - lvEl.offsetHeight - 6) + 'px';
 }
 function choosePick(i) {
   if (!lvPick) return;
   const k = lvPick.opts[i];
   takeCard(lvPick.h, k);
-  effects.push({ text: CARDS[k].name, x: lvPick.h.x, y: lvPick.h.y, t: 1.4, max: 1.4, color: '#ffe680', small: true });
+  if (typeof k === 'string') effects.push({ text: CARDS[k].name, x: lvPick.h.x, y: lvPick.h.y, t: 1.4, max: 1.4, color: '#ffe680', small: true });
   lvPick = null; lvEl.style.display = 'none';
   openNextPick(); // the next pending one shows right away
 }
 // battle over (or a bot/test that never shows the row): every pending level-up takes a random one of its cards
 function autoPickAll() {
   if (lvPick) { lvQueue.unshift(lvPick); lvPick = null; lvEl.style.display = 'none'; }
-  for (const q of lvQueue) if (q.h.hp > 0) { const o = q.opts || drawCards(); takeCard(q.h, o[Math.floor(Math.random() * o.length)]); }
+  for (const q of lvQueue) if (q.h.hp > 0) { const o = q.opts || lvOpts(q.h); takeCard(q.h, o[Math.floor(Math.random() * o.length)]); }
   lvQueue = [];
 }
 // once per frame (real time): the 3 s countdown, show the next pending level-up, drop a dead hero's, battle end, "+N more"
@@ -430,7 +431,7 @@ function tickPick(dt) {
   if (!lvPick) return;
   const n = lvPending() - 1, m = lvEl.querySelector('.lvm'), t = n > 0 ? L('+' + n + '개 더', '+' + n + ' more') : '';
   if (m && m.textContent !== t) m.textContent = t;
-  if (dt && !paused && speed > 0 && (lvPick.left -= dt) <= 0) { choosePick(Math.floor(Math.random() * 3)); if (!lvPick) return; } // time's up: a random card, next row starts fresh
+  if (dt && !paused && speed > 0 && (lvPick.left -= dt) <= 0) { choosePick(Math.floor(Math.random() * lvPick.opts.length)); if (!lvPick) return; } // time's up: a random card, next row starts fresh
   const bar = lvEl.querySelector('.lvbar i'); if (bar) bar.style.width = Math.max(0, lvPick.left / LV_PICK_TIME * 100) + '%';
   placeLvPick();
 }

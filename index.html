@@ -156,6 +156,11 @@
   body.mobile #meta { touch-action: pan-y; }
   body.mobile .mb { min-height: 44px; } body.mobile .mb.small { min-height: 38px; padding: 6px 12px; font-size: 13px; }
   body.mobile .mb.big { width: auto; min-width: 280px; }
+  #hand { position: fixed; max-width: 660px; display: none; z-index: 14; background: rgba(16,22,34,0.94); border: 2px solid #5fb0ff; border-radius: 8px; padding: 4px 8px 6px; }
+  #hand .lvh { font-size: 12px; color: #fff; margin-bottom: 4px; } #hand .en { color: #9fd0ff; margin-left: 6px; } #hand .hauto { margin-left: 8px; font-size: 11px; background: #2a2e38; color: #bbb; border: 1px solid #555; border-radius: 4px; cursor: pointer; } #hand .hauto.on { color: #ffd24a; border-color: #ffd24a; }
+  #hand .lvc { display: flex; gap: 6px; } #hand .lvbar { height: 4px; margin-top: 5px; background: #3a3e48; border-radius: 2px; overflow: hidden; } #hand .lvbar i { display: block; height: 100%; background: #5fb0ff; }
+  #hand .lvcard { flex: 1; min-width: 140px; background: #2a2e38; border: 1px solid #5a6070; border-radius: 6px; padding: 4px 8px; cursor: pointer; font-size: 12px; color: #eee; user-select: none; } #hand .lvcard:hover { border-color: #5fb0ff; } #hand .lvcard.rare { border-color: #ff9ae8; background: #3a2440; } #hand .lvcard .n { color: #9fd0ff; font-weight: bold; margin-right: 5px; }
+  body.mobile #hand { left: 2vw; right: 2vw; max-width: none; bottom: 64px; top: auto; padding: 3px 6px; } body.mobile #hand .lvcard { min-width: 0; min-height: 40px; font-size: 12px; }
   body.mobile #lvpick { left: 2vw; right: 2vw; max-width: none; bottom: 64px; top: auto; padding: 4px 6px; }
   body.mobile #lvpick .lvcard { min-width: 0; min-height: 44px; display: flex; align-items: center; font-size: 13px; }
   body.mobile #tutbox { max-width: min(420px, 60vw); font-size: 13px; padding: 6px 10px; }
@@ -372,24 +377,25 @@
   </div>
 </template>
 
-<script src="src/i18n.js?v=v0.30.1"></script>
-<script src="src/config.js?v=v0.30.1"></script>
-<script src="src/meta.js?v=v0.30.1"></script>
-<script src="src/state.js?v=v0.30.1"></script>
-<script src="src/map.js?v=v0.30.1"></script>
-<script src="src/heroes.js?v=v0.30.1"></script>
-<script src="src/units.js?v=v0.30.1"></script>
-<script src="src/slots.js?v=v0.30.1"></script>
-<script src="src/musou.js?v=v0.30.1"></script>
-<script src="src/render.js?v=v0.30.1"></script>
-<script src="src/sprites.js?v=v0.30.1"></script>
-<script src="src/ui.js?v=v0.30.1"></script>
-<script src="src/input.js?v=v0.30.1"></script>
-<script src="src/menus.js?v=v0.30.1"></script>
-<script src="src/guide.js?v=v0.30.1"></script>
-<script src="src/tutorial.js?v=v0.30.1"></script>
-<script src="src/mobile.js?v=v0.30.1"></script>
-<script src="src/main.js?v=v0.30.1"></script>
-<script src="src/autotest.js?v=v0.30.1"></script>
+<script src="src/i18n.js?v=v0.31"></script>
+<script src="src/config.js?v=v0.31"></script>
+<script src="src/meta.js?v=v0.31"></script>
+<script src="src/state.js?v=v0.31"></script>
+<script src="src/map.js?v=v0.31"></script>
+<script src="src/heroes.js?v=v0.31"></script>
+<script src="src/units.js?v=v0.31"></script>
+<script src="src/slots.js?v=v0.31"></script>
+<script src="src/musou.js?v=v0.31"></script>
+<script src="src/deck.js?v=v0.31"></script>
+<script src="src/render.js?v=v0.31"></script>
+<script src="src/sprites.js?v=v0.31"></script>
+<script src="src/ui.js?v=v0.31"></script>
+<script src="src/input.js?v=v0.31"></script>
+<script src="src/menus.js?v=v0.31"></script>
+<script src="src/guide.js?v=v0.31"></script>
+<script src="src/tutorial.js?v=v0.31"></script>
+<script src="src/mobile.js?v=v0.31"></script>
+<script src="src/main.js?v=v0.31"></script>
+<script src="src/autotest.js?v=v0.31"></script>
 </body>
 </html>

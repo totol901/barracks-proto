@@ -81,6 +81,7 @@ function reset() {
   rollShop();
   waveT = WAVE_FIRST; waveN = 0; combo = { n: 0, t: 0, pop: 0 }; swingKills = 0; banners = []; // v0.23
   lvQueue = []; if (lvPick) { lvPick = null; lvEl.style.display = 'none'; }
+  deckReset(); // v0.31 (src/deck.js)
   if (musou) musouSetup(); // v0.30 무쌍 모드 (src/musou.js)
   applyStage(); // v0.19 progressive unlock (src/guide.js)
   if (tut) tutSetup(); // v0.20 tutorial map (src/tutorial.js)

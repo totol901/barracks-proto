@@ -615,6 +615,30 @@ if (autotest) {
   out.push('musou started=' + started + ' over=' + gameOver + ' t=' + Math.round(time) + ' mySpawn=' + spawnedN[PLAYER] + ' mySlimes=' + mySlimes + ' heroes=' + heroesN + ' freed=' + freed + ' trait=' + trait + ' noBase=' + noBase + ' start=' + startHeroes + ' stepIn=' + stepIn + ' lost=' + lost + ' ok=' + ok);
   if (!ok) throw new Error('musou smoke: ' + out[out.length - 1]);
   save = keep; v17 = v17was; enemyShop = shopWas; heroCapOverride = capWas; startHeroAuto = autoWas; slimeCost = costWas; baseGold = baseWas; musou = false; gameOver = null; metaScreen = null; showMeta(null); }
+  // v0.31 classic hero deck: 60 s with a shop bot and auto cards; the hand fills from field heroes, cards get played, my
+  // level-ups are epiphanies, synergies count, melting a hero gives a Legendary card and a mutant slime
+  { const keep = save, v17was = v17, shopWas = enemyShop, capWas = heroCapOverride, autoWas = startHeroAuto, costWas = slimeCost, baseWas = baseGold;
+  v17 = true; enemyShop = true; heroCapOverride = 0; startHeroAuto = true; slimeCost = SLIME_COST; baseGold = BASE_GOLD;
+  save = freshSave(); save.map.intro = true; save.tutorial = true; save.autoCards = true; gold = 0;
+  const started = startRun(1); gold = 40; let handN = 0, epi = 0;
+  for (let f = 0; f < 60 * 30 && !gameOver; f++) {
+    if (gold >= HERO_COST) { const i = shop.findIndex(Boolean); if (i >= 0) buyHero(i); else reroll(); }
+    while (lvQueue.length) { const q = lvQueue.shift(); if (q.h.hp > 0) { const o = lvOpts(q.h); if (typeof o[0] === 'object') epi++; takeCard(q.h, o[0]); } }
+    update(1 / 30); handN = Math.max(handN, hand.length);
+    if (f % 300 === 0) { draw(); drawGoal(); updateHud(); }
+  }
+  const heroes = fieldHeroes(PLAYER), played = cardsPlayed, syn = Object.values(synN).reduce((a, b) => a + b, 0) === heroes.length;
+  const ups = heroes.some(h => h.ups && Object.keys(h.ups).length) || !epi, noStat = heroes.every(h => !(h.cards || []).length);
+  let melted = false, leg = false, mutant = false;
+  if (heroes.length >= 2 && meltCauldron(heroes[0])) {
+    const n0 = units.filter(u => u.side === PLAYER && !u.isHero && traitsOf(u).length >= 1).length, victim = heroes[0];
+    askMelt(victim); melted = askMelt(victim) && victim.hp <= 0;
+    leg = fieldHeroes(PLAYER).some(h => (h.legend || []).length); mutant = units.filter(u => u.side === PLAYER && !u.isHero && traitsOf(u).length >= 1).length > n0;
+  }
+  const ok = started && handN === DECK_HAND && played > 0 && syn && ups && noStat && melted && leg && mutant;
+  out.push('deck31 started=' + started + ' heroes=' + heroes.length + ' hand=' + handN + ' played=' + played + ' epi=' + epi + ' ups=' + ups + ' noStat=' + noStat + ' syn=' + syn + ' melt=' + melted + ' leg=' + leg + ' mutant=' + mutant + ' ok=' + ok);
+  if (!ok) throw new Error('deck smoke: ' + out[out.length - 1]);
+  save = keep; v17 = v17was; enemyShop = shopWas; heroCapOverride = capWas; startHeroAuto = autoWas; slimeCost = costWas; baseGold = baseWas; gameOver = null; metaScreen = null; showMeta(null); }
   runTier = 1; reset(); draw(); updateHud();
   document.title = 'AUTOTEST OK ' + out.join(' | ');
 }

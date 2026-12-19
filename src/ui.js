@@ -96,6 +96,7 @@ function updateHud() {
   document.getElementById('gold').textContent = gold;
   // field heroes x/cap (cap fixed by the land tier), hero bench
   document.getElementById('fieldn').textContent = fieldHeroes(PLAYER).length + '/' + heroCap(PLAYER);
+  renderHand(); meltBtn.style.display = deckOn() ? '' : 'none'; meltBtn.disabled = !canMelt(selected); // v0.31
   document.getElementById('sellsel').disabled = !(selected && selected.isHero && selected.side === PLAYER) || !!gameOver;
   document.getElementById('hbenchn').textContent = heroBench[PLAYER].length + '/' + HERO_BENCH_SIZE;
   hbenchEls.forEach((el, i) => {
