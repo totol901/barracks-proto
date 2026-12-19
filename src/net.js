@@ -11,6 +11,8 @@ let netRole = null; // null = solo, 'host', 'guest'
 const NET_PREFIX = 'barracksproto-';
 const NET_LOOP = new URLSearchParams(location.search).get('net') === 'loop';
 const NET_ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] };
+const NET_CHUNK = 4000; // chars per piece: even all-Korean text (3 bytes a char) stays under PeerJS's 16300-byte JSON limit
+let netChunkId = 0, netChunks = new Map();
 const NET_HB = 1000, NET_TIMEOUT = 6000, NET_JOIN_TIMEOUT = 20000;
 
 const Net = {
@@ -28,7 +30,12 @@ const Net = {
   },
   send(msg) {
     if (!netTr || !Net.peerHere) return false;
-    try { netTr.send(msg); return true; } catch (e) { console.error('Net.send', e); return false; }
+    try { // v0.32.1: PeerJS's JSON channel drops any message of 16300 bytes or more, so big ones go in pieces ('_c')
+      const s = JSON.stringify(msg);
+      if (s.length <= NET_CHUNK) netTr.send(msg);
+      else { const id = ++netChunkId, n = Math.ceil(s.length / NET_CHUNK); for (let i = 0; i < n; i++) netTr.send({ t: '_c', id, i, n, d: s.slice(i * NET_CHUNK, (i + 1) * NET_CHUNK) }); }
+      return true;
+    } catch (e) { console.error('Net.send', e); return false; }
   },
   close() { netClose(); netRefresh(); },
   shareLink() {
@@ -103,7 +110,7 @@ function netLinked(gen) { // the channel to the other side is open (host: a gues
 function netOpened() {
   clearTimeout(netJoinTimer); netJoinTimer = null;
   Net.peerHere = true; Net.error = ''; Net.ping = 0; netLeftFired = false; netLastRecv = performance.now();
-  clearInterval(netHbTimer); netHbTimer = setInterval(netBeat, NET_HB);
+  clearInterval(netHbTimer); netHbTimer = 1; // v0.32.1: beats come from the worker ticker
   Net.status = 'connected'; netRefresh();
   if (typeof coopOnConnected === 'function') netHook(coopOnConnected);
   netBeat();
@@ -113,12 +120,18 @@ function netData(gen, m) {
   netLastRecv = performance.now();
   if (!m || typeof m !== 'object') return;
   const t = typeof m.t === 'string' ? m.t : '';
+  if (!Net.peerHere && netLeftFired && t !== '_bye' && t !== '_full' && netTr) { netOpened(); } // v0.32.1: a false timeout (a stalled tab) heals when data flows again
   if (t[0] === '_') {
     if (t === '_ping') netTr.send({ t: '_pong', ts: m.ts });
     else if (t === '_pong' && typeof m.ts === 'number') { const r = performance.now() - m.ts; Net.ping = Math.round(Net.ping ? Net.ping * 0.7 + r * 0.3 : r); }
     else if (t === '_hi' && netRole === 'guest' && !Net.peerHere) netOpened();
     else if (t === '_full' && netRole === 'guest') netFail(L('그 방에는 이미 다른 친구가 있습니다.', 'Someone else is already in that room.'));
     else if (t === '_bye') netDown(gen);
+    else if (t === '_c' && typeof m.d === 'string') { // a piece of a big message: put it back together, then handle it as one
+      let c = netChunks.get(m.id); if (!c) { c = { n: m.n, got: 0, parts: [] }; netChunks.set(m.id, c); if (netChunks.size > 8) netChunks.delete(netChunks.keys().next().value); }
+      if (c.parts[m.i] === undefined) { c.parts[m.i] = m.d; c.got++; }
+      if (c.got === c.n) { netChunks.delete(m.id); let whole = null; try { whole = JSON.parse(c.parts.join('')); } catch (e) { /* broken: dropped, the game asks for a full snapshot */ } if (whole) netData(gen, whole); }
+    }
     return;
   }
   if (Net.peerHere && typeof coopOnMessage === 'function') netHook(coopOnMessage, m);
@@ -131,6 +144,17 @@ function netDown(gen) { // the other side left (bye, channel closed, or silent f
   if (!netLeftFired) { netLeftFired = true; if (typeof coopOnPeerLeft === 'function') netHook(coopOnPeerLeft); }
   // the host keeps its room open: the same friend (or a new one) can join again and coopOnConnected fires again
 }
+// v0.32.1: a Web Worker ticker (~30 Hz). Worker timers keep running while the tab is hidden, occluded or unfocused, where
+// requestAnimationFrame stops and page timers get throttled; the co-op host runs its sim from it (src/main.js).
+const netTicks = [];
+const netTicker = (() => {
+  let w = null;
+  try { w = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 33);'], { type: 'text/javascript' }))); w.onmessage = () => { for (const f of netTicks) f(); }; }
+  catch (e) { setInterval(() => { for (const f of netTicks) f(); }, 33); } // no workers: plain timer
+  return w;
+})();
+let netBeatAt = 0;
+netTicks.push(() => { const now = performance.now(); if (now - netBeatAt >= NET_HB) { netBeatAt = now; if (netHbTimer) netBeat(); } });
 function netBeat() {
   if (!Net.peerHere || !netTr) return;
   if (performance.now() - netLastRecv > NET_TIMEOUT) { netDown(netGen); return; }
@@ -207,7 +231,7 @@ function netLoopTransport(gen, asHost, room) {
   if (asHost) setTimeout(() => { if (live()) netSetStatus('waiting'); }, 0);
   else { const hello = () => { if (live() && !mate) post('hello', null, '*'); }; hello(); helloT = setInterval(hello, 1000); }
   return {
-    send: m => { if (mate) post('msg', JSON.parse(JSON.stringify(m))); }, // JSON round trip like the real channel
+    send: m => { if (!mate) return; const s = JSON.stringify(m); if (new Blob([s]).size >= 16300) { console.error('loop: message too big for a JSON channel (PeerJS drops these)'); return; } post('msg', JSON.parse(s)); }, // JSON round trip and size limit like the real channel
     close: () => { clearInterval(helloT); if (mate) try { post('bye'); } catch (e) { /* closed */ } bc.close(); },
   };
 }

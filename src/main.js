@@ -3,23 +3,38 @@
 // Classic script: shares the global scope with the other src/ files; index.html loads them in order.
 
 // ---------------- main loop ----------------
-let last = performance.now();
+let last = performance.now(), frameErr = false;
 function frame(now) {
+  frameAt = performance.now();
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   rt += dt; shakeT = Math.max(0, shakeT - dt); flashT = Math.max(0, flashT - dt); msgT = Math.max(0, msgT - dt);
   tickPick(dt);
-  for (let i = 0; i < speed; i++) if (!paused && !gameOver && !metaScreen && !(tut && tut.hold) && !isGuest()) update(dt); // v0.32: a co-op guest only draws host snapshots
-  coopFrame(dt); // 2x = two normal steps per frame; v0.26: a level-up pick no longer holds the battle
+  if (!isHostOnline() && !isGuest()) { simStep(dt); coopFrame(dt); } // v0.32.1: online co-op (host sim, guest bookkeeping) runs on the worker ticker below, so it keeps going while a window isn't painted
   if (gameOver && resultAt !== null && rt >= resultAt && !metaScreen) { resultAt = null; showMeta('result'); }
-  draw();
-  drawGoal();
-  drawVersion();
-  tickGuide(dt);
-  tickTutorial(dt);
-  updateHud();
-  requestAnimationFrame(frame);
+  requestAnimationFrame(frame); // v0.32.1: asked first, so one bad frame can't stop the loop for good
+  try {
+    draw();
+    drawGoal();
+    drawVersion();
+    coopDrawOverlay();
+    tickGuide(dt);
+    tickTutorial(dt);
+    updateHud();
+  } catch (e) { if (!frameErr) { frameErr = true; console.error('frame', e); } }
 }
+
+// 2x = two normal steps per frame; v0.26: a level-up pick no longer holds the battle; v0.32: a co-op guest only draws host snapshots
+function simStep(dt) { for (let i = 0; i < speed; i++) if (!paused && !gameOver && !metaScreen && !(tut && tut.hold) && !isGuest()) update(dt); }
+let hostTickAt = performance.now(), frameAt = performance.now();
+netTicks.push(() => {
+  const now = performance.now(); let d = Math.min(1, (now - hostTickAt) / 1000); hostTickAt = now;
+  // a co-op window that isn't painting (rt frozen) still gets its result screen
+  if ((isGuest() || isHostOnline()) && gameOver && resultAt !== null && !metaScreen && now - frameAt > 500) { resultAt = null; showMeta('result'); }
+  if (isGuest()) { coopFrame(d); return; }
+  if (!isHostOnline()) return;
+  while (d > 1e-4) { const s = Math.min(0.05, d); simStep(s); coopFrame(s); d -= s; } // catch up on real time in steps
+});
 
 // Headless self-test: open index.html#autotest (or #autotest=SEED) to simulate ~3.5 minutes and print a summary in the title.
 const autotest = /^#autotest(=(\d+))?$/.exec(location.hash);

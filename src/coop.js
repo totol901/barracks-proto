@@ -14,7 +14,10 @@ const COOP_TINT = ['#7fe0ff', '#ffc65a']; // owner marks on heroes and houses (m
 const isGuest = () => coop && typeof netRole !== 'undefined' && netRole === 'guest';
 const isHostOnline = () => coop && typeof netRole !== 'undefined' && netRole === 'host';
 const coopSend = m => { if (typeof Net !== 'undefined' && Net.peerHere) Net.send(m); };
-let coopStarting = false, coopHostGone = false;
+let guestGaps = 0, guestFullAsk = -9;
+const wt = () => performance.now() / 1000; // v0.32.1: wall clock (rt stops while a window isn't painted)
+let coopStarting = false, coopHostGone = false, peerTime = null, peerTimeAt = 0, guestWait = false, guestLastK = 0, guestStatT = 0;
+const COOP_WAIT_SECS = 2, COOP_HOST_GONE_SECS = 15; // guest: "waiting for the host" after this gap; the battle ends this long after the host left
 
 // ---------------- starting a co-op battle ----------------
 function coopBegin(ai1, deck1) {
@@ -137,7 +140,7 @@ function coopSendSnap(full) {
   let tiles = '';
   for (let i = 0; i < owner.length; i++) tiles += String.fromCharCode(48 + owner[i] + 1 + 3 * tileKind[i]);
   const tp = []; for (let i = 0; i < tillP.length; i++) if (tillP[i] > 0 || buildP[i] > 0) tp.push(i, rnd(tillP[i]), rnd(buildP[i]));
-  const m = { t: 's', k: ++snapSeq, tm: rnd(time), go: gameOver, ob: overBy, pa: paused, ord: units.map(o => o.id), u,
+  const m = { t: 's', k: ++snapSeq, full: !!full, tm: rnd(time), go: gameOver, ob: overBy, pa: paused, ord: units.map(o => o.id), u,
     b: barracks.map(san), hs, hord: houses.map(h => h.id), fx: fx.map(san), bn: bn.map(b => ({ ...b })), tp,
     p: PS.map(p => ({ g: p.gold, s: p.shop, sy: p.synN, e: rnd(p.energy), ai: p.ai })), bench: PS[1].bench.map(san),
     w: { waveT: rnd(waveT), waveN, cs: comebackSide, sup: supplyN, eg: egold, sp: spawnedN } };
@@ -157,6 +160,7 @@ function coopFrame(dt) {
 // ---------------- the guest side ----------------
 let guestById = new Map(), guestHouses = new Map(), guestLastSnap = 0, guestEnded = false;
 function coopGuestStart(m) {
+  guestLastSnap = wt(); guestLastK = 0; guestWait = false; peerTime = null;
   coop = true; coopMe = 1; coopAi1 = false; coopHostGone = false; guestEnded = false;
   runRegion = null; runRule = null; runTier = m.tier || 1; musou = false; v17 = true;
   stage = m.stage !== undefined ? m.stage : UNLOCK_ALL;
@@ -170,26 +174,32 @@ function coopGuestStart(m) {
 const refFix = o => { for (const k of Object.keys(o)) { const v = o[k]; if (v && typeof v === 'object' && v.ref !== undefined) o[k] = guestById.get(v.ref) || null; } };
 function coopApplySnap(m) {
   if (!coop || coopMe !== 1) return;
-  guestLastSnap = rt;
+  let needFull = false;
+  if (guestLastK && m.k !== guestLastK + 1) { guestGaps++; if (!m.full) needFull = true; } // v0.32.1: a gap in the snapshot chain asks for a full one
+  if (guestWait) { guestWait = false; coopSend({ t: 'full' }); }
+  guestLastK = m.k; guestLastSnap = wt(); peerTime = m.tm; peerTimeAt = wt();
+  if (coopHostGone) { coopHostGone = false; if (overBy === 'host') { gameOver = null; overBy = null; } } // the host is back
   time = m.tm; paused = m.pa;
   for (const [id, d] of m.u) {
     let o = guestById.get(id);
-    if (!o) { o = d.isHero || d.isBarracks ? {} : makeSlime({}); guestById.set(id, o); }
+    if (!o) { if (typeof d.x !== 'number' || typeof d.side !== 'number') { needFull = true; continue; } o = d.isHero || d.isBarracks ? {} : makeSlime({}); guestById.set(id, o); } // v0.32.1: a unit we never saw whole: resync
     for (const k of Object.keys(d)) { if (d[k] === null) delete o[k]; else o[k] = d[k]; }
   }
   const alive = new Set(m.ord);
   for (const id of [...guestById.keys()]) if (!alive.has(id)) guestById.delete(id);
-  units = m.ord.map(id => guestById.get(id)).filter(Boolean);
+  units = m.ord.map(id => guestById.get(id)).filter(u => u && typeof u.x === 'number');
   for (const o of units) refFix(o);
   barracks = m.b;
-  for (const [id, d] of m.hs) { let o = guestHouses.get(id); if (!o) guestHouses.set(id, o = {}); for (const k of Object.keys(d)) { if (d[k] === null) delete o[k]; else o[k] = d[k]; } }
+  for (const [id, d] of m.hs) { let o = guestHouses.get(id); if (!o) { if (typeof d.x !== 'number') { needFull = true; continue; } guestHouses.set(id, o = {}); } for (const k of Object.keys(d)) { if (d[k] === null) delete o[k]; else o[k] = d[k]; } }
   const hk = new Set(m.hord); for (const id of [...guestHouses.keys()]) if (!hk.has(id)) guestHouses.delete(id);
-  houses = m.hord.map(id => guestHouses.get(id)).filter(Boolean);
+  houses = m.hord.map(id => guestHouses.get(id)).filter(h => h && typeof h.x === 'number');
+  if (needFull && wt() - guestFullAsk > 0.5) { guestFullAsk = wt(); coopSend({ t: 'full' }); }
   for (const b of barracks) refFix(b);
   if (m.tiles) for (let i = 0; i < m.tiles.length; i++) { const c = m.tiles.charCodeAt(i) - 48, k = c >= 3 ? 1 : 0; tileKind[i] = k; owner[i] = c - 3 * k - 1; }
   tillP.fill(0); buildP.fill(0); for (let i = 0; i < m.tp.length; i += 3) { tillP[m.tp[i]] = m.tp[i + 1]; buildP[m.tp[i]] = m.tp[i + 2]; }
   for (const e of m.fx) effects.push(e);
   for (const b of m.bn) banners.push(b);
+  if (effects.length > 400) effects.splice(0, effects.length - 400); if (banners.length > 3) banners.splice(0, banners.length - 3);
   m.p.forEach((p, i) => { PS[i].gold = p.g; PS[i].shop = p.s; PS[i].synN = p.sy; PS[i].energy = p.e; PS[i].ai = p.ai; });
   PS[1].bench = m.bench.map(h => { const o = guestById.get(h.id) || h; Object.assign(o, h); return o; });
   waveT = m.w.waveT; waveN = m.w.waveN; comebackSide = m.w.cs; supplyN = m.w.sup; egold = m.w.eg; spawnedN = m.w.sp;
@@ -200,7 +210,10 @@ function coopApplySnap(m) {
 }
 // between snapshots: units keep stepping, effects and banners fade, and the battle end pays the guest their own rewards
 function coopGuestTick(dt) {
-  if (!paused && !gameOver) { time += dt; for (const u of units) if (u.moving) u.moving.t = Math.min(u.moving.total, u.moving.t + dt); }
+  guestWait = !gameOver && wt() - guestLastSnap > COOP_WAIT_SECS; // v0.32.1: no snapshot for 2 s: say so and stand still
+  if ((guestStatT -= dt) <= 0) { guestStatT = 1; coopSend({ t: 'g', tm: rnd(time), k: guestLastK }); } // tell the host how far this screen is
+  if (coopHostGone && !gameOver && wt() - coopHostGone > COOP_HOST_GONE_SECS) { banner(L('호스트가 나갔습니다', 'The host left'), '#ff8866', 4, 26); notify(L('호스트가 나갔습니다. 전투가 끝났습니다', 'The host left. The battle is over')); gameOver = 'lose'; overBy = 'host'; paused = true; }
+  if (!paused && !gameOver && !guestWait) { time += dt; for (const u of units) if (u.moving) u.moving.t = Math.min(u.moving.total, u.moving.t + dt); }
   for (const e of effects) e.t -= dt;
   effects = effects.filter(e => e.t > 0);
   juiceTick(dt);
@@ -217,6 +230,8 @@ function coopOnMessage_(m) {
   if (netRole === 'host') {
     if (m.t === 'hello') { coopGuestDeck = Array.isArray(m.deck) ? m.deck.filter(c => CHARS[c]) : null; if (coop && !gameOver) { PS[1].deck = coopGuestDeck; PS[1].ai = false; coopSnapReset(); coopSend({ t: 'start', tier: runTier, stage, heights, v: GAME_VERSION }); coopSendSnap(true); } }
     else if (m.t === 'c' && coop && !gameOver) coopCmd(1, m);
+    else if (m.t === 'full') snapFullT = COOP_FULL_SECS; // the next snapshot is a full one
+    else if (m.t === 'g') { peerTime = m.tm; peerTimeAt = wt(); }
   } else if (netRole === 'guest') {
     if (m.t === 'start') coopGuestStart(m);
     else if (m.t === 's') coopApplySnap(m);
@@ -227,8 +242,8 @@ function coopOnPeerLeft_() {
   if (netRole === 'host') {
     if (coop && !gameOver) { PS[1].ai = true; coopAi1 = true; banner(L('친구가 나갔습니다. AI 동료가 아래 솥을 맡습니다', 'Your friend left. An AI ally takes the bottom cauldron'), COOP_TINT[1], 3, 20); notify(L('친구가 나갔습니다: AI 동료가 이어받음', 'Friend left: the AI ally takes over')); }
   } else if (netRole === 'guest') {
-    coopHostGone = true;
-    if (coop && !gameOver) { banner(L('호스트가 나갔습니다', 'The host left'), '#ff8866', 4, 26); notify(L('호스트가 나갔습니다. 전투가 끝났습니다', 'The host left. The battle is over')); gameOver = 'lose'; overBy = 'host'; paused = true; }
+    coopHostGone = wt(); // v0.32.1: wait COOP_HOST_GONE_SECS for it to come back before ending the battle
+    if (coop && !gameOver) notify(L('호스트 연결이 끊겼습니다. 기다리는 중...', 'Lost the host. Waiting...'));
   }
 }
 
@@ -237,16 +252,34 @@ if (typeof globalThis.coopOnMessage !== 'function') globalThis.coopOnMessage = c
 if (typeof globalThis.coopOnPeerLeft !== 'function') globalThis.coopOnPeerLeft = coopOnPeerLeft_;
 
 // ---------------- HUD: who is who ----------------
-let allyEl = null;
+let allyEl = null, syncEl = null;
 function coopAllyHud() {
   if (!allyEl) {
     const g = document.getElementById('gold'); if (!g || !g.parentElement) return;
     allyEl = document.createElement('div'); allyEl.className = 'stat'; allyEl.id = 'allyrow';
     g.parentElement.parentElement.insertBefore(allyEl, g.parentElement.nextSibling);
+    syncEl = document.createElement('div'); syncEl.className = 'stat'; syncEl.id = 'syncrow'; syncEl.style.fontSize = '11px';
+    allyEl.parentElement.insertBefore(syncEl, allyEl.nextSibling);
   }
   allyEl.style.display = coop ? '' : 'none';
-  if (!coop) return;
+  if (!coop) { syncEl.style.display = 'none'; return; }
   const o = 1 - curP, P_ = PS[o];
+  const mmss = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+  const online = typeof netRole !== 'undefined' && !!netRole, ago = wt() - peerTimeAt;
+  const sync = !online ? '' : peerTime === null ? L('대기', 'waiting') : (isGuest() ? L('호스트 ', 'host ') : L('친구 화면 ', 'friend screen ')) + mmss(peerTime) +
+    (ago > COOP_WAIT_SECS ? ' <span style="color:#ff8866">' + L('멈춤 ', 'stalled ') + Math.round(ago) + L('초', 's') + '</span>' : ' <span style="color:#9f9">\u25CF</span>');
   allyEl.innerHTML = '<span style="color:' + COOP_TINT[o] + '">' + (P_.ai ? L('AI 동료', 'AI ally') : L('친구', 'Friend')) + L(' 골드', ' gold') + '</span><b>' + Math.floor(P_.gold) + '</b>';
+  syncEl.style.display = sync ? '' : 'none'; // v0.32.1: is the other side running? (its battle time, or how long it has been silent)
+  if (sync) syncEl.innerHTML = '<span>' + L('동기화 (내 ', 'Sync (me ') + mmss(time) + ')</span><b style="font-weight:normal">' + sync + '</b>';
   allyEl.title = L('내 솥과 영웅은 ', 'My cauldron and heroes are marked ') + (curP ? L('주황', 'orange') : L('하늘색', 'sky blue')) + L('으로 표시됩니다. 골드, 상점, 대기석, 시너지는 각자 따로입니다.', '. Gold, shop, bench and synergies are each player\'s own.');
+}
+
+// v0.32.1 guest: a band over the battlefield while no snapshot arrives
+function coopDrawOverlay() {
+  if (!isGuest() || !(guestWait || (coopHostGone && !gameOver))) return;
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = 'rgba(10,11,15,0.72)'; ctx.fillRect(0, canvas.height / 2 - 30, canvas.width, 60);
+  ctx.fillStyle = '#ffd24a'; ctx.font = 'bold 20px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText((coopHostGone ? L('호스트 연결이 끊겼습니다', 'Lost the host') : L('호스트를 기다리는 중', 'Waiting for the host')) + ' (' + Math.round(wt() - guestLastSnap) + L('초)', ' s)'), canvas.width / 2, canvas.height / 2);
+  ctx.restore();
 }
