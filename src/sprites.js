@@ -169,6 +169,7 @@ function drawHouse(h) {
   ctx.globalAlpha = 0.5 * (1 - sp); ctx.fillStyle = '#ddd';
   ctx.beginPath(); ctx.arc(X + 5.5 + sp * 4, Y - 15 - sp * 10, 1.5 + sp * 2.5, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
   ctx.restore();
+  if (h.mut) drawMutHouse(h, X, Y); // v0.28: glow, icon, name tag, links (the house body stays dimmed)
   if (h.hp < h.maxHp) hpBar(X - 12, Y + 13, 24, h.hp / h.maxHp);
   // next slime: a thin bar under the house
   ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(X - 12, Y + 17, 24, 2);

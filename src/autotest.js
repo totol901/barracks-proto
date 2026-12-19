@@ -554,6 +554,28 @@ if (autotest) {
   showMeta(null); runRegion = null; runRule = null;
   out.push('conquest far=' + farR + ' r1=' + r1 + ' harvest=' + hv + ' won1=' + g1 + ' bonusGold=' + gB + ' wallHp=' + wallHp + ' drought=' + dr +
            ' lost=' + lostR + ' owned=' + own3 + ' hills=' + hillsOk + ' homeSafe=' + homeSafe + ' repair=' + mjunk.owned.join('+') + ',' + mjunk.intro); }
+  // v0.28 mutant houses: chance, forge buff + link, chapel heal, brewery gold, powder blast, orphanage slime, melt locks a trait in
+  { const v17was = v17; v17 = true; runTier = 1; reset(); units = units.filter(u => u.isHero);
+  let nm = 0; for (let i = 0; i < 2000; i++) { const d = { id: -1, side: PLAYER, x: 0, y: 0, hp: 1 }; rollHouseMut(d); if (d.mut) nm++; } effects = [];
+  const b0 = barracks.find(b => b.alive && b.side === PLAYER), hx = Math.min(COLS - 6, b0.x + 2), hy = b0.y;
+  const mk = (x, y, k) => { const h = makeHouse(PLAYER, x, y); h.mut = k; h.sym = HMUT[k].sym; h.orphT = ORPHAN_EVERY; return h; };
+  const f1 = mk(hx, hy, 'forge'), sl = makeSlime({ id: nextId++, side: PLAYER, hp: 10, x: hx + 1, y: hy + 1, moving: null, atkCd: 9, home: -1, mode: 'hold', order: { x: hx + 1, y: hy + 1 } });
+  units.push(sl); hmutT = 0; updateMutHouses(0.1); const fm1 = sl.forgeMul;
+  const f2 = mk(hx + 2, hy, 'forge'); hmutT = 0; updateMutHouses(0.1); const fm2 = sl.forgeMul;
+  houses = houses.filter(h => h !== f1 && h !== f2);
+  const ch = mk(hx, hy, 'chapel'); sl.peak = 20; sl.hp = 10; updateMutHouses(1); const healed = sl.hp > 10; houses = houses.filter(h => h !== ch);
+  const br = mk(hx, hy, 'brewery'), bg = houseGold(br); br.mut = null; const bg0 = houseGold(br); houses = houses.filter(h => h !== br);
+  const pw = mk(hx, hy, 'powder'), foe = makeSlime({ id: nextId++, side: ENEMY, hp: 100, peak: 100, x: hx, y: hy + 1, moving: null, atkCd: 9, home: -1, mode: 'hold', order: { x: hx, y: hy + 1 } });
+  units.push(foe); pw.hp = 0; removeDeadHouses(); const blast = Math.round(100 - foe.hp);
+  const orf = mk(hx, hy, 'orphanage'); orf.orphT = 0.05; sl.x = hx + 1; const n0 = units.length; updateMutHouses(0.1); const orph = units.length - n0;
+  orf.mut = 'forge'; orf.sym = 'villager'; feedHouse(orf);
+  const v = barracks.filter(b => b.alive && b.side === PLAYER).reduce((a, b) => Math.hypot(b.x - hx, b.y - hy) < Math.hypot(a.x - hx, a.y - hy) ? b : a);
+  const q = (v.mutQ || []).join(), ing = v.ingr && v.ingr.villager;
+  units = units.filter(u => !(u.x === v.x && u.y === v.y)); spawn(v); const born = units[units.length - 1];
+  const ok = nm > 300 && nm < 500 && Math.abs(fm1 - 1.3) < 1e-6 && Math.abs(fm2 - 1.45) < 1e-6 && healed && bg === bg0 + 1 && blast === POWDER_DMG && orph === 1 && q === 'grudge' && ing === 1 && hasTrait(born, 'grudge') && !(v.mutQ || []).length;
+  if (!ok) throw new Error('mutant houses: ' + [nm, fm1, fm2, healed, bg, bg0, blast, orph, q, ing, traitsOf(born)].join(','));
+  out.push('mutHouses chance=' + (nm / 20).toFixed(1) + '% forge=' + fm1 + '->' + fm2 + ' chapel=' + healed + ' brew=' + bg0 + '->' + bg + ' powder=' + blast + ' orphan=' + orph + ' melt=' + q + ' ingr=' + ing + ' born=' + traitsOf(born).join('+') + ' ok=' + ok);
+  v17 = v17was; }
   // v0.18.1: every conquest region starts and runs a few frames without throwing (the 고지대 hills once went above MAX_HEIGHT and broke draw)
   { const keep = save, v17was = v17; v17 = true; const bad = []; let maxH = 0, runs = 0;
   for (let rep = 0; rep < 4; rep++) for (let r = 1; r < REGIONS.length; r++) {
@@ -598,7 +620,7 @@ if (location.hash === '#langscan') {
      if(lvQueue.length&&!lvPick){openNextPick();domScan('lvpick');tickPick();domScan('lvpick');choosePick(0);}
    }
    const hs=units.filter(u=>u.isHero&&u.side===PLAYER);if(hs[0]){selectHero(hs[0]);hs[0].mode='hold';draw();updateHud();domScan('sel');paused=true;draw();}
-   const h=houses.find(o=>o.side===PLAYER&&o.hp>0);if(h){openHouseMenu(h);domScan('hm');feedHouse(h);for(const e of effects)note('fx',e.text);}
+   const h=houses.find(o=>o.side===PLAYER&&o.hp>0);if(h){for(const k of HMUT_KEYS){h.mut=k;h.sym=HMUT[k].sym;note('tip',houseTip(h));openHouseMenu(h);domScan('hm'+k);draw();}rollHouseMut({id:-1,side:PLAYER,x:h.x,y:h.y,hp:1});h.mut='powder';mutHouseFalls(h);h.mut='forge';openHouseMenu(h);domScan('hm');feedHouse(h);for(const e of effects)note('fx',e.text);for(const b of barracks)note('tip',vatTip(b));}
    updateHud();domScan('stance');
    for(const k of Object.keys(UPGRADES))note('upv',String(upgradeValue(k,1)));
    gameOver='lose';draw();endRun(false);showMeta('result');domScan('result');

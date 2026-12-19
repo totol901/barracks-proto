@@ -52,11 +52,11 @@ function addTrait(u, k) { if (!u.traits) u.traits = []; if (!u.traits.includes(k
 function spinBoard(b) {
   if (b.forceGrid) { const grid = b.forceGrid; b.forceGrid = null; return { grid, lines: SLOT_LINES.filter(l => grid[l[0]] === grid[l[1]] && grid[l[1]] === grid[l[2]]) }; } // v0.20 tutorial
   const bias = b.bias && b.bias.n > 0 ? b.bias.sym : null;
-  const tot = SYM_KEYS.length - 1 + (bias ? SLOT_FEED_WEIGHT : 1);
+  let tot = 0; for (const k of SYM_KEYS) tot += symWeight(b, k, bias); // v0.28: melted mutant houses stay as ingredients
   const grid = [];
   for (let i = 0; i < 9; i++) {
     let r = Math.random() * tot, pick = SYM_KEYS[0];
-    for (const k of SYM_KEYS) { r -= k === bias ? SLOT_FEED_WEIGHT : 1; if (r < 0) { pick = k; break; } }
+    for (const k of SYM_KEYS) { r -= symWeight(b, k, bias); if (r < 0) { pick = k; break; } }
     grid.push(pick);
   }
   if (bias) { b.bias.n--; if (b.bias.n <= 0) b.bias = null; }
@@ -76,6 +76,7 @@ function slotSpawn(b, u) {
   const full = grid.every(s => s === grid[0]);
   const jackpot = lines.length >= 3 || full;
   for (const l of lines) addTrait(u, SYMS[grid[l[0]]].trait);
+  takeMeltTrait(b, u); // v0.28
   if (jackpot) { u.traits = [...new Set(['jackpot', ...traitsOf(u)])].slice(0, TRAIT_CAP); if (u.traits.length < TRAIT_CAP) addTrait(u, SYMS[SYM_KEYS[Math.floor(Math.random() * SYM_KEYS.length)]].trait); }
   // one small random stat roll
   const roll = Math.floor(Math.random() * 3), amt = Math.round((Math.random() * 0.5 - 0.2) * 100) / 100; // -20% .. +30%
@@ -161,6 +162,11 @@ function feedHouse(h) {
   houses = houses.filter(o => o !== h);
   countTerritory();
   if (v.bias && v.bias.sym === h.sym) v.bias.n += SLOT_FEED_SPINS; else v.bias = { sym: h.sym, n: SLOT_FEED_SPINS };
+  if (h.mut) { // v0.28: the next slime carries its trait; its ingredient stays in this 솥 for the battle
+    (v.mutQ = v.mutQ || []).push(hmutTrait(h.mut)); v.ingr = v.ingr || {}; v.ingr[h.sym] = (v.ingr[h.sym] || 0) + 1;
+    const tr = TRAITS[hmutTrait(h.mut)];
+    effects.push({ text: HMUT[h.mut].icon + ' → ' + tr.icon + ' ' + tr.name + L(' 확정!', ' locked in!'), x: v.x, y: v.y - 0.7, t: 1.8, max: 1.8, color: HMUT[h.mut].color });
+  }
   effects.push({ x1: h.x, y1: h.y, x2: v.x, y2: v.y, side: PLAYER, t: 0.7, w: 4, color: '#b07aff' });
   effects.push({ burst: true, x: h.x, y: h.y, t: 0.8, max: 0.8, color: '#b07aff', colors: ['#b07aff', '#ffd24a', '#e8d6a8'], n: 16 });
   effects.push({ text: L('솥으로! ', 'Into the pot! ') + SYMS[h.sym].icon + ' x' + v.bias.n, x: v.x, y: v.y, t: 1.6, max: 1.6, color: '#d9a0ff' });
@@ -170,6 +176,106 @@ function feedHouse(h) {
   shake(0.2, 3);
   notify(L('집 하나를 솥에 넣었습니다. 다음 ' + v.bias.n + '번은 ' + SYMS[h.sym].name + ' 쪽으로', 'A house went into the pot. Next ' + v.bias.n + ' spins lean ' + SYMS[h.sym].name));
   return true;
+}
+
+// ---------------- v0.28: mutant houses (돌연변이 집) ----------------
+// A fresh house is sometimes a mutant (both sides). It works while it stands; melting it guarantees the next slime of that
+// 솥 carries its trait and leaves its ingredient in the 솥 for the rest of the battle (every later spin leans that way).
+// 2+ mutant houses of one type within VILLAGE_RADIUS strengthen each other (HMUT_SYN per extra one, up to HMUT_SYN_MAX extras).
+const HMUT_CHANCE = 0.2, HMUT_RANGE = 2, HMUT_SYN = 0.5, HMUT_SYN_MAX = 2;
+const FORGE_DMG = 0.3, CHAPEL_HEAL = 1.2, POWDER_DMG = 25, BREWERY_GOLD = 1, ORPHAN_EVERY = 12, HMUT_INGR_WEIGHT = 1;
+const HMUT = {
+  forge:     { name: L('대장간', 'Forge'), icon: '⚒️', color: '#ff9a4a', sym: 'villager',
+               desc: p => L('둘레 ' + HMUT_RANGE + '칸의 내 슬라임 피해 +' + Math.round(FORGE_DMG * p * 100) + '%', 'Own slimes within ' + HMUT_RANGE + ' tiles deal +' + Math.round(FORGE_DMG * p * 100) + '% damage') },
+  chapel:    { name: L('교회', 'Chapel'), icon: '⛪', color: '#fff0a0', sym: 'crop',
+               desc: p => L('둘레 ' + HMUT_RANGE + '칸의 내 유닛 초당 HP +' + fmt1(CHAPEL_HEAL * p), 'Heals own units within ' + HMUT_RANGE + ' tiles ' + fmt1(CHAPEL_HEAL * p) + ' HP/s') },
+  powder:    { name: L('화약고', 'Powder house'), icon: '💣', color: '#ff5a3a', sym: 'ember',
+               desc: p => L('부서지면 폭발: 둘레 ' + HMUT_RANGE + '칸의 적에게 ' + Math.round(POWDER_DMG * p) + ' 피해', 'Explodes when destroyed: ' + Math.round(POWDER_DMG * p) + ' damage to enemies within ' + HMUT_RANGE + ' tiles') },
+  brewery:   { name: L('양조장', 'Brewery'), icon: '🍺', color: '#e8b84a', sym: 'coin',
+               desc: p => L('2초마다 골드 +' + Math.round(BREWERY_GOLD * p) + ' (영지 수입 상한과 유지비 적용)', '+' + Math.round(BREWERY_GOLD * p) + ' gold every 2 s (estate cap and upkeep apply)') },
+  orphanage: { name: L('고아원', 'Orphanage'), icon: '🍼', color: '#ffb0e0', sym: 'bone',
+               desc: p => L(fmt1(ORPHAN_EVERY / p) + '초마다 공짜 작은 슬라임', 'A free small slime every ' + fmt1(ORPHAN_EVERY / p) + ' s') },
+};
+const HMUT_KEYS = Object.keys(HMUT);
+function fmt1(v) { return String(Math.round(v * 10) / 10); }
+const hmutTrait = k => SYMS[HMUT[k].sym].trait;
+// same-type mutant houses of the side near h, and the effect multiplier they give
+const hmutKin = h => houses.filter(o => o !== h && o.hp > 0 && o.mut === h.mut && o.side === h.side && cheb(o.x, o.y, h.x, h.y) <= VILLAGE_RADIUS);
+const hmutPower = h => 1 + HMUT_SYN * Math.min(HMUT_SYN_MAX, hmutKin(h).length);
+// called from makeHouse
+function rollHouseMut(h) {
+  if (tut || Math.random() >= HMUT_CHANCE) return;
+  h.mut = HMUT_KEYS[Math.floor(Math.random() * HMUT_KEYS.length)];
+  h.sym = HMUT[h.mut].sym; h.orphT = ORPHAN_EVERY;
+  const m = HMUT[h.mut];
+  effects.push({ burst: true, x: h.x, y: h.y, t: 0.9, max: 0.9, color: m.color, colors: [m.color, '#fff', '#b07aff'], n: 18 });
+  effects.push({ pop: true, x: h.x, y: h.y, side: h.side, t: 0.5, max: 0.5, color: m.color });
+  effects.push({ text: L('돌연변이 집! ', 'Mutant house! ') + m.icon + ' ' + m.name, x: h.x, y: h.y - 0.6, t: 1.8, max: 1.8, color: m.color });
+  if (hmutKin(h).length) effects.push({ text: L('연결! 효과 x', 'Linked! effect x') + hmutPower(h), x: h.x, y: h.y + 0.4, t: 1.6, max: 1.6, color: '#fff', small: true });
+}
+// house gold of one house (incomeParts and goldTickFx): breweries add theirs inside the estate cap
+const houseGold = h => HOUSE_GOLD + (inVillage(h) ? VILLAGE_GOLD : 0) + (h.mut === 'brewery' ? Math.round(BREWERY_GOLD * hmutPower(h)) : 0);
+let hmutT = 0;
+// forge buffs (refreshed 4x a second), chapel heals, orphanage slimes
+function updateMutHouses(dt) {
+  const ms = houses.filter(h => h.mut && h.hp > 0);
+  hmutT -= dt;
+  if (hmutT <= 0) {
+    hmutT = 0.25;
+    for (const u of units) u.forgeMul = 1;
+    for (const h of ms) if (h.mut === 'forge') { const m = 1 + FORGE_DMG * hmutPower(h);
+      for (const u of units) if (!u.isHero && u.side === h.side && u.hp > 0 && cheb(u.x, u.y, h.x, h.y) <= HMUT_RANGE && m > u.forgeMul) u.forgeMul = m; }
+  }
+  for (const h of ms) {
+    if (h.mut === 'chapel') { const a = CHAPEL_HEAL * hmutPower(h) * dt;
+      for (const u of units) if (u.side === h.side && u.hp > 0 && cheb(u.x, u.y, h.x, h.y) <= HMUT_RANGE) heal(u, a); }
+    else if (h.mut === 'orphanage' && (h.orphT -= dt * hmutPower(h)) <= 0) {
+      if (tileTaken({ side: h.side }, h.x, h.y)) { h.orphT = 0; continue; }
+      h.orphT = ORPHAN_EVERY;
+      units.push(makeSlime({ id: nextId++, side: h.side, hp: HOUSE_SPAWN_POWER * HP_PER_POWER, x: h.x, y: h.y, moving: null, atkCd: 0, home: -1, house: h.id, mode: 'march', order: null }));
+      effects.push({ text: HMUT.orphanage.icon, x: h.x, y: h.y, t: 0.8, max: 0.8, color: HMUT.orphanage.color, small: true, rise: 0.4 });
+    }
+  }
+}
+// called from removeDeadHouses for a house that was destroyed (not melted)
+function mutHouseFalls(h) {
+  if (h.mut !== 'powder') return;
+  const d = POWDER_DMG * hmutPower(h);
+  for (const e of units) if (e.side !== h.side && e.hp > 0 && cheb(e.x, e.y, h.x, h.y) <= HMUT_RANGE) dealDamage(h, e, d);
+  effects.push({ burst: true, x: h.x, y: h.y, t: 0.9, max: 0.9, color: '#ff5a3a', colors: ['#ff5a3a', '#ffd24a', '#fff', '#555'], n: 30 });
+  effects.push({ text: L('펑! 화약고', 'BOOM! Powder house'), x: h.x, y: h.y, t: 1.2, max: 1.2, color: '#ff8a5a' });
+  shake(0.3, h.side === PLAYER ? 4 : 6);
+}
+// called from slotSpawn: a melted mutant house's trait rides on the next slime of that 솥
+function takeMeltTrait(b, u) { if (b.mutQ && b.mutQ.length) addTrait(u, b.mutQ.shift()); }
+// slot weight of symbol k at vat b (bias from 솥에 넣기 plus the battle's remembered ingredients)
+const symWeight = (b, k, bias) => (k === bias ? SLOT_FEED_WEIGHT : 1) + (b.ingr && b.ingr[k] ? b.ingr[k] * HMUT_INGR_WEIGHT : 0);
+// the synergy links and the mutant look of a house (drawn after the dimmed house body)
+function drawMutHouse(h, X, Y) {
+  const m = HMUT[h.mut], p = hmutPower(h), pulse = 0.5 + 0.5 * Math.sin(time * 4 + h.id);
+  for (const o of hmutKin(h)) if (o.id > h.id) { // link to each same-type neighbour once
+    const [X2, Y2] = P(o.x, o.y);
+    ctx.save(); ctx.strokeStyle = m.color; ctx.globalAlpha = 0.35 + 0.3 * pulse; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.lineDashOffset = -time * 12;
+    ctx.beginPath(); ctx.moveTo(X, Y + 4); ctx.lineTo(X2, Y2 - 5); ctx.stroke(); ctx.restore();
+  }
+  ctx.save(); ctx.strokeStyle = m.color; ctx.globalAlpha = 0.55 + 0.35 * pulse; ctx.lineWidth = p > 1 ? 3 : 2;
+  ctx.beginPath(); ctx.ellipse(X, Y + 12, 17 + 2 * pulse, 5 + pulse, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+  ctx.font = '12px "Segoe UI Emoji", "Apple Color Emoji", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(m.icon, X, Y - 21);
+  const name = m.name + (p > 1 ? ' x' + p : '');
+  ctx.font = 'bold 9px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
+  const w = ctx.measureText(name).width + 6;
+  ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(X - w / 2, Y - 37, w, 11);
+  ctx.fillStyle = m.color; ctx.fillText(name, X, Y - 31);
+  ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
+}
+// tooltip / menu lines for a mutant house
+function mutHouseTip(h) {
+  const m = HMUT[h.mut], p = hmutPower(h), tr = TRAITS[hmutTrait(h.mut)];
+  return '\n<b style="color:' + m.color + '">' + m.icon + L(' 돌연변이 집: ', ' Mutant house: ') + m.name + '</b>' + (p > 1 ? L(' (연결 x' + p + ')', ' (linked x' + p + ')') : '') +
+    '\n' + L('남기면: ', 'Keep: ') + m.desc(p) +
+    '\n' + L('녹이면: 다음 슬라임이 ', 'Melt: the next slime is sure to be ') + '<b style="color:' + tr.color + '">' + tr.icon + ' ' + tr.name + '</b>' + L(' 확정, 이 전투 동안 솥 재료로 남음', ', and it stays a cauldron ingredient this battle') +
+    L('\n같은 종류 ' + (VILLAGE_RADIUS) + '칸 안 2채부터 서로 강해짐 (+' + HMUT_SYN * 100 + '%씩, 최대 x' + (1 + HMUT_SYN * HMUT_SYN_MAX) + ')', '\n2+ of a kind within ' + VILLAGE_RADIUS + ' tiles boost each other (+' + HMUT_SYN * 100 + '% each, up to x' + (1 + HMUT_SYN * HMUT_SYN_MAX) + ')');
 }
 
 // ---------------- slime traits in play ----------------
@@ -337,7 +443,8 @@ let hmHouse = null;
 function openHouseMenu(h) {
   hmHouse = h;
   const s = SYMS[h.sym];
-  hmEl.innerHTML = L('<div><b>내 집</b> 재료: ' + s.icon + ' ' + s.name + '</div><button>솥에 넣기</button><div class="hs">집과 밭이 사라지고, 가장 가까운 솥의 다음 ' + SLOT_FEED_SPINS + '번 돌림이 ' + s.icon + ' ' + s.name + ' 쪽으로 기웁니다 (' + TRAITS[s.trait].name + ' 슬라임).</div>',
+  const mt = h.mut ? '<div class="hs" style="color:#dde">' + mutHouseTip(h).slice(1).replace(/\n/g, '<br>') + '</div>' : ''; // v0.28: keep or melt
+  hmEl.innerHTML = mt + L('<div><b>내 집</b> 재료: ' + s.icon + ' ' + s.name + '</div><button>솥에 넣기</button><div class="hs">집과 밭이 사라지고, 가장 가까운 솥의 다음 ' + SLOT_FEED_SPINS + '번 돌림이 ' + s.icon + ' ' + s.name + ' 쪽으로 기웁니다 (' + TRAITS[s.trait].name + ' 슬라임).</div>',
     '<div><b>My house</b> Made of: ' + s.icon + ' ' + s.name + '</div><button>Melt it down</button><div class="hs">House and fields vanish; the nearest cauldron\'s next ' + SLOT_FEED_SPINS + ' spins lean ' + s.icon + ' ' + s.name + ' (' + TRAITS[s.trait].name + ' slime).</div>');
   const p = mouseClient || { x: 300, y: 300 };
   hmEl.style.left = (p.x + 10) + 'px'; hmEl.style.top = (p.y + 10) + 'px'; hmEl.style.display = 'block';

@@ -13,7 +13,7 @@ const territoryShare = s => terr[s] / (COLS * ROWS);
 // gold every GOLD_INTERVAL, by source: base, plain land (all owned tiles), fields, houses (village houses give more)
 function incomeParts(s) {
   let house = 0;
-  for (const h of houses) if (h.side === s && h.hp > 0) house += HOUSE_GOLD + (inVillage(h) ? VILLAGE_GOLD : 0);
+  for (const h of houses) if (h.side === s && h.hp > 0) house += houseGold(h); // v0.28: breweries count here, under the estate cap
   const p = { base: baseGold, land: Math.floor(terr[s] / TERRITORY_TILES_PER_GOLD), field: Math.floor(fieldN[s] / FIELDS_PER_GOLD * (ruleIs('drought') ? DROUGHT_MULT : 1)), house };
   if (v17 && ESTATE_CAP_SIDES.includes(s)) { // v0.24: estate cap (houses first, then fields, then land)
     let room = ESTATE_GOLD_CAP;
@@ -268,6 +268,7 @@ function makeHouse(side, x, y) {
   const h = { id: nextHouseId++, isHouse: true, side, x, y, hp: HOUSE_HP * HOUSE_START_HP_FRAC, maxHp: HOUSE_HP, spawnT: HOUSE_SPAWN_INTERVAL, sproutT: FIELD_SPROUT_SECS * (ruleIs('harvest') ? HARVEST_MULT : 1), builtAt: time, growT: HOUSE_GROW_TIME };
   if (v17) h.sym = SYM_KEYS[Math.floor(Math.random() * SYM_KEYS.length)]; // v0.17: what this village adds to the 솥
   houses.push(h);
+  if (v17) rollHouseMut(h); // v0.28: mutant houses
   effects.push({ burst: true, x, y, t: 0.8, max: 0.8, color: '#ffd24a', colors: ['#ffd24a', SIDE_COLOR[side], '#e8d6a8'], n: 16 });
   effects.push({ text: inVillage(h) ? L('마을!', 'Village!') : L('집!', 'House!'), x, y, t: 1.3, max: 1.3, color: '#ffe8a0' });
   if (side === PLAYER) shake(0.15, 2);
@@ -369,6 +370,7 @@ function removeDeadHouses() {
     effects.push({ burst: true, x: h.x, y: h.y, t: 0.7, max: 0.7, color: '#9a8a70', colors: ['#9a8a70', SIDE_COLOR[h.side], '#555'], n: 14 });
     effects.push({ text: h.side === PLAYER ? L('집 무너짐', 'House fell') : L('적 집 부숨', 'House razed'), x: h.x, y: h.y, t: 1.2, max: 1.2, color: h.side === PLAYER ? '#f99' : '#9cf' });
     if (h.side === PLAYER) shake(0.2, 3);
+    if (v17 && h.mut) mutHouseFalls(h); // v0.28: 화약고
   }
   for (const h of houses) if (h.hp <= 0 && !barracksAt(h.x, h.y)) { owner[h.y * COLS + h.x] = -1; capAt[h.y * COLS + h.x] = time; } // v0.15: the tile turns neutral
   houses = houses.filter(h => h.hp > 0);
@@ -383,7 +385,7 @@ function goldTickFx(s, p) {
   }
   let left = p.house; // v0.24: past the estate cap the extra houses pay nothing, so they float nothing
   for (const h of houses) if (h.side === s && h.hp > 0 && left > 0) {
-    const g = HOUSE_GOLD + (inVillage(h) ? VILLAGE_GOLD : 0); left -= g;
+    const g = Math.min(left, houseGold(h)); left -= g;
     effects.push({ text: '+' + g, x: h.x, y: h.y, t: 1.0, max: 1.0, color: '#ffd24a', small: true, rise: 0.2 });
   }
 }
