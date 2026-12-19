@@ -32,7 +32,11 @@ function sanitizeSave(s) {
   out.hints = (Array.isArray(s.hints) ? s.hints : []).filter((h, i, a) => HINT_IDS.includes(h) && a.indexOf(h) === i);
   out.tutorial = typeof s.tutorial === 'boolean' ? s.tutorial : (out.runs > 0 || ow.length > 0); // v0.20: pre-v0.20 saves (no field) already know the game; a stored value is kept as is
   // v0.31: 무쌍 모드 is shelved (the menu toggle is hidden), so a stored choice is not loaded; the code stays
-  if (s.autoCards === true) out.autoCards = true; // v0.31 auto-play hero cards
+  if (s.cards && typeof s.cards === 'object') { // v0.31.1 hero card deck: epiphanies, cards taken out, pending epiphanies, deck edits
+    const ok = k => typeof DCARDS !== 'undefined' && !!DCARDS[k], c = s.cards, ups = {};
+    for (const [k, a] of Object.entries(c.ups || {})) if (ok(k) && Array.isArray(a)) ups[k] = a.filter(i => i === 0 || i === 1).slice(0, 4);
+    out.cards = { ups, off: (Array.isArray(c.off) ? c.off : []).filter(ok), pend: (Array.isArray(c.pend) ? c.pend : []).filter(ok), tok: Math.min(3, Math.max(0, Math.floor(+c.tok) || 0)) };
+  }
   if (s.calm === true) out.calm = true; // v0.25 reduce motion
   if (s.lang === 'en' || s.lang === 'ko') out.lang = s.lang; // v0.18 language choice (see src/i18n.js)
   return out;
@@ -139,8 +143,9 @@ function endRun(win) {
       if (near.length) { conq.lost = near[Math.floor(Math.random() * near.length)]; save.map.owned = save.map.owned.filter(r => r !== conq.lost); }
     }
   }
+  const epi = epiBank(win); // v0.31.1
   writeSave();
-  lastResult = { win, tier: runTier, progress, time, rw, pulls, unlocked, conq, newStage };
+  lastResult = { win, tier: runTier, progress, time, rw, pulls, unlocked, conq, newStage, epi };
   resultAt = rt + 1.2; // show the result screen a moment after the end
   return lastResult;
 }

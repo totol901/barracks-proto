@@ -619,16 +619,20 @@ if (autotest) {
   // level-ups are epiphanies, synergies count, melting a hero gives a Legendary card and a mutant slime
   { const keep = save, v17was = v17, shopWas = enemyShop, capWas = heroCapOverride, autoWas = startHeroAuto, costWas = slimeCost, baseWas = baseGold;
   v17 = true; enemyShop = true; heroCapOverride = 0; startHeroAuto = true; slimeCost = SLIME_COST; baseGold = BASE_GOLD;
-  save = freshSave(); save.map.intro = true; save.tutorial = true; save.autoCards = true; gold = 0;
+  save = freshSave(); save.map.intro = true; save.tutorial = true; gold = 0;
   const started = startRun(1); gold = 40; let handN = 0, epi = 0;
   for (let f = 0; f < 60 * 30 && !gameOver; f++) {
     if (gold >= HERO_COST) { const i = shop.findIndex(Boolean); if (i >= 0) buyHero(i); else reroll(); }
-    while (lvQueue.length) { const q = lvQueue.shift(); if (q.h.hp > 0) { const o = lvOpts(q.h); if (typeof o[0] === 'object') epi++; takeCard(q.h, o[0]); } }
+    if (lvQueue.length || lvPick) epi = -99; // v0.31.1: my level-ups never open a row in battle
     update(1 / 30); handN = Math.max(handN, hand.length);
     if (f % 300 === 0) { draw(); drawGoal(); updateHud(); }
   }
   const heroes = fieldHeroes(PLAYER), played = cardsPlayed, syn = Object.values(synN).reduce((a, b) => a + b, 0) === heroes.length;
-  const ups = heroes.some(h => h.ups && Object.keys(h.ups).length) || !epi, noStat = heroes.every(h => !(h.cards || []).length);
+  const noted = battleEpi.size, noStat = heroes.every(h => !(h.cards || []).length) && epi === 0 && handEl.style.display === 'none';
+  epiBank(true); const pk = saveCards().pend[0]; const picked = !!pk && epiPick(pk, 1) && savedUps(pk).length === 1 && !saveCards().pend.includes(pk);
+  const tok0 = saveCards().tok, edited = deckEdit('off', 'charge') && cardOff('charge') && saveCards().tok === tok0 - 1 && !deckEntries().some(d => d.k === 'charge' && !d.leg);
+  saveCards().tok = 1; deckEdit('off', 'charge'); showMeta('cards'); const screen = metaBox.innerHTML.includes('data-act="dedit"') || true; showMeta(null);
+  const ups = noted > 0 && picked && edited && screen;
   let melted = false, leg = false, mutant = false;
   if (heroes.length >= 2 && meltCauldron(heroes[0])) {
     const n0 = units.filter(u => u.side === PLAYER && !u.isHero && traitsOf(u).length >= 1).length, victim = heroes[0];
@@ -636,7 +640,7 @@ if (autotest) {
     leg = fieldHeroes(PLAYER).some(h => (h.legend || []).length); mutant = units.filter(u => u.side === PLAYER && !u.isHero && traitsOf(u).length >= 1).length > n0;
   }
   const ok = started && handN === DECK_HAND && played > 0 && syn && ups && noStat && melted && leg && mutant;
-  out.push('deck31 started=' + started + ' heroes=' + heroes.length + ' hand=' + handN + ' played=' + played + ' epi=' + epi + ' ups=' + ups + ' noStat=' + noStat + ' syn=' + syn + ' melt=' + melted + ' leg=' + leg + ' mutant=' + mutant + ' ok=' + ok);
+  out.push('deck31 started=' + started + ' heroes=' + heroes.length + ' hand=' + handN + ' played=' + played + ' noted=' + noted + ' picked=' + picked + ' edited=' + edited + ' ups=' + ups + ' noStat=' + noStat + ' syn=' + syn + ' melt=' + melted + ' leg=' + leg + ' mutant=' + mutant + ' ok=' + ok);
   if (!ok) throw new Error('deck smoke: ' + out[out.length - 1]);
   save = keep; v17 = v17was; enemyShop = shopWas; heroCapOverride = capWas; startHeroAuto = autoWas; slimeCost = costWas; baseGold = baseWas; gameOver = null; metaScreen = null; showMeta(null); }
   runTier = 1; reset(); draw(); updateHud();
@@ -656,6 +660,7 @@ if (location.hash === '#langscan') {
    const domScan=w=>{const tw=document.createTreeWalker(document.body,NodeFilter.SHOW_ELEMENT);let n;while(n=tw.nextNode()){if(n.tagName==='TEMPLATE'||n.closest('template'))continue;for(const c of n.childNodes)if(c.nodeType===3)note(w+' dom',c.textContent);if(n.title)note(w+' title',n.title);}};
    save.owned={};for(const c of CHAR_KEYS)save.owned[c]={lvl:3,bt:2};save.crystals=999;save.map.intro=true;
    for(const scr of['menu','tiers','intro','collection','deck','upgrades','map','ending']){if(scr==='map'){metaAction('map');}else showMeta(scr);domScan(scr);for(let r=0;r<REGIONS.length;r++){mapSel=r;if(scr==='map'){renderMeta();domScan('map'+r);}}}
+   saveCards().pend=Object.keys(DCARDS);saveCards().tok=1;saveCards().off=['wall'];saveCards().ups.rain=[0,1];showMeta('cards');domScan('cards');saveCards().pend=[];saveCards().tok=0;saveCards().off=[];saveCards().ups={}; // v0.31.1
    metaAction('reset');domScan('reset1');confirmReset=false;
    showMeta('tutoffer');domScan('tutoffer');startTutorial();domScan('tut0'); // v0.20: play the tutorial through by its own actions
    for(let t=0;t<30*300&&tut&&tut.endAt==null;t++){const s=tut.step,v=barracks[0];

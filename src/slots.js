@@ -365,7 +365,7 @@ function heroKill(h, t) {
   while (h.xp >= xpNeed(h.rlv)) {
     h.xp -= xpNeed(h.rlv); h.rlv++;
     effects.push({ heroMerge: true, x: h.x, y: h.y, star: 0, t: 0.9, max: 0.9, lvText: L('레벨 ', 'Level ') + h.rlv });
-    if (h.side === PLAYER) lvQueue.push({ h }); else takeCard(h, drawCards()[0]);
+    if (h.side === PLAYER) { if (deckOn()) epiNote(h); else lvQueue.push({ h }); } else takeCard(h, drawCards()[0]); // v0.31.1: mine level up silently, epiphany after the battle
   }
 }
 function drawCards() {

@@ -1,5 +1,9 @@
 'use strict';
 // v0.31 classic mode (not 무쌍, not the tutorial): hero card deck, epiphany, class synergies, melting a hero.
+// v0.31.1: no card rows in battle. Hero cards always auto-play (a card flash over the hero shows each cast); my heroes level
+//  up silently and each level-up notes one of that hero's cards. After a won land the 번뜩임 screen (menus.js) offers the
+//  two variants of every noted card (no timer); picks persist per card in save.cards. One deck edit per won land: take a
+//  card out / put it back, or upgrade any card. The hand/epiphany row code below is kept but never shown.
 //  - Each field hero brings the 3 cards of its type into my battle deck (a dead hero's cards leave). A hand of 3 cards sits
 //    above the shop; energy refills 1 per DECK_ENERGY_SECS (max DECK_ENERGY_MAX); playing a card (Z/X/C, click, tap) makes
 //    its hero use that skill now. "Auto cards" plays them by itself. Stars make a hero's cards stronger (CARD_STAR).
@@ -13,6 +17,7 @@
 const DECK_ENERGY_SECS = 5, DECK_ENERGY_MAX = 3, DECK_HAND = 3, CARD_STAR = 0.35, LEGEND_POW = 2;
 const HAND_KEYS = ['Z', 'X', 'C'], EPI_KEYS = ['Z', 'X'], EPI_MAX_WIDE = 2;
 const deckOn = () => !musou && !tut; // v0.31
+const HAND_ROW = false; // v0.31.1: no hand row in battle (cards auto-play); true brings back the v0.31 manual hand
 // cards: type, icon, name, desc, two epiphany upgrades ({pow: power x, wide: +area tiles, extra: card-specific})
 const DCARDS = {
   charge: { type: 'spear', icon: '\uD83D\uDC17', name: L('돌격', 'Charge'), desc: L('가장 붐비는 적에게 달려가 둘레 피해 x2.5', 'Rush the thickest foes, x2.5 around the landing'),
@@ -52,13 +57,18 @@ const MELT_LINES = L(['국물이 진해졌다. 영웅 맛이 난다.', '그는 �
   ['The broth got richer. It tastes heroic.', 'He was a hero. Now he is stock.', 'The Mad Lord licks the ladle. "Tastes brave."', 'His comrades pretended not to see.']);
 
 let hand = [], energy = 1, cardsPlayed = 0, synN = { spear: 0, archer: 0, mage: 0, knight: 0 }, meltAsk = null, handKey = '', autoT2 = 0;
-const autoCards = () => !!(save && save.autoCards);
-function deckReset() { hand = []; energy = 1; cardsPlayed = 0; meltAsk = null; handKey = ''; handEl.style.display = 'none'; }
+const autoCards = () => true; // v0.31.1: always auto
+let battleEpi = new Set(); // v0.31.1: cards noted by my level-ups this battle
+const EPI_MAX_UPS = 4; // a card stops being offered after this many epiphanies
+const saveCards = () => save.cards || (save.cards = { ups: {}, off: [], pend: [], tok: 0 });
+const cardOff = k => saveCards().off.includes(k);
+function deckReset() { battleEpi = new Set(); hand = []; energy = 1; cardsPlayed = 0; meltAsk = null; handKey = ''; handEl.style.display = 'none'; }
 
 // ---- power ----
 const synTier = k => synN[k] >= 4 ? 3 : synN[k] >= 3 ? 2 : synN[k] >= 2 ? 1 : 0;
 const synVal = k => synTier(k) ? SYN[k].vals[synTier(k) - 1] : 0;
-const cardUps = (h, k) => (h.ups && h.ups[k]) || [];
+const savedUps = k => (saveCards().ups[k] || []).map(i => DCARDS[k].up[i]);
+const cardUps = (h, k) => [...savedUps(k), ...((h.ups && h.ups[k]) || [])]; // v0.31.1: saved epiphanies + this battle's melt gifts
 function cardPow(h, k, leg) { let p = (1 + CARD_STAR * (h.star - 1)) * (leg ? LEGEND_POW : 1) * (1 + synVal('mage')); for (const u of cardUps(h, k)) p *= u.pow || 1; return p; }
 const cardWide = (h, k) => Math.min(EPI_MAX_WIDE, cardUps(h, k).reduce((n, u) => n + (u.wide || 0), 0));
 // damage taken share of my hero t (synergies and card buffs); dealDamage calls it when deckOn()
@@ -122,7 +132,7 @@ const CARD_FX = {
 // ---- deck and hand ----
 function deckEntries() {
   const out = [];
-  for (const h of fieldHeroes(PLAYER)) { for (const k of TYPE_CARDS[h.type]) out.push({ h, k, leg: false }); for (const l of h.legend || []) out.push({ h, k: l.k, leg: true }); }
+  for (const h of fieldHeroes(PLAYER)) { for (const k of TYPE_CARDS[h.type]) if (!cardOff(k)) out.push({ h, k, leg: false }); for (const l of h.legend || []) out.push({ h, k: l.k, leg: true }); }
   return out;
 }
 const sameCard = (a, b) => a.h === b.h && a.k === b.k && a.leg === b.leg;
@@ -156,12 +166,36 @@ function deckTick(dt) {
 }
 
 // ---- epiphany (replaces stat cards for my heroes) ----
+// v0.31.1: a level-up of my hero in battle notes one of its cards (silent); a won land moves them to save.cards.pend
+function epiNote(h) {
+  const ks = TYPE_CARDS[h.type].filter(k => !cardOff(k) && (saveCards().ups[k] || []).length < EPI_MAX_UPS);
+  if (ks.length) battleEpi.add(ks[Math.floor(Math.random() * ks.length)]);
+}
+function epiBank(win) { // endRun
+  if (!deckOn() || !win) return 0;
+  const c = saveCards(); for (const k of battleEpi) if (!c.pend.includes(k)) c.pend.push(k);
+  c.tok = Math.min(3, c.tok + 1); battleEpi = new Set();
+  return c.pend.length;
+}
+function epiPick(k, i) { // 번뜩임 screen: card k takes variant i
+  const c = saveCards(); if (!c.pend.includes(k) || !DCARDS[k] || !DCARDS[k].up[i]) return false;
+  c.pend = c.pend.filter(x => x !== k); (c.ups[k] = c.ups[k] || []).push(i); writeSave(); return true;
+}
+function deckEdit(act, k, i) { // one per won land (save.cards.tok): 'off' toggles a card out/in (a type keeps 1+), 'up' adds variant i
+  const c = saveCards(); if (c.tok < 1 || !DCARDS[k]) return false;
+  if (act === 'off') {
+    if (cardOff(k)) c.off = c.off.filter(x => x !== k);
+    else { if (TYPE_CARDS[DCARDS[k].type].filter(x => !cardOff(x)).length <= 1) return false; c.off.push(k); }
+  } else if (act === 'up' && DCARDS[k].up[i] && (c.ups[k] || []).length < EPI_MAX_UPS) (c.ups[k] = c.ups[k] || []).push(i);
+  else return false;
+  c.tok--; writeSave(); return true;
+}
 const lvOpts = h => deckOn() && h.side === PLAYER ? epiOpts(h) : drawCards();
 function epiOpts(h) { const k = TYPE_CARDS[h.type][Math.floor(Math.random() * 3)]; return [{ k, i: 0 }, { k, i: 1 }]; }
 function epiApply(h, o) {
   if (!o || !o.k) o = epiOpts(h)[Math.floor(Math.random() * 2)];
   const u = DCARDS[o.k].up[o.i];
-  (h.ups = h.ups || {})[o.k] = [...cardUps(h, o.k), u];
+  (h.ups = h.ups || {})[o.k] = [...(h.ups[o.k] || []), u];
   effects.push({ text: L('번뜩임! ', 'Epiphany! ') + DCARDS[o.k].icon + ' ' + u.name, x: h.x, y: h.y - 0.7, t: 1.6, max: 1.6, color: '#ffe680' });
   effects.push({ pop: true, x: h.x, y: h.y, side: PLAYER, t: 0.5, max: 0.5, color: '#ffe680' });
 }
@@ -211,7 +245,7 @@ const handEl = document.createElement('div');
 handEl.id = 'hand';
 document.body.appendChild(handEl);
 function renderHand() { // v0.31: one bottom row at a time (hidden during an epiphany); nothing to show without field heroes
-  if (!deckOn() || metaScreen || gameOver || lvPick || !hand.length) { if (handEl.style.display !== 'none') handEl.style.display = 'none'; return; }
+  if (!HAND_ROW || !deckOn() || metaScreen || gameOver || lvPick || !hand.length) { if (handEl.style.display !== 'none') handEl.style.display = 'none'; return; }
   const key = hand.map(c => c.h.id + c.k + c.leg + c.h.star + cardUps(c.h, c.k).length).join('|') + autoCards() + Math.floor(energy);
   if (key !== handKey) {
     handKey = key;

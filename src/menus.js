@@ -53,6 +53,7 @@ function renderMeta() {
       '<button class="mb big" data-act="tiers">' + L('연습 전투', 'Practice battle') + ' <span class="note">(' + L('티어 선택, ' + tiersOpen + ' 열림', 'pick a tier, ' + tiersOpen + ' open') + ')</span></button>' +
       '<button class="mb big" data-act="intro">' + L('이야기: 배럭의 비밀', 'Story: Secret of the Barracks') + '</button>' +
       '<button class="mb big" data-act="collection">' + L('컬렉션', 'Collection') + ' <span class="note">(' + L('캐릭터 ', 'characters ') + ownedCount() + '/' + CHAR_KEYS.length + ')</span></button>' +
+      '<button class="mb big" data-act="cards">\u2728 ' + L('카드 덱', 'Card deck') + ' <span class="note">(' + L('번뜩임 ', 'epiphanies ') + saveCards().pend.length + L(', 손보기 ', ', edits ') + saveCards().tok + ')</span></button>' +
       '<button class="mb big" data-act="deck">' + L('덱', 'Deck') + ' <span class="note">(' + save.deck.length + '/' + deckSlots() + L('칸', ' slots') + ')</span></button>' +
       '<button class="mb big" data-act="upgrades">' + L('업그레이드', 'Upgrades') + ' <span class="note">(' + L('슬라임과 솥', 'slimes and cauldrons') + ')</span></button>' +
       '<button class="mb big warn" data-act="reset">' + (confirmReset ? L('한 번 더 누르면 모든 진행 삭제', 'Click again to wipe all progress') : L('저장 초기화', 'Reset save')) + '</button>' +
@@ -92,6 +93,18 @@ function renderMeta() {
           (o.lvl < LEVEL_MAX ? '<button class="mb small" data-act="lvl" data-arg="' + c + '"' + (save.crystals < cost ? ' disabled' : '') + '>' + L('레벨 업: ', 'Level up: ') + cost + ' ' + CRY + '</button>'
                              : '<span class="note">' + L('최대 레벨', 'Max level') + '</span>'), save.deck.includes(c) ? 'indeck' : '');
       }).join('') + '</div>' + back;
+  } else if (metaScreen === 'cards') { // v0.31.1 번뜩임 and the hero card deck
+    const c = saveCards(), card = k => DCARDS[k].icon + ' <b>' + DCARDS[k].name + '</b>' + savedUps(k).map(u => ' <span style="color:#ffe680">+' + u.name + '</span>').join('');
+    h = '<h2>\u2728 ' + L('번뜩임 \u00b7 카드 덱', 'Epiphany \u00b7 Card deck') + '</h2><div class="sub">' + L('전투 중 영웅 카드는 저절로 쓰입니다. 이긴 땅마다 레벨업한 카드가 번뜩이고 (두 강화 중 하나, 시간 제한 없음), 덱 손보기 1회 (카드 빼기/넣기 또는 강화)를 얻습니다. 고른 것은 그 카드를 쓰는 모든 영웅에 남습니다.',
+      'Hero cards play themselves in battle. Every won land makes the cards that leveled up flash (pick one of two upgrades, no timer) and gives one deck edit (take a card out / put it back, or upgrade one). Picks stay for every hero with that card.') + '</div>' + top +
+      (c.pend.length ? '<h3 style="color:#ffe680">' + L('번뜩임! ', 'Epiphany! ') + c.pend.length + '</h3>' + c.pend.map(k => '<div class="cc" style="margin:6px 0">' + card(k) + ' <span class="note">(' + HERO_TYPES[DCARDS[k].type].name + ') ' + DCARDS[k].desc + '</span><div style="margin-top:4px">' +
+        DCARDS[k].up.map((u, i) => '<button class="mb small" data-act="epi" data-arg="' + k + ':' + i + '">' + u.name + ' (' + epiText(u) + ')</button>').join(' ') + '</div></div>').join('') : '') +
+      '<h3>' + L('덱 손보기: ', 'Deck edits: ') + c.tok + '</h3>' +
+      Object.keys(TYPE_CARDS).map(t => '<div class="cc" style="margin:6px 0"><b>' + HERO_TYPES[t].letter + ' ' + HERO_TYPES[t].name + '</b> <span class="note">' + SYN[t].name + ' (2/3/4): ' + SYN[t].vals.map((v, i) => SYN[t].text(v, i + 2)).join(' / ') + '</span>' +
+        TYPE_CARDS[t].map(k => '<div style="margin-top:4px' + (cardOff(k) ? ';opacity:0.5' : '') + '">' + card(k) + (cardOff(k) ? L(' (뺌)', ' (out)') : '') + ' <span class="note">' + DCARDS[k].desc + '</span>' +
+          (c.tok > 0 ? ' <button class="mb small" data-act="dedit" data-arg="off:' + k + '">' + (cardOff(k) ? L('넣기', 'Put back') : L('빼기', 'Take out')) + '</button>' +
+            ((c.ups[k] || []).length < EPI_MAX_UPS ? DCARDS[k].up.map((u, i) => ' <button class="mb small" data-act="dedit" data-arg="up:' + k + ':' + i + '">' + L('강화: ', 'Upgrade: ') + u.name + '</button>').join('') : '') : '') + '</div>').join('') + '</div>').join('') +
+      '<div style="margin-top:14px">' + (lastResult ? '<button class="mb" data-act="result">\u2190 ' + L('결과', 'Result') + '</button>' : '') + '<button class="mb" data-act="menu">' + L('메뉴', 'Menu') + '</button></div>';
   } else if (metaScreen === 'deck') {
     h = '<h2>' + L('덱', 'Deck') + '</h2><div class="sub">' + L('캐릭터를 클릭해 덱에 넣거나 뺍니다. 런 중 상점에는 덱 캐릭터만 나오고, 3합체에는 같은 캐릭터 3명이 필요하니 ' +
         '덱이 작을수록 합체가 자주 일어납니다. 칸은 컬렉션과 함께 늘어납니다: ' + DECK_MIN_SLOTS + '칸부터 ' + DECK_MAX_SLOTS + '칸까지.',
@@ -132,6 +145,7 @@ function renderMeta() {
       '<button class="mb" data-act="tier" data-arg="' + r.tier + '">' + L('티어 ' + r.tier + ' 다시 하기', 'Replay tier ' + r.tier) + '</button>' +
       (r.win && r.tier < TIER_MAX && r.tier + 1 <= save.maxTier ? '<button class="mb" data-act="tier" data-arg="' + (r.tier + 1) + '">' + L('다음: 티어 ', 'Next: tier ') + (r.tier + 1) + '</button>' : '')) +
       '<button class="mb" data-act="collection">' + L('컬렉션', 'Collection') + '</button><button class="mb" data-act="menu">' + L('메뉴', 'Menu') + '</button></div>';
+    if (r.win && (saveCards().pend.length || saveCards().tok)) h = h.replace('<div style="margin-top:14px">', '<div style="margin-top:14px"><button class="mb" data-act="cards" style="border-color:#ffe680;color:#ffe680">\u2728 ' + L('번뜩임', 'Epiphany') + (saveCards().pend.length ? ' (' + saveCards().pend.length + ')' : '') + '</button>'); // v0.31.1
   }
   metaBox.innerHTML = h;
 }
@@ -181,6 +195,9 @@ function startRun(t, region) {
   return true;
 }
 function metaAction(act, arg) {
+  if (act === 'cards' || act === 'result') { showMeta(act); return; } // v0.31.1
+  if (act === 'epi') { const [k, i] = arg.split(':'); epiPick(k, +i); renderMeta(); return; }
+  if (act === 'dedit') { const [a, k, i] = arg.split(':'); deckEdit(a, k, +i); renderMeta(); return; }
   if (act === 'menu' || act === 'tiers' || act === 'collection' || act === 'deck' || act === 'upgrades') { if (act !== 'menu') confirmReset = false; showMeta(act); return; }
   if (act === 'tier') { startRun(+arg); return; }
   if (act === 'tutorial') { startTutorial(); return; }
