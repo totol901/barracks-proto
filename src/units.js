@@ -377,12 +377,12 @@ function update(dt) {
     enemyHeroT -= tierHeroInterval(runTier);
     const b = barracks.find(b => b.alive && b.side === ENEMY);
     // the enemy obeys the same field cap and bench as the player
-    const r = Math.random(), star = r < tierStar3(runTier) ? 3 : r < tierStar3(runTier) + tierStar2(runTier) ? 2 : 1;
+    const r = Math.random(), su = enemyStarUp(), s3 = tierStar3(runTier) + su[1], star = r < s3 ? 3 : r < s3 + tierStar2(runTier) + su[0] ? 2 : 1;
     if (b) { const c = CHAR_KEYS[Math.floor(Math.random() * CHAR_KEYS.length)];
              const eh = placeHero(ENEMY, c, star, b); if (eh) { if (enemyShop) setHeroAuto(eh); resolveMerges(); } }
   }
   eshopT += dt;
-  if (enemyShop && eshopT >= tierShopGap(runTier) && eBudget >= HERO_COST && egold >= HERO_COST + enemySlimeReserve() && enemyBuyHero()) { eshopT = 0; eBudget -= HERO_COST; }
+  if (enemyShop && eshopT >= tierShopGap(runTier) && (!v17 || time >= enemyFirstHero(runTier)) && eBudget >= HERO_COST && egold >= HERO_COST + enemySlimeReserve() && enemyBuyHero()) { eshopT = 0; eBudget -= HERO_COST; }
   if (heroBench[ENEMY].length && fieldHeroes(ENEMY).length < heroCap(ENEMY)) deployHero(ENEMY, 0, null);
   for (const b of barracks) if (b.alive) {
     b.spawnT -= dt;

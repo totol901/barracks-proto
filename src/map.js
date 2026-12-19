@@ -294,7 +294,7 @@ function enemyBuyHero() {
   const left = CHAR_KEYS;
   const pairs = Object.keys(counts).filter(c => counts[c] === 2);
   const c = pairs.length && Math.random() < 0.6 ? pairs[Math.floor(Math.random() * pairs.length)] : left[Math.floor(Math.random() * left.length)];
-  const h = placeHero(ENEMY, c, 1, b); // same field cap and bench as the player
+  const su = enemyStarUp(), r = Math.random(), h = placeHero(ENEMY, c, r < su[1] ? 3 : r < su[0] + su[1] ? 2 : 1, b); // same field cap and bench as the player; v0.28.2: stars grow with battle time
   if (!h) return null;
   egold -= HERO_COST; eBought++;
   setHeroAuto(h);
@@ -356,7 +356,7 @@ function builderStep(u, dt) {
   // and lots in the middle of a fight (enemy units within 2 tiles) count as further away, so builders go around it
   let best = null, bd = Infinity;
   const cx = (COLS - 1) / 2, cy = (ROWS - 1) / 2, foes = units.filter(e => e.side !== u.side && e.hp > 0);
-  const safe = v17 && u.side === PLAYER, home = barracks.filter(b => b.alive && b.side === u.side); // v0.28.1
+  const safe = v17, home = barracks.filter(b => b.alive && b.side === u.side); // v0.28.1
   for (let y = 0; y < ROWS; y++)
     for (let x = 0; x < COLS; x++) {
       if (!canBuild(u.side, x, y) || !nearOwn(u.side, x, y, BUILDER_REACH) || units.some(o => o !== u && o.hp > 0 && o.x === x && o.y === y)) continue;

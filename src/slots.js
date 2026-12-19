@@ -37,7 +37,7 @@ const xpNeed = lv => 3 + 2 * (lv - 1);      // v0.23: kills from run level lv to
 const MUT_FORCE = 0.25, JACKPOT_FORCE = 0.03; // a spin with no line gets a forced line this often (about 1 in 3 spawns mutate); a forced full board this often
 const MUT_HP = 1.25, MUT_DMG = 1.2;         // every trait a slime carries: HP and damage x this (mutants are visibly stronger)
 const WAVE_FIRST = 7, WAVE_EVERY = 14;      // enemy horde waves: seconds to the first, then between waves
-const waveSize = t => 5 + Math.min(6, t);   // slimes per enemy cauldron per wave (tier 1: 6)
+const waveSize = (t, n) => Math.min(16, 5 + Math.min(6, t) + Math.max(0, n - 3), 1 + 2 * n); // slimes per enemy cauldron per wave (tier 1: 6); v0.28.2: the first waves ramp in (3, 5, 7..)
 const WAVE_HP = 1.5;                        // a wave slime's HP: one hero hit pops it
 const COMBO_TIME = 2.0;                     // seconds a combo stays alive without a new hero kill
 let waveT = WAVE_FIRST, waveN = 0, combo = { n: 0, t: 0, pop: 0 }, swingKills = 0, banners = [];
@@ -121,12 +121,12 @@ function updateWaves(dt) {
   let n = 0;
   for (const b of barracks) if (b.alive && b.side === ENEMY) {
     const spots = [];
-    for (let r = 1; r <= 2 && spots.length < waveSize(runTier); r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    for (let r = 1; r <= 2 && spots.length < waveSize(runTier, waveN); r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
       const x = b.x + dx, y = b.y + dy;
       if (Math.max(Math.abs(dx), Math.abs(dy)) === r && inBounds(x, y) && !barracksAt(x, y) && !tileTaken({ side: ENEMY }, x, y)) spots.push([x, y]);
     }
-    for (const [x, y] of spots.slice(0, waveSize(runTier))) {
-      const u = makeSlime({ id: nextId++, side: ENEMY, hp: WAVE_HP + tierEnemyPower(runTier), x, y, moving: null, atkCd: 0.5 + Math.random(), home: b.id, mode: 'march', order: null, horde: true });
+    for (const [x, y] of spots.slice(0, waveSize(runTier, waveN))) {
+      const u = makeSlime({ id: nextId++, side: ENEMY, hp: WAVE_HP * (1 + 0.15 * waveN) + tierEnemyPower(runTier), x, y, moving: null, atkCd: 0.5 + Math.random(), home: b.id, mode: 'march', order: null, horde: true });
       quickMutate(u); units.push(u); n++;
       effects.push({ burst: true, x, y, t: 0.4, max: 0.4, color: traitsOf(u).length ? TRAITS[traitsOf(u)[0]].color : SIDE_COLOR[ENEMY], n: 6 });
     }

@@ -69,7 +69,7 @@ function tileTaken(u, x, y) {
   return false;
 }
 const fieldHeroes = side => units.filter(u => u.isHero && u.hp > 0 && u.side === side);
-const heroCap = side => heroCapOverride || tierHeroCap(runTier); // v0.21: fixed per land tier, same for both sides
+const heroCap = side => heroCapOverride || (side === ENEMY && v17 ? enemyHeroCap(runTier) : tierHeroCap(runTier)); // v0.21: fixed per land tier, same for both sides
 // a new hero of side goes onto the field next to vat b while the field has room, else onto the bench; null when both are full.
 // A hero that completes a trio always fits: it waits on the bench for a moment and merges at once (mergeBench).
 function placeHero(side, c, star, b) {

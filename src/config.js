@@ -3,7 +3,7 @@
 // Classic script: shares the global scope with the other src/ files; index.html loads them in order.
 
 // game version: bump this, add a CHANGELOG.md section, and tag the commit (see README, 버전)
-const GAME_VERSION = 'v0.28.1';
+const GAME_VERSION = 'v0.28.2';
 // self-test errors go to the page title so a headless run can read them
 if (location.hash.startsWith('#autotest')) window.addEventListener('error', e => { document.title = 'AUTOTEST FAIL ' + e.message + ' @line ' + e.lineno; });
 
@@ -77,7 +77,10 @@ const tierHeroInterval = t => ENEMY_HERO_INTERVAL * (1 - 0.06 * (t - 1)); // 40s
 const ENEMY_SHOP = true;
 const ENEMY_SHOP_RESERVE = 3;
 const ENEMY_SLIME_SECS = 10;   // v0.13: plus this many seconds of slime costs for all its vats and houses (see enemySlimeReserve)
-const tierShopGap = t => Math.max(0.3, 1.6 - 0.15 * (t - 1));             // at most one hero per: tier 1: 1.6 s, tier 5: 1.0 s, tier 10: 0.3 s
+const tierShopGap = t => Math.max(0.3, 6 - 0.8 * (t - 1));               // v0.28.2: at most one hero per: tier 1: 6 s, tier 4: 3.6 s, tier 7+: 1.2 s .. 0.3 s
+const enemyHeroCap = t => Math.min(tierHeroCap(t), 2 + Math.ceil(t / 2));   // v0.28.2: enemy heroes on the field: tier 1-2: 3, 3-4: 4, 5-6: 5, ...
+const enemyStarUp = () => v17 && typeof time === 'number' ? [Math.min(0.6, time / 200), Math.max(0, Math.min(0.3, (time - 120) / 400))] : [0, 0]; // v0.28.2: the longer a battle runs, the more 2/3-star enemy heroes (100 s: 50% 2-star)
+const enemyFirstHero = t => Math.max(0, 16 - 2 * t);                        // v0.28.2: no enemy hero before this many seconds (tier 1: 14 s, tier 8+: at once)
 const tierShopShare = t => Math.min(1.2, 0.6 + 0.1 * (t - 1));              // tier 1: 60%, tier 5: 100%, tier 7+: 120% (spends savings too)
 const tierStar2 = t => Math.max(0, (t - 4) * 0.1);                        // chance of a 2-star enemy hero (tier 10: 60%)
 const tierStar3 = t => Math.max(0, (t - 7) * 0.1);                        // chance of a 3-star enemy hero (tier 10: 30%)
@@ -154,7 +157,7 @@ const PLAYER_LOT_HOME = 0.6;        // a player lot counts this many tiles furth
 const PLAYER_LOT_DANGER = 4;        // ...and this many per enemy unit within 2 tiles of it (enemy: BUILDER_DANGER)
 const HOUSE_GOLD_PRICE = 10;        // gold a player builder pays for a house when the purse has this plus HOUSE_GOLD_RESERVE
 const HOUSE_GOLD_RESERVE = 10;      // gold kept back for slimes and heroes before houses are bought
-const BUILDER_EVERY_RICH = 3;       // player builder rhythm (s) while the purse is past HOUSE_GOLD_PRICE + HOUSE_GOLD_RESERVE
+const BUILDER_EVERY_RICH = 6;       // player builder rhythm (s) while the purse is past HOUSE_GOLD_PRICE + HOUSE_GOLD_RESERVE
 const UPKEEP_SLOW = [1, 1.5, 2.5];   // v0.28.1: per upkeep step, builder rhythm and house slime interval x this (both sides; reins in the horde snowball)
 const BUILDER_WALK_WEIGHT = 0.3;    // ...which walks to the free lot nearest the enemy vats (+ this x its walking distance) and builds there, ignoring push and worker share
 const FIELD_SPROUT_SECS = 3;        // v0.14: a standing house sprouts a field on a free neighbour tile this often (workers no longer till)
