@@ -31,6 +31,7 @@ function sanitizeSave(s) {
   out.unlock = Math.max(Math.min(UNLOCK_ALL, Math.max(0, Math.floor(+s.unlock) || 0)), Math.min(UNLOCK_ALL, ow.length));
   out.hints = (Array.isArray(s.hints) ? s.hints : []).filter((h, i, a) => HINT_IDS.includes(h) && a.indexOf(h) === i);
   out.tutorial = typeof s.tutorial === 'boolean' ? s.tutorial : (out.runs > 0 || ow.length > 0); // v0.20: pre-v0.20 saves (no field) already know the game; a stored value is kept as is
+  if (s.musou === true) out.musou = true; // v0.30 무쌍 모드 choice
   if (s.calm === true) out.calm = true; // v0.25 reduce motion
   if (s.lang === 'en' || s.lang === 'ko') out.lang = s.lang; // v0.18 language choice (see src/i18n.js)
   return out;
@@ -97,8 +98,8 @@ let runRule = null, runRegion = null; // the special rule and the map region of 
 const ruleIs = k => runRule === k;
 const playerSpawnPower = () => SPAWN_POWER + upVal('power') * UPGRADES.power.per + regionBonus('hp') / HP_PER_POWER;
 const playerSpawnInterval = () => SPAWN_INTERVAL - upVal('spawn') * UPGRADES.spawn.per;
-const playerVatHp = () => BARRACKS_HP * (1 + upVal('vat') * UPGRADES.vat.per + regionBonus('vat')) * (v17 && !tut ? VAT_HP_MULT : 1); // v0.29
-const enemyVatHp = () => BARRACKS_HP * (ruleIs('wall') ? WALL_VAT_MULT : 1) * (v17 && !tut ? VAT_HP_MULT * enemyVatHpTier(runTier) : 1); // v0.29
+const playerVatHp = () => musou ? MUSOU_CAMP_HP : BARRACKS_HP * (1 + upVal('vat') * UPGRADES.vat.per + regionBonus('vat')) * (v17 && !tut ? VAT_HP_MULT : 1); // v0.29
+const enemyVatHp = () => BARRACKS_HP * (ruleIs('wall') ? WALL_VAT_MULT : 1) * (v17 && !tut ? (musou ? MUSOU_ENEMY_VAT_MULT : VAT_HP_MULT) * enemyVatHpTier(runTier) : 1); // v0.29, v0.30
 const upgradeValue = (k, l) => k === 'power' ? 'HP ' + (SPAWN_POWER + l * UPGRADES.power.per) * HP_PER_POWER
   : k === 'spawn' ? +(SPAWN_INTERVAL - l * UPGRADES.spawn.per).toFixed(1) + L('초', 's') : Math.round(BARRACKS_HP * (1 + l * UPGRADES.vat.per)) + ' HP';
 

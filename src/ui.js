@@ -31,12 +31,12 @@ function hpBar(x, y, w, frac) {
 
 // v0.24 upkeep line: "supply / next step · step (-cut%)"
 const UPKEEP_COLOR = ['#8f8', '#fc4', '#f66'];
-const upkeepNext = k => UPKEEP_STEPS[Math.min(k + 1, UPKEEP_STEPS.length - 1)].at;
+const upkeepNext = k => upSteps(PLAYER)[Math.min(k + 1, upSteps(PLAYER).length - 1)].at;
 const upkeepText = (k, short) => supplyN[PLAYER] + '/' + upkeepNext(k) + ' ' + (short ? '' : '\u00b7 ') + UPKEEP_NAME[k] + (k && !short ? ' -' + upkeepCut(k) + '%' : '');
-const UPKEEP_TIP = () => L('유지비 (워크래프트 3처럼): 필드 유닛 수 = 보급. 슬라임은 크기와 상관없이 1 (합칠수록 줄어듦), 영웅은 1 + 별 수. 보급 ' + UPKEEP_STEPS[1].at + '부터 낮음 (모든 골드 수입 -' + upkeepCut(1) + '%), ' +
-  UPKEEP_STEPS[2].at + '부터 높음 (-' + upkeepCut(2) + '%). 적도 같은 규칙. 집을 솥에 넣으면 슬라임이 덜 나옵니다.',
-  'Upkeep (Warcraft 3 style): units on the field = supply. A slime counts 1 whatever its size (merging cuts it), a hero 1 + its stars. From ' + UPKEEP_STEPS[1].at + ' supply: Low (all gold income -' + upkeepCut(1) + '%), from ' +
-  UPKEEP_STEPS[2].at + ': High (-' + upkeepCut(2) + '%). The enemy plays by the same rule. Melting houses means fewer slimes.');
+const UPKEEP_TIP = () => L('유지비 (워크래프트 3처럼): 필드 유닛 수 = 보급. 슬라임은 크기와 상관없이 1 (합칠수록 줄어듦), 영웅은 1 + 별 수. 보급 ' + upSteps(PLAYER)[1].at + '부터 낮음 (모든 골드 수입 -' + upkeepCut(1) + '%), ' +
+  upSteps(PLAYER)[2].at + '부터 높음 (-' + upkeepCut(2) + '%). 적도 같은 규칙. 집을 솥에 넣으면 슬라임이 덜 나옵니다.',
+  'Upkeep (Warcraft 3 style): units on the field = supply. A slime counts 1 whatever its size (merging cuts it), a hero 1 + its stars. From ' + upSteps(PLAYER)[1].at + ' supply: Low (all gold income -' + upkeepCut(1) + '%), from ' +
+  upSteps(PLAYER)[2].at + ': High (-' + upkeepCut(2) + '%). The enemy plays by the same rule. Melting houses means fewer slimes.');
 function updateHud() {
   const m = Math.floor(time / 60), s = Math.floor(time % 60);
   document.getElementById('time').textContent = m + ':' + String(s).padStart(2, '0');

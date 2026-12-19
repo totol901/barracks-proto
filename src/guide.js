@@ -32,7 +32,7 @@ const newFeatCard = s => NEW_FEAT[s] ? '<div class="cc" style="margin:8px 0;bord
 function drawGoal() {
   if (metaScreen || !barracks) return;
   const left = barracks.filter(b => b.alive && b.side === ENEMY);
-  const txt = L('적 솥을 모두 부숴라 (남은 솥 ' + left.length + ')', 'Destroy every enemy cauldron (' + left.length + ' left)');
+  const txt = musou ? musouGoalText(left.length) : L('적 솥을 모두 부숴라 (남은 솥 ' + left.length + ')', 'Destroy every enemy cauldron (' + left.length + ' left)');
   ctx.font = 'bold 15px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const w = ctx.measureText(txt).width + 24, x = CW / 2;
   ctx.fillStyle = 'rgba(40,12,12,0.85)'; ctx.fillRect(x - w / 2, 4, w, 24);

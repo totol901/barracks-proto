@@ -4,8 +4,8 @@
 
 // ---------------- heroes ----------------
 const starMult = h => Math.pow(HERO_STAR_MULT, h.star - 1);
-const heroMaxHp = h => HERO_TYPES[h.type].hp * starMult(h) * levelMult(h) * cardMul(h, 'hp', 0.3);
-const heroDmg = h => HERO_TYPES[h.type].dmg * starMult(h) * levelMult(h) * cardMul(h, 'dmg', 0.25);
+const heroMaxHp = h => HERO_TYPES[h.type].hp * starMult(h) * levelMult(h) * cardMul(h, 'hp', 0.3) * heroTraitMul(h, 'hp');
+const heroDmg = h => HERO_TYPES[h.type].dmg * starMult(h) * levelMult(h) * cardMul(h, 'dmg', 0.25) * heroTraitMul(h, 'dmg');
 const heroAtk = h => HERO_TYPES[h.type].atk / (hasPassive(h, 'haste') ? 1 + passiveVal(h) : 1) / cardMul(h, 'atk', 0.3);
 const heroMove = h => HERO_TYPES[h.type].move / (hasPassive(h, 'haste') ? 1 + passiveVal(h) / 2 : 1) / cardMul(h, 'move', 0.25);
 const heroSkillCd = h => HERO_TYPES[h.type].skillCd * Math.pow(0.7, cardN(h, 'cd'));
@@ -151,7 +151,7 @@ function heroSpawnBarracks() {
 // A player hero in 자동 (mode 'auto') picks its own goal every AUTO_THINK seconds and fires its own skill.
 // Any manual order (click, group move) puts it in 수동 ('hold'); A or the roster button puts it back.
 function setHeroAuto(h) { h.mode = 'auto'; h.order = null; h.autoGoal = null; h.autoWhy = '대기'; h.post = h.post === undefined ? -1 : h.post; }
-const AUTO_WHY_TEXT = { '솥 지킴': L('솥을 지키는 중', 'Guarding the cauldron'), '집 지킴': L('집을 지키는 중', 'Guarding a house'), '진격': L('적 솥으로 진격하는 중', 'Pushing on the enemy cauldron'), '호위': L('진격하는 슬라임과 함께 가는 중', 'Escorting the slime push'), '합체': L('합체하러 모이는 중', 'Gathering to merge'), '대기': L('맡은 솥 앞에서 대기', 'Waiting by its cauldron') };
+const AUTO_WHY_TEXT = { '솥 지킴': L('솥을 지키는 중', 'Guarding the cauldron'), '집 지킴': L('집을 지키는 중', 'Guarding a house'), '진격': L('적 솥으로 진격하는 중', 'Pushing on the enemy cauldron'), '호위': L('진격하는 슬라임과 함께 가는 중', 'Escorting the slime push'), '합체': L('합체하러 모이는 중', 'Gathering to merge'), '대기': L('맡은 솥 앞에서 대기', 'Waiting by its cauldron'), '회복': L('집으로 돌아가 회복하는 중', 'Heading home to heal') };
 
 function planAutoHeroes(side) {
   const heroes = units.filter(h => h.isHero && h.hp > 0 && h.side === side).sort((a, b) => a.id - b.id);
@@ -212,6 +212,7 @@ function planAutoHeroes(side) {
     if (vt) { g = vt.e; why = '솥 지킴'; }
     else if (ot) { g = ot.e; why = ot.w === 3 ? '솥 지킴' : '집 지킴'; }
     else if (gather.has(h)) { g = gather.get(h); why = '합체'; }
+    else if (musou && side === PLAYER) { const m = musouGoal(h, autos); if (m) { g = m.g; why = m.why; } } // v0.30 무쌍: the heroes are the push
     else {
       // the push goes with the slimes: walk with the lead slime on the target vat (never far ahead of it, so a lone hero can't rush a vat);
       // once the lead slime is at the vat, go for the vat itself. No marching slime: hold the ground won (or wait on the rally flag at home).

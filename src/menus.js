@@ -46,6 +46,7 @@ function renderMeta() {
         L('슬라임 솥, 영웅, 합체, 땅따먹기. 이웃 영주들의 땅을 하나씩 삼키고 왕도의 찬탈왕을 솥에 넣으세요. 매 런마다 크리스탈과 영웅 뽑기 ' + PULLS_PER_RUN + '번을 받습니다.',
           'Slime cauldrons, heroes, merges and a land grab. Swallow your neighbors\' lands one by one, then put the Usurper King in the pot. Every run pays crystals and ' + PULLS_PER_RUN + ' hero pulls.') + '</div>' + top +
       '<div style="margin:0 0 6px">' + langBtn('ko', '한국어') + langBtn('en', 'English') + ' <button class="mb small" data-act="calm"' + (save.calm ? ' style="border-color:#ffd24a;color:#ffd24a"' : '') + '>' + L('움직임 줄이기: ', 'Reduce motion: ') + (save.calm ? L('켬', 'on') : L('끔', 'off')) + '</button></div>' +
+      '<button class="mb big" data-act="mode"' + (save.musou ? ' style="border-color:#ffd24a;color:#ffd24a"' : '') + '>' + L('모드: ', 'Mode: ') + (save.musou ? L('\u2694 무쌍', '\u2694 Musou') : L('일반', 'Classic')) + ' <span class="note">(' + (save.musou ? L('슬라임 없이 영웅만, 땅은 정복으로', 'heroes only, no slimes, land by conquest') : L('솥과 슬라임과 영웅', 'cauldrons, slimes and heroes')) + L(', 눌러서 바꾸기', ', tap to switch') + ')</span></button>' +
       '<button class="mb big" data-act="play">\u25B6 ' + L('정복 지도', 'Conquest map') + ' <span class="note">(' + L('땅 ', 'lands ') + save.map.owned.length + '/' + REGIONS.length + ')</span></button>' +
       '<button class="mb big" data-act="tutorial">' + L('튜토리얼', 'Tutorial') + ' <span class="note">(' + L('2분, 집사가 안내', '2 minutes, the butler shows you around') + (save.tutorial ? ' \u2714' : '') + ')</span></button>' +
       '<button class="mb big" data-act="tiers">' + L('연습 전투', 'Practice battle') + ' <span class="note">(' + L('티어 선택, ' + tiersOpen + ' 열림', 'pick a tier, ' + tiersOpen + ' open') + ')</span></button>' +
@@ -172,6 +173,7 @@ function startRun(t, region) {
   if (rg ? !regionAttackable(region) : t < 1 || t > save.maxTier || !save.deck.length) return false;
   runRegion = rg ? region : null; runRule = rg ? rg.rule : null;
   runTier = rg ? rg.tier : t;
+  musou = !!save.musou; // v0.30
   stage = stageFor(runRegion); if (unlockOn) v17 = true; // v0.23: slots, cleave, cards from the very first land // v0.19: what this run shows (src/guide.js)
   reset(); paused = false; confirmRetreat = false;
   renderDeckRow(); showMeta(null);
@@ -193,6 +195,7 @@ function metaAction(act, arg) {
   if (act === 'region') { mapSel = +arg; renderMeta(); return; }
   if (act === 'attack') { startRun(0, +arg); return; }
   if (act === 'lang') { setLang(arg); return; }
+  if (act === 'mode') { save.musou = !save.musou; writeSave(); renderMeta(); return; } // v0.30 무쌍 모드
   if (act === 'calm') { save.calm = !save.calm; writeSave(); renderMeta(); return; } // v0.25 reduce motion: no shake or flash
   if (act === 'lvl') levelUp(arg);
   else if (act === 'upg') buyUpgrade(arg);
@@ -211,7 +214,7 @@ metaBox.addEventListener('click', e => {
 });
 // deck characters in the battle HUD
 function renderDeckRow() {
-  document.getElementById('tierv').textContent = runRegion !== null ? REGIONS[runRegion].name + L(' (티어 ', ' (tier ') + runTier + (runRule ? ', ' + RULES[runRule].name : '') + ')' : L('티어 ', 'Tier ') + runTier + (save.cleared.includes(runTier) ? ' \u2714' : '');
+  document.getElementById('tierv').textContent = (musou ? L('무쌍 \u00b7 ', 'Musou \u00b7 ') : '') + (runRegion !== null ? REGIONS[runRegion].name + L(' (티어 ', ' (tier ') + runTier + (runRule ? ', ' + RULES[runRule].name : '') + ')' : L('티어 ', 'Tier ') + runTier + (save.cleared.includes(runTier) ? ' \u2714' : ''));
   document.getElementById('deckrow').innerHTML = save.deck.map(c => '<span class="dchip" title="' + CHARS[c].name + ': ' + passiveText(c, btRank(charBt(c))) +
     '"><b style="color:' + CHARS[c].color + '">' + HERO_TYPES[CHARS[c].type].letter + '</b> ' + CHARS[c].name + ' <span style="color:#889">Lv' + charLvl(c) +
     (charBt(c) ? ' BT' + charBt(c) : '') + '</span></span>').join('');

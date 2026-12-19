@@ -297,6 +297,7 @@ function drawHero(u) {
     const px = X + (i - (u.star - 1) / 2) * 8;
     ctx.beginPath(); ctx.arc(px, Y - s - 4, 3, 0, Math.PI * 2); ctx.fill();
   }
+  if (u.traits) drawHeroTraits(u, X, Y - s); // v0.30 무쌍: mutation traits
   // skill cooldown: dark sweep over the body, green corner dot when ready
   if (u.skillCd > 0) {
     ctx.fillStyle = 'rgba(0,0,0,0.5)';

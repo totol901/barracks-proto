@@ -39,7 +39,7 @@ function fightMul(src, t) {
 function updateComeback() {
   let a = 0, e = 0; for (const u of units) if (u.hp > 0) { if (u.side === PLAYER) a++; else e++; }
   const f = a / Math.max(1, a + e);
-  comebackSide = !v17 || tut || a + e < 12 ? -1 : f < COMEBACK_AT ? PLAYER : 1 - f < COMEBACK_AT ? ENEMY : -1;
+  comebackSide = !v17 || tut || musou || a + e < 12 ? -1 : f < COMEBACK_AT ? PLAYER : 1 - f < COMEBACK_AT ? ENEMY : -1;
 }
 const killGoldMul = s => v17 && comebackSide === 1 - s ? LEAD_KILL_GOLD : 1;
 // heroes whose leader aura covers this soldier
@@ -84,7 +84,7 @@ function attack(u, t) {
     dmg = slimeHitPower(u) * DAMAGE_PER_POWER * auraMult(hs) * slimeDmgMul(u) * Math.pow(MUT_DMG, traitsOf(u).length) * (u.forgeMul || 1); // v0.28: 대장간
   }
   if (u.isHero) { swingKills = 0; u.swingGold = 0; }
-  for (let i = 0; i < hits; i++) { dealDamage(u, t, dmg); if (u.isHero && u.char) onHitPassive(u, t, dmg); else if (!u.isHero) traitsOnHit(u, t); }
+  for (let i = 0; i < hits; i++) { dealDamage(u, t, dmg); if (u.isHero && u.char) onHitPassive(u, t, dmg); else if (!u.isHero) traitsOnHit(u, t); if (u.isHero && u.traits) traitsOnHit(u, t); }
   u.atkCd = atkCd;
   effects.push({ x1: u.x, y1: u.y, x2: t.x, y2: t.y, side: u.side, t: 0.25, w: u.isHero ? hits * 2 : 1 });
   if (v17 && u.isHero) { cleave(u, t, dmg); swingDone(u, t); return; }
@@ -404,7 +404,7 @@ function update(dt) {
   eshopT += dt;
   if (enemyShop && eshopT >= tierShopGap(runTier) && (!v17 || time >= enemyFirstHero(runTier)) && eBudget >= HERO_COST && egold >= HERO_COST + enemySlimeReserve() && enemyBuyHero()) { eshopT = 0; eBudget -= HERO_COST; }
   if (heroBench[ENEMY].length && fieldHeroes(ENEMY).length < heroCap(ENEMY)) deployHero(ENEMY, 0, null);
-  for (const b of barracks) if (b.alive) {
+  for (const b of barracks) if (b.alive && !(musou && b.side === PLAYER)) { // v0.30 무쌍: my cauldrons make no slimes
     b.spawnT -= dt * (b.side === comebackSide ? COMEBACK_SPAWN : 1); // v0.29 comeback
     if (b.spawnT > 0) continue;
     if (b.blocked) { b.spawnT += b.interval; b.broke = false; oozeBack(b); continue; } // oozing back needs no free vat tile
@@ -417,6 +417,7 @@ function update(dt) {
   if (autoT <= 0) { autoT = AUTO_THINK; planAutoHeroes(PLAYER); if (enemyShop) planAutoHeroes(ENEMY); }
   for (const u of units) if (u.hp > 0) updateUnit(u, dt);
   if (v17) { updateTraits(dt); updateWaves(dt); juiceTick(dt); updateMutHouses(dt); }
+  if (musou) musouTick(dt);
   for (const h of units) if (h.hp > 0 && hasPassive(h, 'heal')) // Sun Mage
     for (const f of units) if (f.side === h.side && f.hp > 0 && cheb(f.x, f.y, h.x, h.y) <= HEAL_RANGE) heal(f, passiveVal(h) * starMult(h) * dt);
   for (const b of barracks) if (b.alive && b.hp <= 0) { b.alive = false; b.hp = 0; }

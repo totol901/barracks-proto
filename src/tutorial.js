@@ -81,7 +81,7 @@ const tutFrame = document.createElement('div'); tutFrame.id = 'tutframe'; docume
 tutBox.addEventListener('click', e => { if (e.target.dataset.tut === 'skip') { e.target.blur(); tutQuit(); } });
 
 function startTutorial() {
-  runRegion = null; runRule = null; runTier = 1;
+  runRegion = null; runRule = null; runTier = 1; musou = false;
   if (!tut) tutPrevShop = enemyShop;
   enemyShop = false;
   tut = { step: 0, t: 0 };

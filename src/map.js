@@ -29,10 +29,10 @@ function countSupply() {
   for (const u of units) if (u.hp > 0 && !u.isBarracks && !u.isHouse) supplyN[u.side] += u.isHero ? UPKEEP_HERO(u.star) : 1;
 }
 const upkeepOn = () => v17 && !tut;
-const upkeepStep = s => { let k = 0; if (upkeepOn()) for (let i = 1; i < UPKEEP_STEPS.length; i++) if (supplyN[s] >= UPKEEP_STEPS[i].at) k = i; return k; };
-const upkeepMul = s => UPKEEP_STEPS[upkeepStep(s)].mul;
+const upkeepStep = s => { let k = 0; if (upkeepOn()) for (let i = 1; i < upSteps(s).length; i++) if (supplyN[s] >= upSteps(s)[i].at) k = i; return k; };
+const upkeepMul = s => upSteps(s)[upkeepStep(s)].mul;
 const UPKEEP_NAME = L(['없음', '낮음', '높음'], ['None', 'Low', 'High']);
-const upkeepCut = k => Math.round((1 - UPKEEP_STEPS[k].mul) * 100);
+const upkeepCut = k => Math.round((1 - upSteps(PLAYER)[k].mul) * 100);
 // a short notice when the player's upkeep steps up (again only after supply fell well below that step)
 function upkeepNotice() {
   const k = upkeepStep(PLAYER);
@@ -40,7 +40,7 @@ function upkeepNotice() {
     upkeepShown = k;
     if (!autotest) notify(L('유지비 ' + UPKEEP_NAME[k] + ': 이제 모든 골드 수입 -' + upkeepCut(k) + '% (필드 유닛 ' + supplyN[PLAYER] + ')',
                             UPKEEP_NAME[k] + ' upkeep: all gold income -' + upkeepCut(k) + '% now (' + supplyN[PLAYER] + ' units on the field)'));
-  } else if (k < upkeepShown && supplyN[PLAYER] < UPKEEP_STEPS[upkeepShown].at - 5) upkeepShown = k;
+  } else if (k < upkeepShown && supplyN[PLAYER] < upSteps(PLAYER)[upkeepShown].at - (musou ? 2 : 5)) upkeepShown = k;
 }
 // every gold a side earns goes through here: cut by upkeep, the fractions carried to the next payout; returns whole gold paid
 function earn(s, n) {
@@ -97,7 +97,7 @@ function oozeBack(b) {
   countTerritory();
   return true;
 }
-const vatCaptureTime = b => VAT_CAPTURE_TIME * (v17 && b.side === ENEMY && !tut ? enemyVatMult(runTier) : 1); // v0.29
+const vatCaptureTime = b => musou ? MUSOU_CAPTURE_TIME : VAT_CAPTURE_TIME * (v17 && b.side === ENEMY && !tut ? enemyVatMult(runTier) : 1); // v0.29
 function flipVat(b, side) {
   const mine = side === PLAYER, frac = Math.max(0, b.hp) / b.maxHp;
   b.side = side; b.capT = 0; b.capBy = -1;
@@ -107,6 +107,7 @@ function flipVat(b, side) {
   b.flag = mine ? { x: b.x + (b.x < COLS / 2 ? 1 : -1), y: b.y } : null; // a captured vat rallies one tile toward the middle
   forGround(b, VAT_GROUND_RADIUS, (x, y) => captureTile(x, y, side));
   for (const u of units) if (u.home === b.id && u.mode === 'rally') u.mode = 'march';
+  if (musou) musouFlip(b, mine); // v0.30
   effects.push({ burst: true, x: b.x, y: b.y, t: 0.7, max: 0.7, color: SIDE_COLOR[side], n: 14 });
   effects.push({ text: mine ? L('솥 점령!', 'Cauldron taken!') : L('솥 빼앗김', 'Cauldron lost'), x: b.x, y: b.y, t: 1.6, max: 1.6, color: mine ? '#9cf' : '#f99' });
   shake(0.3, mine ? 4 : 3);
@@ -332,6 +333,7 @@ function updateHouses(dt) {
     if (h.sproutT <= 0) h.sproutT = sproutField(h) ? h.sproutT + FIELD_SPROUT_SECS * (ruleIs('harvest') ? HARVEST_MULT : 1) : 0;
     // a fresh house grows from HOUSE_START_HP_FRAC to full HP over HOUSE_GROW_TIME (the HP bar fills up)
     if (h.growT > 0) { const k = Math.min(dt, h.growT); h.growT -= k; h.hp = Math.min(h.maxHp, h.hp + HOUSE_HP * (1 - HOUSE_START_HP_FRAC) / HOUSE_GROW_TIME * k); }
+    if (musou && h.side === PLAYER) continue; // v0.30 무쌍: my houses make no slimes
     h.spawnT -= dt;
     if (h.spawnT > 0) continue;
     if (tileTaken({ side: h.side }, h.x, h.y)) { h.spawnT = 0; continue; } // one unit per tile
@@ -349,6 +351,7 @@ function updateHouses(dt) {
 const playerRich = () => !tut && gold >= HOUSE_GOLD_PRICE + HOUSE_GOLD_RESERVE;
 function markBuilder(src, u) {
   if (time < (src.nextBuilderAt || 0)) return;
+  if (musou && src.side === ENEMY && houses.filter(h => h.hp > 0 && h.side === ENEMY).length >= MUSOU_ENEMY_HOUSES) return; // v0.30 무쌍
   src.nextBuilderAt = time + (v17 && src.side === PLAYER && playerRich() ? BUILDER_EVERY_RICH : BUILDER_EVERY) * (v17 ? UPKEEP_SLOW[upkeepStep(src.side)] : 1); u.builder = true;
 }
 function builderStep(u, dt) {
@@ -382,7 +385,9 @@ function removeDeadHouses() {
     if (v17 && h.mut) mutHouseFalls(h); // v0.28: 화약고
   }
   for (const h of houses) if (h.hp <= 0 && !barracksAt(h.x, h.y)) { owner[h.y * COLS + h.x] = -1; capAt[h.y * COLS + h.x] = time; } // v0.15: the tile turns neutral
+  const freed = musou ? houses.filter(h => h.hp <= 0 && h.side === ENEMY) : []; // v0.30 무쌍: razed red houses come back as mine
   houses = houses.filter(h => h.hp > 0);
+  for (const h of freed) musouFree(h.x, h.y);
   countTerritory();
 }
 // a gold tick floats off one field (rotating) and off every house

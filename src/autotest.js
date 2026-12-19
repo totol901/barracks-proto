@@ -590,6 +590,26 @@ if (autotest) {
   }
   save = keep; v17 = v17was; runRegion = null; runRule = null; metaScreen = null;
   out.push('regionsRun runs=' + runs + ' maxH=' + maxH + '/' + MAX_HEIGHT + ' ok=' + (!bad.length && maxH <= MAX_HEIGHT) + (bad.length ? ' bad=' + bad.slice(0, 3).join(',') : '')); }
+  // v0.30 무쌍 모드 smoke: 90 s with a shop bot; no slime of mine ever spawns, heroes fight, a razed red house turns blue,
+  // a taken enemy cauldron gives a trait to a hero, the goal line draws
+  { const keep = save, v17was = v17, shopWas = enemyShop, capWas = heroCapOverride, autoWas = startHeroAuto, costWas = slimeCost, baseWas = baseGold;
+  v17 = true; enemyShop = true; heroCapOverride = 0; startHeroAuto = true; slimeCost = SLIME_COST; baseGold = BASE_GOLD;
+  save = freshSave(); save.musou = true; save.map.intro = true; save.tutorial = true;
+  const started = startRun(1);
+  for (let f = 0; f < 90 * 30 && !gameOver; f++) {
+    if (gold >= HERO_COST) { const i = shop.findIndex(Boolean); if (i >= 0) buyHero(i); else reroll(); }
+    while (lvQueue.length) { const q = lvQueue.shift(); if (q.h.hp > 0) takeCard(q.h, (q.opts || drawCards())[0]); }
+    update(1 / 30);
+    if (f % 300 === 0) { draw(); drawGoal(); updateHud(); }
+  }
+  const mySlimes = units.filter(u => u.side === PLAYER && !u.isHero).length, heroesN = fieldHeroes(PLAYER).length;
+  const eh = makeHouse(ENEMY, 12, 1); eh.hp = 0; removeDeadHouses(); const freed = !!houseAt(12, 1) && houseAt(12, 1).side === PLAYER;
+  const ev = barracks.find(b => b.alive && b.side === ENEMY); let trait = '';
+  if (ev && heroesN) { for (const h of fieldHeroes(PLAYER)) h.traits = []; flipVat(ev, PLAYER); for (let f = 0; f < 60; f++) musouTick(1 / 30); trait = fieldHeroes(PLAYER).map(h => traitsOf(h).join('')).join(''); }
+  const ok = started && spawnedN[PLAYER] === 0 && mySlimes === 0 && heroesN > 0 && freed && !!trait && upSteps(PLAYER) === MUSOU_UPKEEP_STEPS && !!ev && ev.slot;
+  out.push('musou started=' + started + ' over=' + gameOver + ' t=' + Math.round(time) + ' mySpawn=' + spawnedN[PLAYER] + ' heroes=' + heroesN + ' freed=' + freed + ' trait=' + trait + ' ok=' + ok);
+  if (!ok) throw new Error('musou smoke: ' + out[out.length - 1]);
+  save = keep; v17 = v17was; enemyShop = shopWas; heroCapOverride = capWas; startHeroAuto = autoWas; slimeCost = costWas; baseGold = baseWas; musou = false; gameOver = null; metaScreen = null; showMeta(null); }
   runTier = 1; reset(); draw(); updateHud();
   document.title = 'AUTOTEST OK ' + out.join(' | ');
 }

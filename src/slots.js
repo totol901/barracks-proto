@@ -230,7 +230,7 @@ function updateMutHouses(dt) {
   for (const h of ms) {
     if (h.mut === 'chapel') { const a = CHAPEL_HEAL * hmutPower(h) * dt;
       for (const u of units) if (u.side === h.side && u.hp > 0 && cheb(u.x, u.y, h.x, h.y) <= HMUT_RANGE) heal(u, a); }
-    else if (h.mut === 'orphanage' && (h.orphT -= dt * hmutPower(h)) <= 0) {
+    else if (h.mut === 'orphanage' && !(musou && h.side === PLAYER) && (h.orphT -= dt * hmutPower(h)) <= 0) {
       if (tileTaken({ side: h.side }, h.x, h.y)) { h.orphT = 0; continue; }
       h.orphT = ORPHAN_EVERY;
       units.push(makeSlime({ id: nextId++, side: h.side, hp: HOUSE_SPAWN_POWER * HP_PER_POWER, x: h.x, y: h.y, moving: null, atkCd: 0, home: -1, house: h.id, mode: 'march', order: null }));
@@ -290,7 +290,7 @@ function updateTraits(dt) {
     if (u.fireT > 0) continue;
     u.fireT = 1;
     let hit = false;
-    for (const e of units) if (e.side !== u.side && e.hp > 0 && cheb(e.x, e.y, u.x, u.y) <= 1) { dealDamage(u, e, Math.max(1, u.hp / HP_PER_POWER * 0.4)); hit = true; }
+    for (const e of units) if (e.side !== u.side && e.hp > 0 && cheb(e.x, e.y, u.x, u.y) <= 1) { dealDamage(u, e, u.isHero ? heroDmg(u) * 0.5 : Math.max(1, u.hp / HP_PER_POWER * 0.4)); hit = true; }
     if (hit) effects.push({ burst: true, x: u.x, y: u.y, t: 0.35, max: 0.35, color: '#ff8a3d', n: 8 });
   }
 }
@@ -323,7 +323,7 @@ function onSlimeDeath(src, t) {
 // extra targets of a hero's basic attack on t: enemy units around t (not t itself)
 function cleave(u, t, dmg) {
   if (t.isBarracks || t.isHouse) return;
-  const [r0, share] = HERO_CLEAVE[u.type], r = r0 * (1 + 0.5 * cardN(u, 'aoe'));
+  const [r0, share] = HERO_CLEAVE[u.type], r = r0 * (1 + 0.5 * cardN(u, 'aoe') + (u.isHero && hasTrait(u, 'split') ? 0.5 : 0));
   let n = 0;
   for (const e of units) if (e !== t && e.side !== u.side && e.hp > 0 && !e.isHero && Math.hypot(e.x - t.x, e.y - t.y) <= r) { dealDamage(u, e, dmg * share); n++; }
   effects.push({ blast: true, x: t.x, y: t.y, r: Math.floor(r), side: u.side, t: 0.25, color: u.side === PLAYER ? '#ffe066' : '#ff9a8a' });
@@ -350,7 +350,7 @@ const cardMul = (h, k, per) => 1 + per * cardN(h, k);
 
 function heroKill(h, t) {
   if (h.side === PLAYER && !t.isHero) { swingKills++; combo.n++; combo.t = COMBO_TIME; combo.pop = 0.25; }
-  const kg = cardN(h, 'killgold');
+  const kg = cardN(h, 'killgold') + (h.side === PLAYER && hasTrait(h, 'gold') ? 1 : 0);
   if (kg) payGold(h.side, kg, t.x, t.y);
   if (cardN(h, 'raise') && !t.isHero && Math.random() < 0.2 * cardN(h, 'raise') && !tileTaken({ side: h.side }, t.x, t.y)) {
     units.push(makeSlime({ id: nextId++, side: h.side, hp: Math.max(3, (t.peak || 3) * 0.8), x: t.x, y: t.y, moving: null, atkCd: 0.5, home: -1, mode: 'march', order: null, traits: traitsOf(t).filter(k => k !== 'jackpot') }));
