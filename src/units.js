@@ -7,6 +7,7 @@ function dealDamage(src, t, dmg, reflected) {
   if (hasPassive(t, 'armor')) dmg *= 1 - passiveVal(t);     // Stone Spear
   if (t.markT > 0) dmg *= 1 + t.markAmt;                     // Void Mage mark
   if (t.isHouse && t.side === PLAYER && src.side === ENEMY && ruleIs('arson')) dmg *= ARSON_MULT; // 화공 영주
+  if (v17) { dmg *= fightMul(src, t); if (t.isBarracks) dmg = Math.min(dmg, VAT_HIT_CAP); } // v0.29: longer fights, home turf, overextension, comeback
   t.hp -= dmg;
   if (v17 && src && src.isHero && cardN(src, 'leech')) heal(src, dmg * 0.1 * cardN(src, 'leech'));
   if (dmg >= DMG_NUMBER_MIN || (v17 && src && src.isHero && dmg >= 0.5)) { // floating damage number (presentation only)
@@ -16,12 +17,31 @@ function dealDamage(src, t, dmg, reflected) {
   if (t.isBarracks || t.isHouse) return;
   if (t.hp > 0) return;
   // a dead slime is worth the power it had at its biggest
-  if (src.side === PLAYER && t.side === ENEMY && !t.isHero) { const k = earn(PLAYER, Math.max(1, Math.round(slimePeakPower(t)))); if (src.isHero) src.swingGold = (src.swingGold || 0) + k; if (v17 && k > 0) effects.push({ text: '+' + k + '💰', x: t.x, y: t.y, t: 0.8, max: 0.8, color: '#ffd24a', small: true, rise: 0.2 }); }
+  if (src.side === PLAYER && t.side === ENEMY && !t.isHero) { const k = earn(PLAYER, Math.max(1, Math.round(slimePeakPower(t) * killGoldMul(PLAYER)))); if (src.isHero) src.swingGold = (src.swingGold || 0) + k; if (v17 && k > 0) effects.push({ text: '+' + k + '💰', x: t.x, y: t.y, t: 0.8, max: 0.8, color: '#ffd24a', small: true, rise: 0.2 }); }
   // with the enemy shop on, the enemy earns kill gold by the same rule (it goes to its hero budget at its tier's share)
-  if (enemyShop && src.side === ENEMY && t.side === PLAYER && !t.isHero && !t.isBarracks && !t.isHouse) { const k = earn(ENEMY, Math.max(1, Math.round(slimePeakPower(t)))); eBudget += k * tierShopShare(runTier); }
+  if (enemyShop && src.side === ENEMY && t.side === PLAYER && !t.isHero && !t.isBarracks && !t.isHouse) { const k = earn(ENEMY, Math.max(1, Math.round(slimePeakPower(t) * killGoldMul(ENEMY)))); eBudget += k * tierShopShare(runTier); }
   if (v17) { if (!t.isHero) onSlimeDeath(src, t); else if (src && src.isHero && src.hp > 0) heroKill(src, t); }
 }
 
+// v0.29: damage share of one hit. Wave hordes still pop to a hero hit (sweeps stay big).
+function fightMul(src, t) {
+  if (src && src.isHero && t.horde) return 1;
+  let m = TTK_SCALE;
+  if (t.isBarracks) m *= VAT_DMG_TAKEN;
+  if (!t.isBarracks && !t.isHouse) {
+    if (barracks.some(b => b.alive && b.side === t.side && cheb(b.x, b.y, t.x, t.y) <= HOME_TURF_RADIUS) || houses.some(h => h.hp > 0 && h.side === t.side && cheb(h.x, h.y, t.x, t.y) <= HOME_TURF_RADIUS)) m *= HOME_TURF_TAKEN;
+    if (t.side === comebackSide) m *= COMEBACK_TAKEN;
+  }
+  if (src && !src.isBarracks && !src.isHouse && src.x >= 0 && !nearOwn(src.side, src.x, src.y, OVEREXTEND_RADIUS)) m *= OVEREXTEND_DEALT;
+  return m;
+}
+// the army bar share of the player (units on the field) and who is behind
+function updateComeback() {
+  let a = 0, e = 0; for (const u of units) if (u.hp > 0) { if (u.side === PLAYER) a++; else e++; }
+  const f = a / Math.max(1, a + e);
+  comebackSide = !v17 || tut || a + e < 12 ? -1 : f < COMEBACK_AT ? PLAYER : 1 - f < COMEBACK_AT ? ENEMY : -1;
+}
+const killGoldMul = s => v17 && comebackSide === 1 - s ? LEAD_KILL_GOLD : 1;
 // heroes whose leader aura covers this soldier
 const auraHeroes = u => units.filter(h => h.isHero && h.hp > 0 && h.side === u.side && cheb(h.x, h.y, u.x, u.y) <= auraRange(h));
 function auraBoosted(u) { return auraHeroes(u).length > 0; }
@@ -363,7 +383,7 @@ function enemySlimeReserve() {
 }
 function update(dt) {
   time += dt;
-  countSupply(); upkeepNotice(); // v0.24
+  countSupply(); upkeepNotice(); updateComeback(); // v0.24, v0.29
   goldT += dt;
   while (goldT >= GOLD_INTERVAL) { goldT -= GOLD_INTERVAL; const p = incomeParts(PLAYER); earn(PLAYER, incomeOf(PLAYER)); goldTickFx(PLAYER, p); }
   // the enemy earns the same way; its territory bonus brings its next hero closer
@@ -385,7 +405,7 @@ function update(dt) {
   if (enemyShop && eshopT >= tierShopGap(runTier) && (!v17 || time >= enemyFirstHero(runTier)) && eBudget >= HERO_COST && egold >= HERO_COST + enemySlimeReserve() && enemyBuyHero()) { eshopT = 0; eBudget -= HERO_COST; }
   if (heroBench[ENEMY].length && fieldHeroes(ENEMY).length < heroCap(ENEMY)) deployHero(ENEMY, 0, null);
   for (const b of barracks) if (b.alive) {
-    b.spawnT -= dt;
+    b.spawnT -= dt * (b.side === comebackSide ? COMEBACK_SPAWN : 1); // v0.29 comeback
     if (b.spawnT > 0) continue;
     if (b.blocked) { b.spawnT += b.interval; b.broke = false; oozeBack(b); continue; } // oozing back needs no free vat tile
     if (tileTaken({ side: b.side }, b.x, b.y)) { b.spawnT = 0; continue; } // one unit per tile: wait until the vat tile is clear

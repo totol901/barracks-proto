@@ -238,7 +238,7 @@ function drawVat(b) {
     }
     if (b.capT > 0) { // capture bar in the attacker's colour
       ctx.fillStyle = '#000'; ctx.fillRect(X - 16, Y - 21, 32, 4);
-      ctx.fillStyle = SIDE_COLOR[b.capBy]; ctx.fillRect(X - 16, Y - 21, 32 * Math.min(1, b.capT / VAT_CAPTURE_TIME), 4);
+      ctx.fillStyle = SIDE_COLOR[b.capBy]; ctx.fillRect(X - 16, Y - 21, 32 * Math.min(1, b.capT / vatCaptureTime(b)), 4);
     }
   } else {
     ctx.strokeStyle = '#777'; ctx.lineWidth = 2;

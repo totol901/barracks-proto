@@ -97,8 +97,8 @@ let runRule = null, runRegion = null; // the special rule and the map region of 
 const ruleIs = k => runRule === k;
 const playerSpawnPower = () => SPAWN_POWER + upVal('power') * UPGRADES.power.per + regionBonus('hp') / HP_PER_POWER;
 const playerSpawnInterval = () => SPAWN_INTERVAL - upVal('spawn') * UPGRADES.spawn.per;
-const playerVatHp = () => BARRACKS_HP * (1 + upVal('vat') * UPGRADES.vat.per + regionBonus('vat'));
-const enemyVatHp = () => BARRACKS_HP * (ruleIs('wall') ? WALL_VAT_MULT : 1);
+const playerVatHp = () => BARRACKS_HP * (1 + upVal('vat') * UPGRADES.vat.per + regionBonus('vat')) * (v17 && !tut ? VAT_HP_MULT : 1); // v0.29
+const enemyVatHp = () => BARRACKS_HP * (ruleIs('wall') ? WALL_VAT_MULT : 1) * (v17 && !tut ? VAT_HP_MULT * enemyVatHpTier(runTier) : 1); // v0.29
 const upgradeValue = (k, l) => k === 'power' ? 'HP ' + (SPAWN_POWER + l * UPGRADES.power.per) * HP_PER_POWER
   : k === 'spawn' ? +(SPAWN_INTERVAL - l * UPGRADES.spawn.per).toFixed(1) + L('초', 's') : Math.round(BARRACKS_HP * (1 + l * UPGRADES.vat.per)) + ' HP';
 

@@ -3,7 +3,7 @@
 // Classic script: shares the global scope with the other src/ files; index.html loads them in order.
 
 // game version: bump this, add a CHANGELOG.md section, and tag the commit (see README, 버전)
-const GAME_VERSION = 'v0.28.2';
+const GAME_VERSION = 'v0.29';
 // self-test errors go to the page title so a headless run can read them
 if (location.hash.startsWith('#autotest')) window.addEventListener('error', e => { document.title = 'AUTOTEST FAIL ' + e.message + ' @line ' + e.lineno; });
 
@@ -124,6 +124,18 @@ const TERRITORY_TILES_PER_GOLD = 30;// +1 extra gold every GOLD_INTERVAL for eve
 const ENEMY_GOLD_HERO_SECS = 1;     // each extra (territory) gold the enemy earns brings its next hero this many seconds closer
 const VAT_GROUND_RADIUS = 1;        // a vat's ground: its tile and the tiles within this radius (1 = 3x3)
 const VAT_GROUND_NEEDED = 0.5;      // a vat spawns only while its side owns more than this share of its ground
+const enemyVatMult = t => 6 + 0.5 * (t - 1);       // v0.29: enemy cauldron capture time x this (tier 1: x6 = 18 s, tier 4: x7.5)
+const VAT_HP_MULT = 30;                            // v0.29: every cauldron's HP x this (both sides; a siege takes a while, the front can swing back)
+const VAT_CAPTURE_BELOW = 0.5;                     // v0.29: a cauldron can be captured only below this share of its HP
+const VAT_HIT_CAP = 3;                             // v0.29: one hit on a cauldron deals at most this (after VAT_DMG_TAKEN)
+const VAT_DMG_TAKEN = 0.3;                         // v0.29: cauldrons take this share of every hit (a merged giant no longer deletes one in seconds)
+const enemyVatHpTier = t => 1 + 0.05 * (t - 1);    // v0.29: enemy cauldrons get a little sturdier on later lands (tier 4: x1.15)
+// ---- v0.29: longer fights and a tug of war (v17 only) ----
+const TTK_SCALE = 0.65;           // every hit (heroes, slimes, skills, cleave, traits, houses) deals this share: fights last about 2x longer
+const HOME_TURF_RADIUS = 2, HOME_TURF_TAKEN = 0.55; // a unit this close to its own cauldron or house takes this share of damage
+const OVEREXTEND_RADIUS = 2, OVEREXTEND_DEALT = 0.7; // a unit with no own land this close deals this share (pushes slow as they advance)
+const COMEBACK_AT = 0.4;          // a side with less than this share of the units on the field is behind (army bar)...
+const COMEBACK_TAKEN = 0.7, COMEBACK_SPAWN = 1.6, LEAD_KILL_GOLD = 0.7; // ...takes less damage and its cauldrons spawn faster; the leader's kill gold shrinks
 const VAT_CAPTURE_TIME = 3.0;       // seconds of enemy units on its ground (and none of its own) to flip a vat
 const CAPTURE_FLASH = 0.45;         // seconds a freshly captured tile flashes
 // ---- farming and building (개척): slimes build houses with their own HP; fields sprout around standing houses (v0.14) ----

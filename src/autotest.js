@@ -566,13 +566,13 @@ if (autotest) {
   const ch = mk(hx, hy, 'chapel'); sl.peak = 20; sl.hp = 10; updateMutHouses(1); const healed = sl.hp > 10; houses = houses.filter(h => h !== ch);
   const br = mk(hx, hy, 'brewery'), bg = houseGold(br); br.mut = null; const bg0 = houseGold(br); houses = houses.filter(h => h !== br);
   const pw = mk(hx, hy, 'powder'), foe = makeSlime({ id: nextId++, side: ENEMY, hp: 100, peak: 100, x: hx, y: hy + 1, moving: null, atkCd: 9, home: -1, mode: 'hold', order: { x: hx, y: hy + 1 } });
-  units.push(foe); pw.hp = 0; removeDeadHouses(); const blast = Math.round(100 - foe.hp);
+  units.push(foe); const pwMul = fightMul(pw, foe); pw.hp = 0; removeDeadHouses(); const blast = Math.round(100 - foe.hp); // v0.29: every hit is scaled
   const orf = mk(hx, hy, 'orphanage'); orf.orphT = 0.05; sl.x = hx + 1; const n0 = units.length; updateMutHouses(0.1); const orph = units.length - n0;
   orf.mut = 'forge'; orf.sym = 'villager'; feedHouse(orf);
   const v = barracks.filter(b => b.alive && b.side === PLAYER).reduce((a, b) => Math.hypot(b.x - hx, b.y - hy) < Math.hypot(a.x - hx, a.y - hy) ? b : a);
   const q = (v.mutQ || []).join(), ing = v.ingr && v.ingr.villager;
   units = units.filter(u => !(u.x === v.x && u.y === v.y)); spawn(v); const born = units[units.length - 1];
-  const ok = nm > 300 && nm < 500 && Math.abs(fm1 - 1.3) < 1e-6 && Math.abs(fm2 - 1.45) < 1e-6 && healed && bg === bg0 + 1 && blast === POWDER_DMG && orph === 1 && q === 'grudge' && ing === 1 && hasTrait(born, 'grudge') && !(v.mutQ || []).length;
+  const ok = nm > 300 && nm < 500 && Math.abs(fm1 - 1.3) < 1e-6 && Math.abs(fm2 - 1.45) < 1e-6 && healed && bg === bg0 + 1 && Math.abs(blast - POWDER_DMG * pwMul) <= 1 && orph === 1 && q === 'grudge' && ing === 1 && hasTrait(born, 'grudge') && !(v.mutQ || []).length;
   if (!ok) throw new Error('mutant houses: ' + [nm, fm1, fm2, healed, bg, bg0, blast, orph, q, ing, traitsOf(born)].join(','));
   out.push('mutHouses chance=' + (nm / 20).toFixed(1) + '% forge=' + fm1 + '->' + fm2 + ' chapel=' + healed + ' brew=' + bg0 + '->' + bg + ' powder=' + blast + ' orphan=' + orph + ' melt=' + q + ' ingr=' + ing + ' born=' + traitsOf(born).join('+') + ' ok=' + ok);
   v17 = v17was; }

@@ -48,6 +48,12 @@ function drawGoal() {
   ctx.font = 'bold 12px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
   const st = L('내 병력 ' + myN + ' vs 적 ' + foes, 'My army ' + myN + ' vs Enemy ' + foes);
   ctx.strokeText(st, x, by + 8.5); ctx.fillStyle = '#fff'; ctx.fillText(st, x, by + 8.5); ctx.lineWidth = 1;
+  if (comebackSide >= 0 && !gameOver) { // v0.29: the side behind gets a comeback boost
+    const ct = comebackSide === PLAYER ? L('역전 기회!', 'Comeback!') : L('적 역전 기회', 'Enemy comeback');
+    ctx.font = 'bold 10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.lineWidth = 3;
+    const cx = comebackSide === PLAYER ? bx - 6 : bx + bw + 6; ctx.textAlign = comebackSide === PLAYER ? 'right' : 'left';
+    ctx.strokeText(ct, cx, by + 8.5); ctx.fillStyle = comebackSide === PLAYER ? '#9fd0ff' : '#ff9a8a'; ctx.fillText(ct, cx, by + 8.5); ctx.lineWidth = 1; ctx.textAlign = 'center';
+  }
   if (time < GOAL_ARROW_TIME && !gameOver && left.length) { // pulsing arrow over the nearest enemy cauldron
     const mine = barracks.filter(b => b.alive && b.side === PLAYER);
     const d = b => Math.min(...mine.map(m => Math.hypot(m.x - b.x, m.y - b.y)), 99);

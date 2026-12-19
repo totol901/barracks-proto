@@ -79,8 +79,9 @@ function updateTerritory(dt) {
     if (!b.alive) { b.capT = 0; b.blocked = false; continue; }
     let mine = 0, theirs = 0;
     for (const u of units) if (u.hp > 0 && cheb(u.x, u.y, b.x, b.y) <= VAT_GROUND_RADIUS) { if (u.side === b.side) mine++; else theirs++; }
-    if (theirs && !mine) { b.capT += dt; b.capBy = 1 - b.side; } else b.capT = Math.max(0, b.capT - dt);
-    if (b.capT >= VAT_CAPTURE_TIME) flipVat(b, 1 - b.side);
+    if (theirs && !mine && (!v17 || tut || b.hp <= b.maxHp * VAT_CAPTURE_BELOW)) { b.capT += dt; // v0.29: only a worn-down cauldron can be taken
+      b.capBy = 1 - b.side; } else b.capT = Math.max(0, b.capT - dt);
+    if (b.capT >= vatCaptureTime(b)) flipVat(b, 1 - b.side);
     b.blocked = groundShare(b) <= VAT_GROUND_NEEDED;
   }
   countTerritory();
@@ -96,6 +97,7 @@ function oozeBack(b) {
   countTerritory();
   return true;
 }
+const vatCaptureTime = b => VAT_CAPTURE_TIME * (v17 && b.side === ENEMY && !tut ? enemyVatMult(runTier) : 1); // v0.29
 function flipVat(b, side) {
   const mine = side === PLAYER, frac = Math.max(0, b.hp) / b.maxHp;
   b.side = side; b.capT = 0; b.capBy = -1;

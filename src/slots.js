@@ -40,6 +40,7 @@ const WAVE_FIRST = 7, WAVE_EVERY = 14;      // enemy horde waves: seconds to the
 const waveSize = (t, n) => Math.min(16, 5 + Math.min(6, t) + Math.max(0, n - 3), 1 + 2 * n); // slimes per enemy cauldron per wave (tier 1: 6); v0.28.2: the first waves ramp in (3, 5, 7..)
 const WAVE_HP = 1.5;                        // a wave slime's HP: one hero hit pops it
 const COMBO_TIME = 2.0;                     // seconds a combo stays alive without a new hero kill
+let comebackSide = -1; // v0.29: the side behind on the army bar (-1: none)
 let waveT = WAVE_FIRST, waveN = 0, combo = { n: 0, t: 0, pop: 0 }, swingKills = 0, banners = [];
 
 let v17 = true, lvPick = null, lvQueue = [];

@@ -198,7 +198,7 @@ function vatTip(b) {
   return '<b>' + sideName(b.side) + L(' 슬라임 솥</b>', ' slime cauldron</b>') + '\nHP ' + Math.ceil(b.hp) + ' / ' + Math.round(b.maxHp) +
     L('\n다음 슬라임 ', '\nNext slime ') + (b.broke ? L('골드 부족: 골드 ' + slimeCost + '이 모이면 바로', 'No gold: as soon as you have ' + slimeCost) : L(Math.max(0, b.spawnT).toFixed(1) + '초 뒤', 'in ' + Math.max(0, b.spawnT).toFixed(1) + ' s')) + ', HP ' + fmt(b.power * HP_PER_POWER) + L(' (' + +b.interval.toFixed(2) + '초마다, 하나에 ' + slimeCost + '골드)', ' (every ' + +b.interval.toFixed(2) + ' s, ' + slimeCost + ' gold each)') +
     L('\n솥의 땅: ', '\nCauldron land: ') + pct(groundShare(b)) + (b.blocked ? L(' - 막힘: 생산 대신 땅을 한 칸씩 되찾음', ' - blocked: reclaims land tile by tile instead') : '') +
-    (b.capT > 0 ? L('\n점령당하는 중: ', '\nBeing captured: ') + b.capT.toFixed(1) + ' / ' + VAT_CAPTURE_TIME + L('초', ' s') : '') +
+    (b.capT > 0 ? L('\n점령당하는 중: ', '\nBeing captured: ') + b.capT.toFixed(1) + ' / ' + vatCaptureTime(b) + L('초', ' s') : '') +
     (b === heroSpawnBarracks() ? L('\n새 영웅이 여기서 나옵니다', '\nNew heroes come out here') : '') +
     (v17 ? L('\n<b style="color:#d9a0ff">솥 슬롯</b>: 슬라임마다 3x3을 돌려 줄이 맞으면 변이', '\n<b style="color:#d9a0ff">Cauldron slots</b>: each slime spins a 3x3; a line mutates it') + (b.bias ? L('\n다음 ' + b.bias.n + '번: ' + SYMS[b.bias.sym].icon + ' ' + SYMS[b.bias.sym].name + ' 쪽으로 기욺', '\nNext ' + b.bias.n + ' spins lean ' + SYMS[b.bias.sym].icon + ' ' + SYMS[b.bias.sym].name) : '') +
       (b.ingr ? L('\n솥 재료 (이 전투): ', '\nCauldron ingredients (this battle): ') + Object.keys(b.ingr).map(k => SYMS[k].icon + 'x' + b.ingr[k]).join(' ') : '') + // v0.28
