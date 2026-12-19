@@ -49,6 +49,7 @@ function renderMeta() {
       '<div style="margin:0 0 6px">' + langBtn('ko', '한국어') + langBtn('en', 'English') + ' <button class="mb small" data-act="calm"' + (save.calm ? ' style="border-color:#ffd24a;color:#ffd24a"' : '') + '>' + L('움직임 줄이기: ', 'Reduce motion: ') + (save.calm ? L('켬', 'on') : L('끔', 'off')) + '</button></div>' +
       (MUSOU_MENU ? '<button class="mb big" data-act="mode"' + (save.musou ? ' style="border-color:#ffd24a;color:#ffd24a"' : '') + '>' + L('모드: ', 'Mode: ') + (save.musou ? L('\u2694 무쌍', '\u2694 Musou') : L('일반', 'Classic')) + ' <span class="note">(' + (save.musou ? L('슬라임 없이 영웅만, 땅은 정복으로', 'heroes only, no slimes, land by conquest') : L('솥과 슬라임과 영웅', 'cauldrons, slimes and heroes')) + L(', 눌러서 바꾸기', ', tap to switch') + ')</span></button>' : '') + // v0.31: 무쌍 toggle hidden (MUSOU_MENU)
       '<button class="mb big" data-act="play">\u25B6 ' + L('정복 지도', 'Conquest map') + ' <span class="note">(' + L('땅 ', 'lands ') + save.map.owned.length + '/' + REGIONS.length + ')</span></button>' +
+      '<button class="mb big" data-act="coop">\uD83D\uDC65 ' + L('같이 하기', 'Co-op') + ' <span class="note">(' + L('친구와 링크 하나로, 솥 하나씩', 'one link, a cauldron each') + ')</span></button>' + // v0.32 online co-op
       '<button class="mb big" data-act="tutorial">' + L('튜토리얼', 'Tutorial') + ' <span class="note">(' + L('2분, 집사가 안내', '2 minutes, the butler shows you around') + (save.tutorial ? ' \u2714' : '') + ')</span></button>' +
       '<button class="mb big" data-act="tiers">' + L('연습 전투', 'Practice battle') + ' <span class="note">(' + L('티어 선택, ' + tiersOpen + ' 열림', 'pick a tier, ' + tiersOpen + ' open') + ')</span></button>' +
       '<button class="mb big" data-act="intro">' + L('이야기: 배럭의 비밀', 'Story: Secret of the Barracks') + '</button>' +
@@ -64,6 +65,7 @@ function renderMeta() {
         save.deck.map(c => '<b style="color:' + CHARS[c].color + '">' + CHARS[c].name + '</b>').join(', ') + '.</div>' + top + '<div class="grid5">' +
       Array.from({ length: TIER_MAX }, (_, i) => i + 1).map(t => '<button class="mb tierb" data-act="tier" data-arg="' + t + '"' + (t > save.maxTier ? ' disabled' : '') +
         '><b>' + L('티어 ', 'Tier ') + t + '</b>' + (save.cleared.includes(t) ? ' \u2714' : t > save.maxTier ? ' \uD83D\uDD12' : '') + '<br>' + tierInfo(t) + '</button>').join('') + '</div>' + back;
+  } else if (metaScreen === 'coop') { h = coopLobbyHtml();
   } else if (metaScreen === 'tutoffer') { h = tutOfferHtml();
   } else if (metaScreen === 'tutdone') { h = tutDoneHtml();
   } else if (metaScreen === 'intro') {
@@ -195,6 +197,7 @@ function startRun(t, region) {
   return true;
 }
 function metaAction(act, arg) {
+  if (String(act).startsWith('coop')) { coopAction(act); return; } // v0.32 co-op lobby
   if (act === 'cards' || act === 'result') { showMeta(act); return; } // v0.31.1
   if (act === 'epi') { const [k, i] = arg.split(':'); epiPick(k, +i); renderMeta(); return; }
   if (act === 'dedit') { const [a, k, i] = arg.split(':'); deckEdit(a, k, +i); renderMeta(); return; }
@@ -230,6 +233,70 @@ metaBox.addEventListener('click', e => {
   const c = e.target.closest('.cc.click');
   if (c && metaScreen === 'deck') metaAction('toggle', c.dataset.c);
 });
+// ---- v0.32 co-op lobby (transport and #netstat in src/net.js, the game itself in src/coop.js) ----
+let coopJoinText = '', coopCopied = false;
+const coopEsc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+function coopLobbyHtml() {
+  const back = '<div style="margin-top:14px"><button class="mb" data-act="coopback">\u2190 ' + L('메뉴', 'Menu') + '</button></div>';
+  let h = '<h2>\uD83D\uDC65 ' + L('같이 하기', 'Co-op') + '</h2><div class="sub">' +
+    L('친구와 둘이 한 판: 각자 솥 하나와 영웅들을 맡아 같은 적과 싸웁니다. 방을 만든 쪽 (호스트)의 브라우저가 게임을 돌리고, 친구는 링크 하나로 들어옵니다. 설치도 가입도 없습니다.',
+      'Two players, one battle: you each run a cauldron and its heroes against the same enemy. The host\'s browser runs the game; your friend joins with one link. Nothing to install, no account.') + '</div>';
+  if (!netRole) {
+    return h + '<button class="mb big" data-act="coopsolo">' + L('혼자 하기', 'Play solo') + ' <span class="note">(' + L('AI 동료가 아래 솥을 맡음', 'an AI ally runs the bottom cauldron') + ')</span></button>' +
+      '<button class="mb big" data-act="coophost">' + L('방 만들기', 'Host a room') + ' <span class="note">(' + L('링크를 친구에게 보내기', 'then send the link to a friend') + ')</span></button>' +
+      '<h3>' + L('친구 방에 들어가기', 'Join a friend\'s room') + '</h3><div class="coopjoin"><input id="coopjoin" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' +
+      L('받은 링크나 방 코드를 붙여 넣기', 'Paste the link or the room code') + '" value="' + coopEsc(coopJoinText) + '"><button class="mb" data-act="coopjoin">' + L('들어가기', 'Join') + '</button></div>' + back;
+  }
+  const host = netRole === 'host', here = Net.peerHere, st = Net.status;
+  const stText = { idle: L('연결 안 됨', 'Not connected'), connecting: host ? L('방을 여는 중...', 'Opening the room...') : L('호스트에 연결하는 중...', 'Connecting to the host...'),
+    waiting: L('방이 열렸습니다. 친구를 기다리는 중...', 'Room open. Waiting for your friend...'), connected: L('연결됨', 'Connected'),
+    closed: host ? L('친구가 나갔습니다. 방은 열려 있어 다시 들어올 수 있습니다.', 'Your friend left. The room stays open, they can join again.') : L('호스트가 나갔습니다', 'The host left'),
+    error: L('연결 실패', 'Connection failed') }[st] || st;
+  const stCol = here ? '#9f9' : st === 'error' || st === 'closed' ? '#ff8866' : '#ffd24a';
+  const row = (who, on, extra) => '<div class="coopp"><span>' + who + '</span><span style="color:' + (on ? '#9f9' : '#889') + '">' + (on ? '\u25CF ' + L('있음', 'here') : '\u25CB ' + L('없음', 'not here')) + (extra || '') + '</span></div>';
+  h += '<div class="cc" style="max-width:560px;font-size:13px">' + L('상태: ', 'Status: ') + '<b style="color:' + stCol + '">' + stText + '</b>' +
+    (st === 'error' && Net.error ? '<div style="color:#ff9a8a;margin-top:4px">' + coopEsc(Net.error) + '</div>' : '') + '</div>' +
+    '<h3>' + L('플레이어', 'Players') + '</h3><div class="cc" style="max-width:360px">' +
+    row(L('나', 'You') + ' <span class="note">(' + (host ? L('호스트', 'host') : L('손님', 'guest')) + ')</span>', true) +
+    row(L('친구', 'Friend') + ' <span class="note">(' + (host ? L('손님', 'guest') : L('호스트', 'host')) + ')</span>', here, ' <span class="note" id="coopping">' + (here ? Net.ping + ' ms' : '') + '</span>') + '</div>';
+  if (host && Net.roomId && (st === 'waiting' || st === 'connected' || st === 'closed')) {
+    h += '<h3>' + L('이 링크를 친구에게 보내세요', 'Send this link to your friend') + '</h3><div class="coopjoin"><input id="cooplink" type="text" readonly value="' + coopEsc(Net.shareLink()) + '">' +
+      '<button class="mb" data-act="coopcopy">' + (coopCopied ? L('복사됨 \u2714', 'Copied \u2714') : L('복사', 'Copy')) + '</button>' +
+      (navigator.share ? '<button class="mb" data-act="coopshare">' + L('공유', 'Share') + '</button>' : '') + '</div>' +
+      '<div class="note" style="margin-top:4px">' + L('방 코드: ', 'Room code: ') + '<b style="color:#ddd;font-size:13px">' + Net.roomId + '</b>' + L(' (친구가 직접 입력해도 됩니다)', ' (your friend can also type it in)') + '</div>';
+  }
+  if (host && st !== 'error') h += '<button class="mb big" data-act="coopstart"' + (here ? '' : ' disabled') + ' style="margin-top:12px' + (here ? ';border-color:#ffd24a;color:#ffd24a' : '') + '">\u25B6 ' + L('시작', 'Start') + '</button>' +
+    '<div class="note">' + L('친구가 도중에 나가면 친구의 솥은 AI 동료가 이어서 맡습니다.', 'If your friend leaves mid-game, an AI ally takes over their cauldron.') + '</div>';
+  if (!host && here) h += '<div class="cc" style="max-width:560px;margin-top:10px;color:#ffd24a">' + L('호스트가 시작하기를 기다리는 중...', 'Waiting for the host to start...') + '</div>';
+  if (st === 'error' || (!host && st === 'closed')) h += '<button class="mb" data-act="coopretry" style="margin-top:10px">' + L('다시 하기', 'Try again') + '</button>';
+  return h + back;
+}
+function coopCopy() {
+  const link = Net.shareLink(), el = document.getElementById('cooplink');
+  const done = () => { coopCopied = true; renderMeta(); };
+  const fallback = () => { // old browsers / no clipboard permission: select the text, execCommand, and if even that fails the text stays selected
+    if (!el) return;
+    el.focus(); el.select(); try { el.setSelectionRange(0, link.length); } catch (e) { /* not a text input */ }
+    try { if (document.execCommand('copy')) done(); } catch (e) { /* the user copies by hand */ }
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, fallback); else fallback();
+}
+function coopAction(act) {
+  if (act === 'coop') { coopCopied = false; showMeta('coop'); return; }
+  if (act === 'coophost') { coopCopied = false; netRole = 'host'; Net.host(); }
+  else if (act === 'coopjoin') {
+    const el = document.getElementById('coopjoin'); if (el) coopJoinText = el.value.trim();
+    if (!coopJoinText) { if (el) el.focus(); return; }
+    netRole = 'guest'; Net.join(coopJoinText);
+  } else if (act === 'coopcopy') { coopCopy(); return; }
+  else if (act === 'coopshare') { if (navigator.share) navigator.share({ title: L('배럭의 비밀: 같이 하기', 'Secret of the Barracks: co-op'), url: Net.shareLink() }).catch(() => {}); return; }
+  else if (act === 'coopstart') { if (netRole === 'host' && Net.peerHere && typeof coopHostStart === 'function') coopHostStart(); return; }
+  else if (act === 'coopretry') { Net.close(); netRole = null; netDrawStat(); }
+  else if (act === 'coopback') { Net.close(); netRole = null; netDrawStat(); showMeta('menu'); return; }
+  renderMeta();
+}
+metaBox.addEventListener('input', e => { if (e.target.id === 'coopjoin') coopJoinText = e.target.value; });
+metaBox.addEventListener('keydown', e => { if (e.target.id === 'coopjoin' && e.key === 'Enter') { e.preventDefault(); coopAction('coopjoin'); } });
 // deck characters in the battle HUD
 function renderDeckRow() {
   document.getElementById('tierv').textContent = (musou ? L('무쌍 \u00b7 ', 'Musou \u00b7 ') : '') + (runRegion !== null ? REGIONS[runRegion].name + L(' (티어 ', ' (tier ') + runTier + (runRule ? ', ' + RULES[runRule].name : '') + ')' : L('티어 ', 'Tier ') + runTier + (save.cleared.includes(runTier) ? ' \u2714' : ''));

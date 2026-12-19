@@ -168,11 +168,19 @@
   body.mobile #housemenu button { min-height: 44px; }
   body.mobile #guidehint { font-size: 12px; max-width: 200px; }
   body.mobile.portrait #rotate { display: flex; position: fixed; inset: 0; z-index: 100; background: #101217; color: #fff; align-items: center; justify-content: center; text-align: center; font: bold 22px/1.6 "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
+  /* v0.32 online co-op: lobby inputs and the connection badge (src/net.js) */
+  #netstat { position: fixed; top: 2px; right: 4px; z-index: 30; display: none; pointer-events: none; font: 10px/1.3 system-ui, sans-serif; color: #9f9; background: rgba(10,12,16,0.75); border: 1px solid #2f6b3a; border-radius: 3px; padding: 1px 5px; white-space: nowrap; }
+  #netstat.on { display: block; } #netstat.bad { color: #ff8866; border-color: #8a3a2a; }
+  .coopjoin { display: flex; gap: 6px; align-items: center; max-width: 560px; }
+  .coopjoin input { flex: 1; min-width: 0; background: #15171c; color: #eee; border: 1px solid #5a6070; border-radius: 5px; padding: 7px 9px; font: 13px Consolas, monospace; -webkit-user-select: text; user-select: text; }
+  .coopp { display: flex; justify-content: space-between; max-width: 360px; padding: 3px 0; font-size: 14px; }
+  body.mobile .coopjoin input { font-size: 16px; min-height: 42px; box-sizing: border-box; }
 </style>
 </head>
 <body>
 <canvas id="game"></canvas>
 <div id="meta"><div id="metabox"></div></div>
+<div id="netstat"></div>
 <div id="hud">
   <h1>배럭 프로토 <span id="hudver" style="font-size:12px;color:#889;font-weight:normal"></span></h1>
   <div class="stat"><span>난이도</span><b id="tierv">티어 1</b></div>
@@ -377,25 +385,28 @@
   </div>
 </template>
 
-<script src="src/i18n.js?v=v0.31.1"></script>
-<script src="src/config.js?v=v0.31.1"></script>
-<script src="src/meta.js?v=v0.31.1"></script>
-<script src="src/state.js?v=v0.31.1"></script>
-<script src="src/map.js?v=v0.31.1"></script>
-<script src="src/heroes.js?v=v0.31.1"></script>
-<script src="src/units.js?v=v0.31.1"></script>
-<script src="src/slots.js?v=v0.31.1"></script>
-<script src="src/musou.js?v=v0.31.1"></script>
-<script src="src/deck.js?v=v0.31.1"></script>
-<script src="src/render.js?v=v0.31.1"></script>
-<script src="src/sprites.js?v=v0.31.1"></script>
-<script src="src/ui.js?v=v0.31.1"></script>
-<script src="src/input.js?v=v0.31.1"></script>
-<script src="src/menus.js?v=v0.31.1"></script>
-<script src="src/guide.js?v=v0.31.1"></script>
-<script src="src/tutorial.js?v=v0.31.1"></script>
-<script src="src/mobile.js?v=v0.31.1"></script>
-<script src="src/main.js?v=v0.31.1"></script>
-<script src="src/autotest.js?v=v0.31.1"></script>
+<script src="src/i18n.js?v=v0.32"></script>
+<script src="src/config.js?v=v0.32"></script>
+<script src="src/meta.js?v=v0.32"></script>
+<script src="src/state.js?v=v0.32"></script>
+<script src="src/map.js?v=v0.32"></script>
+<script src="src/heroes.js?v=v0.32"></script>
+<script src="src/units.js?v=v0.32"></script>
+<script src="src/slots.js?v=v0.32"></script>
+<script src="src/musou.js?v=v0.32"></script>
+<script src="src/deck.js?v=v0.32"></script>
+<script src="src/render.js?v=v0.32"></script>
+<script src="src/sprites.js?v=v0.32"></script>
+<script src="src/ui.js?v=v0.32"></script>
+<script src="src/input.js?v=v0.32"></script>
+<script src="src/menus.js?v=v0.32"></script>
+<script src="vendor/peerjs.min.js?v=v0.32"></script>
+<script src="src/net.js?v=v0.32"></script>
+<script src="src/guide.js?v=v0.32"></script>
+<script src="src/tutorial.js?v=v0.32"></script>
+<script src="src/mobile.js?v=v0.32"></script>
+<script src="src/coop.js?v=v0.32"></script>
+<script src="src/main.js?v=v0.32"></script>
+<script src="src/autotest.js?v=v0.32"></script>
 </body>
 </html>

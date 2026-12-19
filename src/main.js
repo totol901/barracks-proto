@@ -9,7 +9,8 @@ function frame(now) {
   last = now;
   rt += dt; shakeT = Math.max(0, shakeT - dt); flashT = Math.max(0, flashT - dt); msgT = Math.max(0, msgT - dt);
   tickPick(dt);
-  for (let i = 0; i < speed; i++) if (!paused && !gameOver && !metaScreen && !(tut && tut.hold)) update(dt); // 2x = two normal steps per frame; v0.26: a level-up pick no longer holds the battle
+  for (let i = 0; i < speed; i++) if (!paused && !gameOver && !metaScreen && !(tut && tut.hold) && !isGuest()) update(dt); // v0.32: a co-op guest only draws host snapshots
+  coopFrame(dt); // 2x = two normal steps per frame; v0.26: a level-up pick no longer holds the battle
   if (gameOver && resultAt !== null && rt >= resultAt && !metaScreen) { resultAt = null; showMeta('result'); }
   draw();
   drawGoal();

@@ -4,11 +4,30 @@
 
 // ---------------- state ----------------
 let heights, barracks, units, effects, time, paused, selected, gameOver, nextId, fieldCache;
-let gold, goldT, shop, enemyHeroT, aiming, heroBarracks;
+let goldT, enemyHeroT, aiming, heroBarracks;
+// v0.32 co-op: two players share the PLAYER side, each with a cauldron, purse, shop, bench, card hand and synergies (PS[pid]).
+// gold, shop, synN, hand, energy, autoT2 and heroBench[PLAYER] read and write the current player's (curP) copy; withP(pid, fn)
+// runs fn as that player. Solo classic: curP stays 0 and PS[1] is unused. coop = the co-op map (2 cauldrons each side vs 1 boss).
+const mkP = () => ({ gold: 0, shop: [], bench: [], carry: 0, synN: { spear: 0, archer: 0, mage: 0, knight: 0 }, hand: [], energy: 1, autoT2: 0, deck: null, ai: false, aiT: 0, aiMelt: 45 });
+let PS = [mkP(), mkP()], curP = 0, coopMe = 0, coop = false, coopDeck1 = null, coopAi1 = true;
+for (const k of ['gold', 'shop', 'synN', 'hand', 'energy', 'autoT2'])
+  Object.defineProperty(globalThis, k, { get: () => PS[curP][k], set: v => { PS[curP][k] = v; }, configurable: true });
+function withP(pid, fn) { const o = curP; curP = pid | 0; try { return fn(); } finally { curP = o; } }
+const pids = () => coop ? [0, 1] : [curP];
+function forPids(fn) { for (const p of pids()) withP(p, () => fn(p)); }
+const pidOf = o => (o && o.pid) | 0;
+const mine = o => !!o && o.side === PLAYER && (!coop || pidOf(o) === curP); // my own hero / house / cauldron in co-op
+function bindBench() { // heroBench[PLAYER] is the current player's bench
+  heroBench = [null, []];
+  Object.defineProperty(heroBench, PLAYER, { get: () => PS[curP].bench, set: v => { PS[curP].bench = v; }, enumerable: true });
+}
+// co-op land zones: each tile belongs to the nearer of the two player cauldrons (income, houses)
+let zoneP = null;
+const zoneAt = (x, y) => zoneP ? zoneP[y * COLS + x] : 0;
 let supplyN = [0, 0], goldCarry = [0, 0], upkeepShown = 0; // v0.24 upkeep: field supply per side, fractional gold carried between payouts
 let startHeroAuto = HERO_AUTO_DEFAULT, autoT = 0;
 // hero bench per side (hero objects off the field); heroCapOverride > 0 replaces the land-tier field cap (the self-test's old checks run at 8)
-let heroBench = [[], []], heroCapOverride = 0;
+let heroBench, heroCapOverride = 0; bindBench();
 let slimeCost = SLIME_COST, baseGold = BASE_GOLD, spawnedN = [0, 0];
 let enemyShop = ENEMY_SHOP, eshopT = 0, eBought = 0, eBudget = 0; // the self-test's old checks run without the enemy shop (marching enemy heroes) // the self-test's old checks run the old free-slime economy (0, 1) // the self-test's old checks run with manual heroes
 // territory: owner per tile (-1 none, PLAYER, ENEMY), game time of the last capture (flash), tiles per side,
@@ -54,16 +73,21 @@ function addRandomHills(h) {
 function reset() {
   heights = makeDefaultMap();
   if (ruleIs('hills')) addRandomHills(heights);
-  barracks = [
+  barracks = (coop ? [ // v0.32 co-op: my cauldron (pid 0) on top, my friend's (pid 1) below, one boss cauldron
+    { side: PLAYER, x: 1, y: 3, pid: 0 }, { side: PLAYER, x: 1, y: 11, pid: 1 }, { side: ENEMY, x: 21, y: 7, boss: true },
+  ] : [
     { side: PLAYER, x: 1, y: 3 }, { side: PLAYER, x: 1, y: 11 },
     { side: ENEMY, x: 22, y: 3 }, { side: ENEMY, x: 22, y: 11 },
-  ].map((b, i) => {
-    const mine = b.side === PLAYER, maxHp = mine ? playerVatHp() : enemyVatHp();
-    const interval = mine ? playerSpawnInterval() : tierSpawn(runTier) * (v17 ? ENEMY_HORDE_SPAWN : 1);
-    return { ...b, id: i, isBarracks: true, hp: maxHp, maxHp, alive: true, interval, spawnT: OPENING_SPAWN,
-             power: mine ? playerSpawnPower() : SPAWN_POWER + tierEnemyPower(runTier),
+  ]).map((b, i) => {
+    const mine = b.side === PLAYER, bm = b.boss ? BOSS.hp : 1, maxHp = mine ? playerVatHp() : enemyVatHp() * bm;
+    const interval = mine ? playerSpawnInterval() : tierSpawn(runTier) * (v17 ? ENEMY_HORDE_SPAWN : 1) * (b.boss ? BOSS.spawn : 1);
+    return { pid: 0, ...b, id: i, isBarracks: true, hp: maxHp, maxHp, alive: true, interval, baseInterval: interval, spawnT: OPENING_SPAWN,
+             power: mine ? playerSpawnPower() : SPAWN_POWER + tierEnemyPower(runTier) + (b.boss ? BOSS.power : 0),
              flag: mine ? { x: b.x + 2, y: b.y } : null, capT: 0, capBy: -1, blocked: false, startSide: b.side };
   });
+  zoneP = null;
+  if (coop) { const a = barracks[0], c = barracks[1]; zoneP = new Uint8Array(COLS * ROWS);
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) zoneP[y * COLS + x] = Math.hypot(x - a.x, y - a.y) <= Math.hypot(x - c.x, y - c.y) ? 0 : 1; }
   owner = new Int8Array(COLS * ROWS).fill(-1); capAt = new Float64Array(COLS * ROWS).fill(-99);
   tileKind = new Uint8Array(COLS * ROWS); tillP = new Float32Array(COLS * ROWS); buildP = new Float32Array(COLS * ROWS); fieldAt = new Float64Array(COLS * ROWS);
   houses = []; stance = startStance;
@@ -74,11 +98,12 @@ function reset() {
   time = 0; paused = false; selected = null; group = null; gameOver = null; nextId = 1;
   fieldCache = new Map();
   supplyN = [0, 0]; goldCarry = [0, 0]; upkeepShown = 0;
-  gold = START_GOLD + regionBonus('gold'); goldT = 0; enemyHeroT = 0; aiming = null;
+  { const a2 = PS[0].autoT2; PS = [mkP(), mkP()]; PS[0].autoT2 = a2; } curP = coopMe; PS[1].deck = coopDeck1; PS[1].ai = coopAi1; // the card auto-play timer runs on across battles as before v0.32
+  for (const p of PS) p.gold = START_GOLD + regionBonus('gold'); goldT = 0; enemyHeroT = 0; aiming = null;
   heroBarracks = 0; autoT = 0;
   runRewarded = false; resultAt = null;
-  heroBench = [[], []];
-  rollShop();
+  bindBench();
+  forPids(() => rollShop());
   waveT = WAVE_FIRST; waveN = 0; combo = { n: 0, t: 0, pop: 0 }; swingKills = 0; banners = []; // v0.23
   lvQueue = []; if (lvPick) { lvPick = null; lvEl.style.display = 'none'; }
   deckReset(); // v0.31 (src/deck.js)

@@ -144,7 +144,7 @@ function swingDone(h, t) {
   effects.push({ fountain: true, x: t.x, y: t.y, t: 1.1, max: 1.1, n: Math.min(30, 4 * k), seed: h.id + (fxSeq++) });
   // v0.25: a big kill count over the sweep, with the gold it paid (kill gold of the swing plus the sweep bonus)
   let g = h.swingGold || 0; h.swingGold = 0;
-  if (k >= 3) g += earn(PLAYER, Math.floor(k / 3));
+  if (k >= 3) g += earn(PLAYER, Math.floor(k / 3), pidOf(h));
   effects.push({ bigNum: '\u00D7' + k, gold: g, x: t.x, y: t.y, t: 1.1, max: 1.1, size: Math.min(44, 22 + k * 2) });
   if (k >= 5) flashT = Math.max(flashT, 0.12);
 }
@@ -152,8 +152,8 @@ function juiceTick(dt) { if (combo.t > 0) { combo.t -= dt; if (combo.t <= 0) com
 
 // 솥에 넣기: house h (player) melts into the nearest living player vat; its fields go with it
 function feedHouse(h) {
-  if (!h || h.hp <= 0 || h.side !== PLAYER || gameOver) return false;
-  const vats = barracks.filter(b => b.alive && b.side === PLAYER);
+  if (!h || h.hp <= 0 || !mine(h) || gameOver) return false;
+  const vats = barracks.filter(b => b.alive && b.side === PLAYER && (!coop || b.pid === curP)).length ? barracks.filter(b => b.alive && b.side === PLAYER && (!coop || b.pid === curP)) : barracks.filter(b => b.alive && b.side === PLAYER); // v0.32: into my own cauldron
   if (!vats.length) return false;
   const v = vats.reduce((a, b) => Math.hypot(b.x - h.x, b.y - h.y) < Math.hypot(a.x - h.x, a.y - h.y) ? b : a);
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
@@ -300,16 +300,16 @@ function mergeTraits(keep, gone) {
   const w = gone.hp / Math.max(1e-6, keep.hp + gone.hp);
   keep.dmgMul = (keep.dmgMul || 1) * (1 - w) + (gone.dmgMul || 1) * w;
   keep.spdMul = (keep.spdMul || 1) * (1 - w) + (gone.spdMul || 1) * w;
-  if (hasTrait(gone, 'gold')) payGold(gone.side, 3, gone.x, gone.y);
+  if (hasTrait(gone, 'gold')) payGold(gone.side, 3, gone.x, gone.y, pidOf(gone));
 }
-function payGold(side, n, x, y) {
-  n = earn(side, n); if (n <= 0) return; // v0.24 upkeep
+function payGold(side, n, x, y, pid = curP) {
+  n = earn(side, n, pid); if (n <= 0) return; // v0.24 upkeep
   effects.push({ text: '+' + n + '💰', x, y, t: 1.1, max: 1.1, color: '#ffd24a', rise: 0.5 }); // v0.25: full size so income sources show
 }
 // a slime t just died to src (not merged): traits, then hero XP and kill cards
 function onSlimeDeath(src, t) {
   effects.push({ burst: true, x: t.x, y: t.y, t: 0.4, max: 0.4, color: SIDE_COLOR[t.side], n: 7 });
-  if (hasTrait(t, 'gold')) payGold(t.side, 3, t.x, t.y);
+  if (hasTrait(t, 'gold')) payGold(t.side, 3, t.x, t.y, pidOf(t));
   if (hasTrait(t, 'split') && !t.child) {
     const hp = Math.max(1, Math.max(t.peak || 0, 1) * 0.4);
     const spots = [[0, 0], ...DIRS].map(([dx, dy]) => [t.x + dx, t.y + dy]).filter(([x, y]) => inBounds(x, y) && !barracksAt(x, y) && !tileTaken({ side: t.side }, x, y)).slice(0, 2);
@@ -323,7 +323,7 @@ function onSlimeDeath(src, t) {
 // extra targets of a hero's basic attack on t: enemy units around t (not t itself)
 function cleave(u, t, dmg) {
   if (t.isBarracks || t.isHouse) return;
-  const [r0, share0] = HERO_CLEAVE[u.type], share = deckOn() && u.side === PLAYER && u.type === 'archer' && synN.archer >= 3 ? 1 : share0, r = r0 * (1 + 0.5 * cardN(u, 'aoe') + (u.isHero && hasTrait(u, 'split') ? 0.5 : 0));
+  const [r0, share0] = HERO_CLEAVE[u.type], share = deckOn() && u.side === PLAYER && u.type === 'archer' && PS[coop ? pidOf(u) : curP].synN.archer >= 3 ? 1 : share0, r = r0 * (1 + 0.5 * cardN(u, 'aoe') + (u.isHero && hasTrait(u, 'split') ? 0.5 : 0));
   let n = 0;
   for (const e of units) if (e !== t && e.side !== u.side && e.hp > 0 && !e.isHero && Math.hypot(e.x - t.x, e.y - t.y) <= r) { dealDamage(u, e, dmg * share); n++; }
   effects.push({ blast: true, x: t.x, y: t.y, r: Math.floor(r), side: u.side, t: 0.25, color: u.side === PLAYER ? '#ffe066' : '#ff9a8a' });
@@ -351,7 +351,7 @@ const cardMul = (h, k, per) => 1 + per * cardN(h, k);
 function heroKill(h, t) {
   if (h.side === PLAYER && !t.isHero) { swingKills++; combo.n++; combo.t = COMBO_TIME; combo.pop = 0.25; }
   const kg = cardN(h, 'killgold') + (h.side === PLAYER && hasTrait(h, 'gold') ? 1 : 0);
-  if (kg) payGold(h.side, kg, t.x, t.y);
+  if (kg) payGold(h.side, kg, t.x, t.y, pidOf(h));
   if (cardN(h, 'raise') && !t.isHero && Math.random() < 0.2 * cardN(h, 'raise') && !tileTaken({ side: h.side }, t.x, t.y)) {
     units.push(makeSlime({ id: nextId++, side: h.side, hp: Math.max(3, (t.peak || 3) * 0.8), x: t.x, y: t.y, moving: null, atkCd: 0.5, home: -1, mode: 'march', order: null, traits: traitsOf(t).filter(k => k !== 'jackpot') }));
     effects.push({ text: L('부활!', 'Risen!'), x: t.x, y: t.y, t: 0.9, max: 0.9, color: '#b07aff', small: true });
@@ -365,7 +365,7 @@ function heroKill(h, t) {
   while (h.xp >= xpNeed(h.rlv)) {
     h.xp -= xpNeed(h.rlv); h.rlv++;
     effects.push({ heroMerge: true, x: h.x, y: h.y, star: 0, t: 0.9, max: 0.9, lvText: L('레벨 ', 'Level ') + h.rlv });
-    if (h.side === PLAYER) { if (deckOn()) epiNote(h); else lvQueue.push({ h }); } else takeCard(h, drawCards()[0]); // v0.31.1: mine level up silently, epiphany after the battle
+    if (h.side === PLAYER) { if (deckOn()) { if (!coop || pidOf(h) === 0) epiNote(h); } else lvQueue.push({ h }); } else takeCard(h, drawCards()[0]); // v0.31.1: mine level up silently, epiphany after the battle
   }
 }
 function drawCards() {

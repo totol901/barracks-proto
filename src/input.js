@@ -4,7 +4,7 @@
 
 // ---------------- selection helpers ----------------
 function shake(t, amp) { if (calm()) return; shakeAmp = shakeT > 0 ? Math.max(shakeAmp, amp) : amp; shakeT = Math.max(shakeT, t); }
-const playerHeroes = () => units.filter(u => u.isHero && u.side === PLAYER && u.hp > 0).sort((a, b) => a.id - b.id);
+const playerHeroes = () => units.filter(u => u.isHero && mine(u) && u.hp > 0).sort((a, b) => a.id - b.id); // v0.32 co-op: only my own
 function selectHero(h) { selected = h || null; group = null; aiming = null; }
 // A: the selected hero (or the box-selected group) goes back to 자동. Returns how many switched.
 function heroesToAuto() {
@@ -16,7 +16,7 @@ function heroesToAuto() {
 }
 // roster mark: 자동 -> 수동 holds where it stands, 수동 -> 자동
 function toggleHeroAuto(h) {
-  if (gameOver || !h || !h.isHero || h.side !== PLAYER || h.hp <= 0) return;
+  if (gameOver || !h || !h.isHero || !mine(h) || h.hp <= 0) return;
   if (h.mode === 'auto') { h.mode = 'hold'; h.order = { x: h.moving ? h.moving.x : h.x, y: h.moving ? h.moving.y : h.y }; }
   else { setHeroAuto(h); autoT = 0; }
   effects.push({ text: h.mode === 'auto' ? L('자동', 'Auto') : L('수동', 'Manual'), x: h.x, y: h.y, t: 0.9, max: 0.9, color: h.mode === 'auto' ? '#9f9' : '#dde' });
@@ -69,7 +69,7 @@ let press = null, boxing = false, mouseAt = null, mouseClient = null;
 // the living player hero drawn closest to a canvas point (within ~0.7 tile)
 function heroAtPoint(px, py) {
   let best = null, bd = TILE * 0.7;
-  for (const u of units) if (u.isHero && u.side === PLAYER && u.hp > 0) {
+  for (const u of units) if (u.isHero && mine(u) && u.hp > 0) {
     const [X, Y] = unitScreen(u), d = Math.hypot(X - px, Y - py);
     if (d < bd) { bd = d; best = u; }
   }
@@ -86,7 +86,7 @@ function eventTile(e) {
 function playerUnitAt(x, y) {
   let best = null;
   const rank = u => u.isHero ? 1e9 + u.star : u.power; // heroes win the click over soldiers on the same tile
-  for (const u of units) if (u.side === PLAYER && u.x === x && u.y === y && (!best || rank(u) > rank(best))) best = u;
+  for (const u of units) if (mine(u) && u.x === x && u.y === y && (!best || rank(u) > rank(best))) best = u;
   return best;
 }
 
@@ -102,12 +102,11 @@ function clickTile(x, y) {
   }
   if (selected) {
     if (u === selected) { selected = null; return; }
-    selected.mode = 'hold';
-    selected.order = { x, y };
+    orderHero(selected, x, y); // v0.32: a co-op guest sends it to the host
     return;
   }
   const hs = v17 && houseAt(x, y);
-  if (hs && hs.side === PLAYER && hs.sym && !(u && u.isHero)) { openHouseMenu(hs); return; } // v0.17: 솥에 넣기
+  if (hs && mine(hs) && hs.sym && !(u && u.isHero)) { openHouseMenu(hs); return; } // v0.17: 솥에 넣기
   if (u) selected = u;
 }
 
@@ -170,11 +169,11 @@ window.addEventListener('keydown', e => {
     if (e.code === 'KeyM') { if (selected) askMelt(selected); return; }
   }
   if (lvPick && /^Key[ZXC]$/.test(e.code)) { choosePick('ZXC'.indexOf(e.code[3])); return; } // v0.26.1: level-up cards
-  if (e.code === 'Space') { e.preventDefault(); if (!gameOver) paused = !paused; }
+  if (e.code === 'Space') { e.preventDefault(); if (!gameOver && !isGuest()) paused = !paused; }
   else if (e.code === 'Escape') { if (aiming) aiming = null; else { selected = null; group = null; } }
   else if (e.code === 'Tab') { e.preventDefault(); if (!gameOver) cycleHero(e.shiftKey ? -1 : 1); }
-  else if (e.code === 'KeyF') speed = speed === 1 ? 2 : 1;
-  else if (e.code === 'KeyR') { if (gameOver) { resultAt = null; showMeta('result'); } else { reset(); renderDeckRow(); } } // restart: same tier, no rewards
+  else if (e.code === 'KeyF') { if (!coop || !netRole) speed = speed === 1 ? 2 : 1; }
+  else if (e.code === 'KeyR' && !coop) { if (gameOver) { resultAt = null; showMeta('result'); } else { reset(); renderDeckRow(); } } // restart: same tier, no rewards
   else if (/^Digit[1-5]$/.test(e.code)) buyHero(+e.code[5] - 1);
   else if (e.code === 'KeyD') reroll();
   else if (e.code === 'KeyS') { if (selected && selected.isHero) sellHero(selected); }

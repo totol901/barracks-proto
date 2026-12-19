@@ -677,6 +677,9 @@ if (location.hash === '#langscan') {
    const h=houses.find(o=>o.side===PLAYER&&o.hp>0);if(h){for(const k of HMUT_KEYS){h.mut=k;h.sym=HMUT[k].sym;note('tip',houseTip(h));openHouseMenu(h);domScan('hm'+k);draw();}rollHouseMut({id:-1,side:PLAYER,x:h.x,y:h.y,hp:1});h.mut='powder';mutHouseFalls(h);h.mut='forge';openHouseMenu(h);domScan('hm');feedHouse(h);for(const e of effects)note('fx',e.text);for(const b of barracks)note('tip',vatTip(b));}
    updateHud();domScan('stance');
    for(const k of Object.keys(UPGRADES))note('upv',String(upgradeValue(k,1)));
+   showMeta('coop');domScan('coop');for(const [r,st,ph] of [['host','waiting',false],['host','connected',true],['guest','connected',true],['guest','error',false]]){netRole=r;Net.status=st;Net.peerHere=ph;Net.roomId='abc123';Net.error=st==='error'?L('연결 실패','Connection failed'):'';renderMeta();domScan('coop '+r+' '+st);}netRole=null;Net.status='idle';Net.peerHere=false; // v0.32 co-op lobby
+   coopStartSolo();for(let t=0;t<30*240&&!gameOver;t++){update(1/30);for(const e of effects)note('fx',e.text||e.label||e.lvText);if(t%90===0){draw();updateHud();coopFrame(0);domScan('coop battle');for(const b of barracks)note('tip',vatTip(b));for(const h of houses)note('tip',houseTip(h));}} // v0.32 solo co-op with the AI ally
+   netRole='host';PS[1].ai=false;coopOnPeerLeft_();netRole='guest';coopOnPeerLeft_();netRole=null;draw();updateHud();
    gameOver='lose';draw();endRun(false);showMeta('result');domScan('result');
    retreatEl.click();
    __hits.delete('menu dom: 한국어');document.title=(__hits.size?'LANGSCAN LEFT '+__hits.size+' :: ':'LANGSCAN OK')+[...__hits].join(' || ');

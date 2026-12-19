@@ -56,29 +56,29 @@ const SYN = {
 const MELT_LINES = L(['국물이 진해졌다. 영웅 맛이 난다.', '그는 영웅이었다. 이제는 육수다.', '미친 영주가 국자를 핥는다. "용감한 맛이군."', '동료들은 아무것도 못 본 척했다.'],
   ['The broth got richer. It tastes heroic.', 'He was a hero. Now he is stock.', 'The Mad Lord licks the ladle. "Tastes brave."', 'His comrades pretended not to see.']);
 
-let hand = [], energy = 1, cardsPlayed = 0, synN = { spear: 0, archer: 0, mage: 0, knight: 0 }, meltAsk = null, handKey = '', autoT2 = 0;
+let cardsPlayed = 0, meltAsk = null, handKey = ''; // v0.32: hand, energy, synN, autoT2 are per co-op player (PS in src/state.js)
 const autoCards = () => true; // v0.31.1: always auto
 let battleEpi = new Set(); // v0.31.1: cards noted by my level-ups this battle
 const EPI_MAX_UPS = 4; // a card stops being offered after this many epiphanies
 const saveCards = () => save.cards || (save.cards = { ups: {}, off: [], pend: [], tok: 0 });
 const cardOff = k => saveCards().off.includes(k);
-function deckReset() { battleEpi = new Set(); hand = []; energy = 1; cardsPlayed = 0; meltAsk = null; handKey = ''; handEl.style.display = 'none'; }
+function deckReset() { battleEpi = new Set(); forPids(() => { hand = []; energy = 1; }); cardsPlayed = 0; meltAsk = null; handKey = ''; handEl.style.display = 'none'; }
 
 // ---- power ----
-const synTier = k => synN[k] >= 4 ? 3 : synN[k] >= 3 ? 2 : synN[k] >= 2 ? 1 : 0;
-const synVal = k => synTier(k) ? SYN[k].vals[synTier(k) - 1] : 0;
+const synTier = (k, pid = curP) => { const n = PS[coop ? pid | 0 : curP].synN[k]; return n >= 4 ? 3 : n >= 3 ? 2 : n >= 2 ? 1 : 0; };
+const synVal = (k, pid = curP) => synTier(k, pid) ? SYN[k].vals[synTier(k, pid) - 1] : 0; // v0.32: the hero owner's synergies
 const savedUps = k => (saveCards().ups[k] || []).map(i => DCARDS[k].up[i]);
 const cardUps = (h, k) => [...savedUps(k), ...((h.ups && h.ups[k]) || [])]; // v0.31.1: saved epiphanies + this battle's melt gifts
-function cardPow(h, k, leg) { let p = (1 + CARD_STAR * (h.star - 1)) * (leg ? LEGEND_POW : 1) * (1 + synVal('mage')); for (const u of cardUps(h, k)) p *= u.pow || 1; return p; }
+function cardPow(h, k, leg) { let p = (1 + CARD_STAR * (h.star - 1)) * (leg ? LEGEND_POW : 1) * (1 + synVal('mage', pidOf(h))); for (const u of cardUps(h, k)) p *= u.pow || 1; return p; }
 const cardWide = (h, k) => Math.min(EPI_MAX_WIDE, cardUps(h, k).reduce((n, u) => n + (u.wide || 0), 0));
 // damage taken share of my hero t (synergies and card buffs); dealDamage calls it when deckOn()
 function heroTakenMul(t) {
-  let m = 1 - synVal('knight');
-  if (t.type === 'spear') m *= 1 - synVal('spear');
+  let m = 1 - synVal('knight', pidOf(t));
+  if (t.type === 'spear') m *= 1 - synVal('spear', pidOf(t));
   if (t.guardT > 0) m *= 1 - t.guardAmt;
   return m;
 }
-const heroSynDmg = h => h.type === 'archer' ? 1 + synVal('archer') : 1;
+const heroSynDmg = h => h.type === 'archer' ? 1 + synVal('archer', pidOf(h)) : 1;
 
 // ---- card effects (each returns false when it has nothing to hit, so no energy is spent) ----
 const foesIn = (x, y, r) => units.filter(e => e.side !== PLAYER && e.hp > 0 && cheb(e.x, e.y, x, y) <= r);
@@ -157,8 +157,7 @@ function playCard(i, quiet) {
 }
 // once per update() when deckOn()
 function deckTick(dt) {
-  energy = Math.min(DECK_ENERGY_MAX, energy + dt / DECK_ENERGY_SECS);
-  for (const u of units) if (u.guardT > 0) u.guardT -= dt;
+  energy = Math.min(DECK_ENERGY_MAX, energy + dt / DECK_ENERGY_SECS); // v0.32: guardT ticks once in update()
   synN = { spear: 0, archer: 0, mage: 0, knight: 0 };
   for (const h of fieldHeroes(PLAYER)) synN[h.type]++;
   fillHand();
@@ -208,8 +207,8 @@ function epiHtml(h, opts) {
 }
 
 // ---- melt a hero ----
-function meltCauldron(h) { let best = null, bd = Infinity; for (const b of barracks) if (b.alive && b.side === PLAYER) { const d = h && h.x >= 0 ? cheb(b.x, b.y, h.x, h.y) : 0; if (d < bd) { bd = d; best = b; } } return best; }
-function canMelt(h) { return deckOn() && h && h.isHero && h.side === PLAYER && !gameOver && !!meltCauldron() && fieldHeroes(PLAYER).length + heroBench[PLAYER].length >= 2; }
+function meltCauldron(h) { let best = null, bd = Infinity; for (const b of barracks) if (b.alive && b.side === PLAYER && (!coop || b.pid === curP || !barracks.some(o => o.alive && o.side === PLAYER && o.pid === curP))) { const d = h && h.x >= 0 ? cheb(b.x, b.y, h.x, h.y) : 0; if (d < bd) { bd = d; best = b; } } return best; }
+function canMelt(h) { return deckOn() && h && h.isHero && mine(h) && !gameOver && !!meltCauldron() && fieldHeroes(PLAYER).length + heroBench[PLAYER].length >= 2; }
 function askMelt(h) {
   if (!canMelt(h)) { notify(!meltCauldron() ? L('내 솥이 없습니다', 'You have no cauldron left') : L('마지막 영웅은 솥에 넣을 수 없습니다', 'You cannot melt your last hero')); return false; }
   if (meltAsk && meltAsk.h === h && rt < meltAsk.t) { meltAsk = null; return meltHero(h); }
@@ -230,7 +229,7 @@ function meltHero(h) {
   banner(L('영웅을 솥에! ', 'Hero in the pot! ') + CHARS[h.char].name, '#ff9ae8', 2.4, 28);
   banner(MELT_LINES[Math.floor(Math.random() * MELT_LINES.length)], '#e0c8ff', 2.6, 16);
   { // the cauldron spits out a mutant slime: two mutations, as tough as the hero's stars
-    const u = makeSlime({ id: nextId++, side: PLAYER, hp: v.power * HP_PER_POWER * (1 + h.star), x: v.x, y: v.y, moving: null, atkCd: 0.5, home: v.id, mode: 'march', order: null });
+    const u = makeSlime({ id: nextId++, side: PLAYER, hp: v.power * HP_PER_POWER * (1 + h.star), x: v.x, y: v.y, moving: null, atkCd: 0.5, home: v.id, mode: 'march', order: null, pid: curP });
     for (let i = 0; i < 2; i++) addTrait(u, SYMS[SYM_KEYS[Math.floor(Math.random() * SYM_KEYS.length)]].trait);
     u.hp *= Math.pow(MUT_HP, traitsOf(u).length); u.peak = u.hp; units.push(u);
     effects.push({ pop: true, x: v.x, y: v.y, side: PLAYER, t: 0.5, max: 0.5, color: TRAITS[traitsOf(u)[0]].color });

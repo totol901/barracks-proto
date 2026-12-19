@@ -276,7 +276,7 @@ function draw() {
 
 function drawHero(u) {
   const [X, Y] = unitScreen(u), s = 15, def = HERO_TYPES[u.type];
-  ctx.strokeStyle = TEAM_RING[u.side]; ctx.lineWidth = 3; // v0.25 team ring on the ground
+  ctx.strokeStyle = coop && u.side === PLAYER ? COOP_TINT[pidOf(u)] : TEAM_RING[u.side]; ctx.lineWidth = 3; // v0.25 team ring on the ground; v0.32 co-op: owner tint
   ctx.beginPath(); ctx.ellipse(X, Y + s + 2, s + 7, 7, 0, 0, Math.PI * 2); ctx.stroke(); ctx.lineWidth = 1;
   ctx.fillStyle = SIDE_DARK[u.side];
   ctx.fillRect(X - s, Y - s, 2 * s, 2 * s);

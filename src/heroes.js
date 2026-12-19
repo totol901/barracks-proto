@@ -20,7 +20,7 @@ function makeHero(side, c, star, x, y) {
   const type = CHARS[c].type, lvl = side === PLAYER ? charLvl(c) : 1, rank = side === PLAYER ? btRank(charBt(c)) : 0;
   const h = { id: nextId++, side, isHero: true, char: c, type, lvl, rank, star, hp: 0, x, y, moving: null, atkCd: 0, skillCd: 0,
               doubleShots: 0, tauntT: 0, tauntBy: null, home: -1, hits: 0,
-              mode: side === PLAYER ? 'hold' : 'march', order: side === PLAYER ? { x, y } : null };
+              mode: side === PLAYER ? 'hold' : 'march', order: side === PLAYER ? { x, y } : null, pid: side === PLAYER ? curP : 0 };
   if (side === PLAYER && startHeroAuto) setHeroAuto(h);
   h.hp = heroMaxHp(h);
   units.push(h);
@@ -44,8 +44,9 @@ function freeTileNear(b) {
 
 // the shop offers deck characters (no per-run card limit since v0.21)
 function rollShop() {
+  const deck = (coop && PS[curP].deck && PS[curP].deck.length ? PS[curP].deck : save.deck); // v0.32: my friend's shop offers their deck
   shop = [];
-  for (let i = 0; i < SHOP_SIZE; i++) shop.push(save.deck[Math.floor(Math.random() * save.deck.length)] || null);
+  for (let i = 0; i < SHOP_SIZE; i++) shop.push(deck[Math.floor(Math.random() * deck.length)] || null);
 }
 function reroll() {
   if (gameOver || gold < REROLL_COST) return false;
@@ -68,8 +69,8 @@ function tileTaken(u, x, y) {
   }
   return false;
 }
-const fieldHeroes = side => units.filter(u => u.isHero && u.hp > 0 && u.side === side);
-const heroCap = side => heroCapOverride || (side === ENEMY && v17 ? enemyHeroCap(runTier) : tierHeroCap(runTier)); // v0.21: fixed per land tier, same for both sides
+const fieldHeroes = side => units.filter(u => u.isHero && u.hp > 0 && u.side === side && (!coop || side !== PLAYER || pidOf(u) === curP)); // v0.32: mine only in co-op
+const heroCap = side => heroCapOverride || (side === ENEMY && v17 ? enemyHeroCap(runTier) + (coop ? BOSS.heroes : 0) : tierHeroCap(runTier)); // v0.32: the boss fields more heroes // v0.21: fixed per land tier, same for both sides
 // a new hero of side goes onto the field next to vat b while the field has room, else onto the bench; null when both are full.
 // A hero that completes a trio always fits: it waits on the bench for a moment and merges at once (mergeBench).
 function placeHero(side, c, star, b) {
@@ -87,7 +88,7 @@ function deployHero(side, i, b) {
   const h = heroBench[side][i];
   if (!h || gameOver) return false;
   if (fieldHeroes(side).length >= heroCap(side)) { if (side === PLAYER) notify(L('필드가 가득 찼습니다 (최대 ' + heroCap(side) + '명)', 'Field is full (max ' + heroCap(side) + ')')); return false; }
-  b = musou && side === PLAYER ? musouSpawnSpot() : b && b.alive && b.side === side ? b : barracks.find(v => v.alive && v.side === side); // v0.30.1
+  b = musou && side === PLAYER ? musouSpawnSpot() : b && b.alive && b.side === side ? b : coop && side === PLAYER ? heroSpawnBarracks() : barracks.find(v => v.alive && v.side === side); // v0.30.1
   const t = b && freeTileNear(b);
   if (!t) return false;
   heroBench[side].splice(i, 1);
@@ -99,7 +100,7 @@ function deployHero(side, i, b) {
 }
 // sell a player hero (bench or field) for what it cost
 function sellHero(h) {
-  if (!h || !h.isHero || h.side !== PLAYER || gameOver) return false;
+  if (!h || !h.isHero || !mine(h) || gameOver) return false;
   const bi = heroBench[PLAYER].indexOf(h);
   if (bi < 0 && h.hp <= 0) return false;
   const n = heroCopies(h);
@@ -144,6 +145,7 @@ function buyHero(i) {
 // the barracks whose rally flag was dragged last (default the top one); falls back to any living one
 function heroSpawnBarracks() {
   if (musou) return musouSpawnSpot(); // v0.30.1
+  if (coop) return barracks.find(b => b.alive && b.side === PLAYER && b.pid === curP) || barracks.find(b => b.alive && b.side === PLAYER); // v0.32: my own cauldron first
   const b = barracks[heroBarracks];
   return b && b.alive && b.side === PLAYER ? b : barracks.find(b => b.alive && b.side === PLAYER);
 }
@@ -154,11 +156,13 @@ function heroSpawnBarracks() {
 function setHeroAuto(h) { h.mode = 'auto'; h.order = null; h.autoGoal = null; h.autoWhy = '대기'; h.post = h.post === undefined ? -1 : h.post; }
 const AUTO_WHY_TEXT = { '솥 지킴': L('솥을 지키는 중', 'Guarding the cauldron'), '집 지킴': L('집을 지키는 중', 'Guarding a house'), '진격': L('적 솥으로 진격하는 중', 'Pushing on the enemy cauldron'), '호위': L('진격하는 슬라임과 함께 가는 중', 'Escorting the slime push'), '합체': L('합체하러 모이는 중', 'Gathering to merge'), '대기': L('맡은 솥 앞에서 대기', 'Waiting by its cauldron'), '회복': L('집으로 돌아가 회복하는 중', 'Heading home to heal') };
 
-function planAutoHeroes(side) {
-  const heroes = units.filter(h => h.isHero && h.hp > 0 && h.side === side).sort((a, b) => a.id - b.id);
+function planAutoHeroes(side, pid) {
+  const cp = coop && side === PLAYER && pid !== undefined; // v0.32 co-op: each player's heroes guard that player's cauldron
+  const heroes = units.filter(h => h.isHero && h.hp > 0 && h.side === side && (!cp || pidOf(h) === pid)).sort((a, b) => a.id - b.id);
   const autos = heroes.filter(h => h.mode === 'auto');
   if (!autos.length) return;
-  const vats = barracks.filter(b => b.alive && b.side === side);
+  const own = cp ? barracks.filter(b => b.alive && b.side === side && b.pid === pid) : [];
+  const vats = own.length ? own : barracks.filter(b => b.alive && b.side === side);
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   // 1) posts: spread the heroes over the vats. Manual heroes parked by a vat count for it. Posts stick unless a vat is over its share.
   const count = new Map(vats.map(b => [b, 0]));
@@ -195,7 +199,7 @@ function planAutoHeroes(side) {
   }
   // 4) merging: three of the same character and star gather on one of them (a manual one if any, else the one closest to the rest)
   const gather = new Map(), groups = new Map();
-  for (const h of heroes) if (h.star < HERO_MAX_STAR) { const k = h.char + ':' + h.star; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(h); }
+  for (const h of heroes) if (h.star < HERO_MAX_STAR) { const k = h.char + ':' + h.star + ':' + pidOf(h); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(h); }
   for (const g of groups.values()) if (g.length >= 3 && g.some(h => h.mode === 'auto')) {
     const sumTo = a => g.reduce((n, h) => n + dist(a, h), 0);
     const anchor = g.find(h => h.mode !== 'auto') || g.reduce((a, h) => sumTo(h) < sumTo(a) - 1e-9 ? h : a);
@@ -218,7 +222,8 @@ function planAutoHeroes(side) {
       // the push goes with the slimes: walk with the lead slime on the target vat (never far ahead of it, so a lone hero can't rush a vat);
       // once the lead slime is at the vat, go for the vat itself. No marching slime: hold the ground won (or wait on the rally flag at home).
       const tgt = pushTarget(post || h), lead = tgt && leadOf.get(tgt);
-      if (lead && dist(lead, tgt) <= 3) { g = tgt; why = '진격'; }
+      if (tgt && coop && side === PLAYER && time >= BOSS.tireAt) { g = tgt; why = '진격'; } // v0.32 co-op: once the boss tires, everyone storms it
+      else if (lead && dist(lead, tgt) <= 3) { g = tgt; why = '진격'; }
       else if (lead && dist(lead, tgt) > dist(h, tgt) + 2) { g = h.moving ? { x: h.moving.x, y: h.moving.y } : h; why = '호위'; } // the front fell: hold the ground won until slimes catch up
       else if (lead) { g = lead; why = '호위'; }
       else if (post && cheb(h.x, h.y, post.x, post.y) > 3) { g = h.moving ? { x: h.moving.x, y: h.moving.y } : h; why = '호위'; } // out in the field: hold for the next wave

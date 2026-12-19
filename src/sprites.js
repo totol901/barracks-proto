@@ -157,7 +157,7 @@ function drawHouse(h) {
     for (let k = -16; k <= 16; k += 6) { ctx.moveTo(X + k, Y + 11); ctx.lineTo(X + k, Y + 5); }
     ctx.stroke(); ctx.lineWidth = 1;
   }
-  ctx.fillStyle = h.side === PLAYER ? '#cfdcf5' : '#f5d2c8'; ctx.fillRect(X - 10, Y - 4, 18, 14); // walls, tinted to the owner
+  ctx.fillStyle = h.side === PLAYER ? (coop ? (pidOf(h) ? '#f5e2c0' : '#cfe8f5') : '#cfdcf5') : '#f5d2c8'; ctx.fillRect(X - 10, Y - 4, 18, 14); // walls, tinted to the owner (v0.32 co-op: which player)
   ctx.strokeStyle = '#6a5636'; ctx.strokeRect(X - 10 + 0.5, Y - 4 + 0.5, 17, 13);
   ctx.fillStyle = '#5a3d22'; ctx.fillRect(X - 3, Y + 2, 5, 8);              // door
   ctx.fillStyle = 'rgba(255,220,120,' + (0.55 + 0.3 * Math.sin(time * 3 + h.id)) + ')'; ctx.fillRect(X + 3, Y, 3.5, 3.5); // lit window
@@ -200,7 +200,10 @@ function drawVat(b) {
   // tub body
   roundRectPath(X - 16, Y - 8, 32, 22, 6);
   ctx.fillStyle = b.alive ? '#30343d' : '#2a2a2a'; ctx.fill();
-  ctx.strokeStyle = b.alive ? SIDE_DARK[b.side] : '#555'; ctx.lineWidth = 2; ctx.stroke(); ctx.lineWidth = 1;
+  ctx.strokeStyle = b.alive ? (coop && b.side === PLAYER ? COOP_TINT[pidOf(b)] : SIDE_DARK[b.side]) : '#555'; ctx.lineWidth = coop && b.side === PLAYER ? 3 : 2; ctx.stroke(); ctx.lineWidth = 1; // v0.32 co-op: owner tint
+  if (coop && b.side === PLAYER && b.alive) { ctx.fillStyle = COOP_TINT[pidOf(b)]; ctx.font = 'bold 11px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(pidOf(b) === curP ? L('나', 'Me') : PS[pidOf(b)].ai ? L('AI 동료', 'AI ally') : L('친구', 'Friend'), X, Y + 24); }
+  if (b.boss && b.alive) { ctx.fillStyle = '#ff9a8a'; ctx.font = 'bold 11px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(L('보스 솥', 'Boss cauldron'), X, Y + 24); }
   // bands
   ctx.strokeStyle = 'rgba(255,255,255,0.12)';
   ctx.beginPath(); ctx.moveTo(X - 15, Y + 3); ctx.lineTo(X + 15, Y + 3); ctx.stroke();

@@ -8,7 +8,7 @@ function dealDamage(src, t, dmg, reflected) {
   if (t.markT > 0) dmg *= 1 + t.markAmt;                     // Void Mage mark
   if (t.isHero && t.side === PLAYER && deckOn()) dmg *= heroTakenMul(t); // v0.31 synergies and card guards
   if (t.isHouse && t.side === PLAYER && src.side === ENEMY && ruleIs('arson')) dmg *= ARSON_MULT; // 화공 영주
-  if (v17) { dmg *= fightMul(src, t); if (t.isBarracks) dmg = Math.min(dmg, VAT_HIT_CAP); } // v0.29: longer fights, home turf, overextension, comeback
+  if (v17) { dmg *= fightMul(src, t); if (t.isBarracks) dmg = Math.min(dmg, VAT_HIT_CAP); if (t.boss && t.side === ENEMY) dmg *= 1 + Math.max(0, time - BOSS.tireAt) / BOSS.tireSecs; } // v0.32: a tired boss cracks faster // v0.29: longer fights, home turf, overextension, comeback
   t.hp -= dmg;
   if (v17 && src && src.isHero && cardN(src, 'leech')) heal(src, dmg * 0.1 * cardN(src, 'leech'));
   if (dmg >= DMG_NUMBER_MIN || (v17 && src && src.isHero && dmg >= 0.5)) { // floating damage number (presentation only)
@@ -18,7 +18,7 @@ function dealDamage(src, t, dmg, reflected) {
   if (t.isBarracks || t.isHouse) return;
   if (t.hp > 0) return;
   // a dead slime is worth the power it had at its biggest
-  if (src.side === PLAYER && t.side === ENEMY && !t.isHero) { const k = earn(PLAYER, Math.max(1, Math.round(slimePeakPower(t) * killGoldMul(PLAYER)))); if (src.isHero) src.swingGold = (src.swingGold || 0) + k; if (v17 && k > 0) effects.push({ text: '+' + k + '💰', x: t.x, y: t.y, t: 0.8, max: 0.8, color: '#ffd24a', small: true, rise: 0.2 }); }
+  if (src.side === PLAYER && t.side === ENEMY && !t.isHero) { const k = earn(PLAYER, Math.max(1, Math.round(slimePeakPower(t) * killGoldMul(PLAYER))), pidOf(src)); if (src.isHero) src.swingGold = (src.swingGold || 0) + k; if (v17 && k > 0) effects.push({ text: '+' + k + '💰', x: t.x, y: t.y, t: 0.8, max: 0.8, color: '#ffd24a', small: true, rise: 0.2 }); }
   // with the enemy shop on, the enemy earns kill gold by the same rule (it goes to its hero budget at its tier's share)
   if (enemyShop && src.side === ENEMY && t.side === PLAYER && !t.isHero && !t.isBarracks && !t.isHouse) { const k = earn(ENEMY, Math.max(1, Math.round(slimePeakPower(t) * killGoldMul(ENEMY)))); eBudget += k * tierShopShare(runTier); }
   if (v17) { if (!t.isHero) onSlimeDeath(src, t); else if (src && src.isHero && src.hp > 0) heroKill(src, t); }
@@ -157,7 +157,7 @@ function mergeHeroes() {
   let merged = false;
   for (const c of units) {
     if (!c.isHero || c.hp <= 0 || c.moving || c.star >= HERO_MAX_STAR) continue;
-    const mates = units.filter(o => o !== c && o.isHero && o.hp > 0 && !o.moving && o.side === c.side &&
+    const mates = units.filter(o => o !== c && o.isHero && o.hp > 0 && !o.moving && o.side === c.side && pidOf(o) === pidOf(c) &&
                                     o.char === c.char && o.star === c.star && cheb(o.x, o.y, c.x, c.y) <= 1);
     if (mates.length < 2) continue;
     starUp(c, mates.slice(0, 2)); merged = true;
@@ -167,7 +167,7 @@ function mergeHeroes() {
 // field merges and bench merges can feed each other (three field 1-stars make a 2-star that pairs with two bench 2-stars),
 // so both kinds run until nothing changes
 function resolveMerges() {
-  for (let again = true; again;) { again = mergeHeroes(); for (const s of [PLAYER, ENEMY]) if (mergeBench(s)) again = true; }
+  for (let again = true; again;) { again = mergeHeroes(); forPids(() => { if (mergeBench(PLAYER)) again = true; }); if (mergeBench(ENEMY)) again = true; }
 }
 // c absorbs the two heroes in gone (already off the bench if they were there): star +1, full HP
 function starUp(c, gone) {
@@ -207,7 +207,7 @@ function spawn(b) {
   const power = b.power;
   const u = makeSlime({
     id: nextId++, side: b.side, hp: power * HP_PER_POWER,
-    x: b.x, y: b.y, moving: null, atkCd: 0, home: b.id,
+    x: b.x, y: b.y, moving: null, atkCd: 0, home: b.id, pid: b.pid | 0,
     mode: b.flag && (b.flag.x !== b.x || b.flag.y !== b.y) ? 'rally' : 'march', order: null,
   });
   if (v17) slotSpawn(b, u);
@@ -387,7 +387,7 @@ function update(dt) {
   time += dt;
   countSupply(); upkeepNotice(); updateComeback(); // v0.24, v0.29
   goldT += dt;
-  while (goldT >= GOLD_INTERVAL) { goldT -= GOLD_INTERVAL; const p = incomeParts(PLAYER); earn(PLAYER, incomeOf(PLAYER)); goldTickFx(PLAYER, p); }
+  while (goldT >= GOLD_INTERVAL) { goldT -= GOLD_INTERVAL; forPids(pid => { const p = incomeParts(PLAYER); earn(PLAYER, incomeOf(PLAYER)); goldTickFx(PLAYER, p); }); } // v0.32: each co-op player earns from their own land
   // the enemy earns the same way; its territory bonus brings its next hero closer
   egoldT += dt;
   while (egoldT >= GOLD_INTERVAL) {
@@ -411,16 +411,17 @@ function update(dt) {
     if (b.spawnT > 0) continue;
     if (b.blocked) { b.spawnT += b.interval; b.broke = false; oozeBack(b); continue; } // oozing back needs no free vat tile
     if (tileTaken({ side: b.side }, b.x, b.y)) { b.spawnT = 0; continue; } // one unit per tile: wait until the vat tile is clear
-    if (paySlime(b.side)) { b.spawnT += b.interval; b.broke = false; spawn(b); spawnedN[b.side]++; }
+    if (paySlime(b.side, b.pid | 0)) { b.spawnT += b.interval; b.broke = false; spawn(b); spawnedN[b.side]++; }
     else { b.spawnT = 0; b.broke = true; } // waits, ready to go the moment the side can pay
   }
   updateHouses(dt);
   autoT -= dt;
-  if (autoT <= 0) { autoT = AUTO_THINK; planAutoHeroes(PLAYER); if (enemyShop) planAutoHeroes(ENEMY); }
+  if (autoT <= 0) { autoT = AUTO_THINK; if (coop) { planAutoHeroes(PLAYER, 0); planAutoHeroes(PLAYER, 1); } else planAutoHeroes(PLAYER); if (enemyShop) planAutoHeroes(ENEMY); }
   for (const u of units) if (u.hp > 0) updateUnit(u, dt);
   if (v17) { updateTraits(dt); updateWaves(dt); juiceTick(dt); updateMutHouses(dt); }
   if (musou) musouTick(dt);
-  if (deckOn()) deckTick(dt); // v0.31 hero cards, synergies (src/deck.js)
+  if (deckOn()) { for (const u of units) if (u.guardT > 0) u.guardT -= dt; forPids(() => deckTick(dt)); } // v0.31 hero cards, synergies (src/deck.js); v0.32 per co-op player
+  if (coop) coopTick(dt); // v0.32 AI ally (src/coop.js)
   for (const h of units) if (h.hp > 0 && hasPassive(h, 'heal')) // Sun Mage
     for (const f of units) if (f.side === h.side && f.hp > 0 && cheb(f.x, f.y, h.x, h.y) <= HEAL_RANGE) heal(f, passiveVal(h) * starMult(h) * dt);
   for (const b of barracks) if (b.alive && b.hp <= 0) { b.alive = false; b.hp = 0; }
@@ -436,6 +437,6 @@ function update(dt) {
   effects = effects.filter(e => e.t > 0);
   const alive = s => barracks.some(b => b.alive && b.side === s);
   if (!alive(ENEMY)) { gameOver = 'win'; overBy = 'vats'; }
-  else if (musou ? musouLost() : !alive(PLAYER)) { gameOver = 'lose'; overBy = musou ? 'heroes' : 'vats'; } // v0.30.1 무쌍: all heroes fell
+  else if (musou ? musouLost() : !alive(PLAYER) || (coop && barracks.some(b => b.startSide === PLAYER && b.side !== PLAYER || b.startSide === PLAYER && !b.alive))) { gameOver = 'lose'; overBy = musou ? 'heroes' : 'vats'; } // v0.30.1 무쌍: all heroes fell; v0.32 co-op: either of our cauldrons falls
   if (gameOver) endRun(gameOver === 'win');
 }

@@ -5,16 +5,20 @@
 // ---------------- territory (land grab) ----------------
 function forGround(b, r, fn) { for (let y = b.y - r; y <= b.y + r; y++) for (let x = b.x - r; x <= b.x + r; x++) if (inBounds(x, y)) fn(x, y); }
 const ownerAt = (x, y) => owner[y * COLS + x];
+let terrP = [0, 0], fieldP = [0, 0]; // v0.32 co-op: my side's tiles and fields per player zone
 function countTerritory() {
-  terr = [0, 0]; fieldN = [0, 0];
-  for (let i = 0; i < owner.length; i++) if (owner[i] >= 0) { terr[owner[i]]++; if (tileKind[i] === FIELD) fieldN[owner[i]]++; }
+  terr = [0, 0]; fieldN = [0, 0]; terrP = [0, 0]; fieldP = [0, 0];
+  for (let i = 0; i < owner.length; i++) if (owner[i] >= 0) { terr[owner[i]]++; if (tileKind[i] === FIELD) fieldN[owner[i]]++;
+    if (zoneP && owner[i] === PLAYER) { terrP[zoneP[i]]++; if (tileKind[i] === FIELD) fieldP[zoneP[i]]++; } }
 }
 const territoryShare = s => terr[s] / (COLS * ROWS);
 // gold every GOLD_INTERVAL, by source: base, plain land (all owned tiles), fields, houses (village houses give more)
 function incomeParts(s) {
   let house = 0;
-  for (const h of houses) if (h.side === s && h.hp > 0) house += houseGold(h); // v0.28: breweries count here, under the estate cap
-  const p = { base: baseGold, land: Math.floor(terr[s] / TERRITORY_TILES_PER_GOLD), field: Math.floor(fieldN[s] / FIELDS_PER_GOLD * (ruleIs('drought') ? DROUGHT_MULT : 1)), house };
+  const cp = coop && s === PLAYER; // v0.32 co-op: the current player's zone only (curP)
+  for (const h of houses) if (h.side === s && h.hp > 0 && (!cp || pidOf(h) === curP)) house += houseGold(h); // v0.28: breweries count here, under the estate cap
+  const tn = cp ? terrP[curP] : terr[s], fn = cp ? fieldP[curP] : fieldN[s];
+  const p = { base: baseGold, land: Math.floor(tn / TERRITORY_TILES_PER_GOLD), field: Math.floor(fn / FIELDS_PER_GOLD * (ruleIs('drought') ? DROUGHT_MULT : 1)), house };
   if (v17 && ESTATE_CAP_SIDES.includes(s)) { // v0.24: estate cap (houses first, then fields, then land)
     let room = ESTATE_GOLD_CAP;
     for (const k of ['house', 'field', 'land']) { p[k] = Math.min(p[k], room); room -= p[k]; }
@@ -29,7 +33,7 @@ function countSupply() {
   for (const u of units) if (u.hp > 0 && !u.isBarracks && !u.isHouse) supplyN[u.side] += u.isHero ? UPKEEP_HERO(u.star) : 1;
 }
 const upkeepOn = () => v17 && !tut;
-const upkeepStep = s => { let k = 0; if (upkeepOn()) for (let i = 1; i < upSteps(s).length; i++) if (supplyN[s] >= upSteps(s)[i].at) k = i; return k; };
+const upkeepStep = s => { let k = 0; const n = coop && s === PLAYER ? supplyN[s] / 2 : supplyN[s]; if (upkeepOn()) for (let i = 1; i < upSteps(s).length; i++) if (n >= upSteps(s)[i].at) k = i; return k; }; // v0.32: two players share the side
 const upkeepMul = s => upSteps(s)[upkeepStep(s)].mul;
 const UPKEEP_NAME = L(['없음', '낮음', '높음'], ['None', 'Low', 'High']);
 const upkeepCut = k => Math.round((1 - upSteps(PLAYER)[k].mul) * 100);
@@ -43,10 +47,11 @@ function upkeepNotice() {
   } else if (k < upkeepShown && supplyN[PLAYER] < upSteps(PLAYER)[upkeepShown].at - (musou ? 2 : 5)) upkeepShown = k;
 }
 // every gold a side earns goes through here: cut by upkeep, the fractions carried to the next payout; returns whole gold paid
-function earn(s, n) {
+function earn(s, n, pid = curP) {
+  if (s === PLAYER) { const P_ = PS[coop ? pid | 0 : curP], v = n * upkeepMul(s) + P_.carry, k = Math.floor(v + 1e-9); P_.carry = v - k; P_.gold += k; return k; } // v0.32: into that player's purse
   const v = n * upkeepMul(s) + goldCarry[s], k = Math.floor(v + 1e-9);
   goldCarry[s] = v - k;
-  if (s === PLAYER) gold += k; else egold += k;
+  egold += k;
   return k;
 }
 function groundShare(b) { let n = 0, m = 0; forGround(b, VAT_GROUND_RADIUS, (x, y) => { n++; if (ownerAt(x, y) === b.side) m++; }); return m / n; }
@@ -100,7 +105,7 @@ function oozeBack(b) {
 const vatCaptureTime = b => musou ? MUSOU_CAPTURE_TIME : VAT_CAPTURE_TIME * (v17 && b.side === ENEMY && !tut ? enemyVatMult(runTier) : 1); // v0.29
 function flipVat(b, side) {
   const mine = side === PLAYER, frac = Math.max(0, b.hp) / b.maxHp;
-  b.side = side; b.capT = 0; b.capBy = -1;
+  b.side = side; b.capT = 0; b.capBy = -1; if (coop && mine) b.pid = zoneAt(b.x, b.y);
   b.maxHp = mine ? playerVatHp() : enemyVatHp(); b.hp = Math.max(1, frac * b.maxHp);
   b.interval = mine ? playerSpawnInterval() : tierSpawn(runTier); b.spawnT = b.interval;
   b.power = mine ? playerSpawnPower() : SPAWN_POWER + tierEnemyPower(runTier);
@@ -246,8 +251,8 @@ function workTile(u, k, dt) {
       effects.push({ text: L('밭!', 'Field!'), x, y, t: 0.9, max: 0.9, color: '#b8e07a', small: true });
     }
   } else {
-    if (v17 && u.side === PLAYER && playerRich() && canBuild(u.side, x, y)) { // v0.28.1: spare gold buys the house, the builder keeps its HP
-      gold -= HOUSE_GOLD_PRICE; buildP[i] = 0; tillP[i] = 0; makeHouse(u.side, x, y);
+    if (v17 && u.side === PLAYER && playerRich(pidOf(u)) && canBuild(u.side, x, y)) { // v0.28.1: spare gold buys the house, the builder keeps its HP
+      PS[coop ? pidOf(u) : curP].gold -= HOUSE_GOLD_PRICE; buildP[i] = 0; tillP[i] = 0; makeHouse(u.side, x, y);
       effects.push({ text: '-' + HOUSE_GOLD_PRICE + '💰', x, y: y + 0.4, t: 1.0, max: 1.0, color: '#ffd24a', small: true, rise: 0.3 });
       return;
     }
@@ -273,7 +278,7 @@ function payWork(u, c) {
 function makeHouse(side, x, y) {
   const i = y * COLS + x;
   tileKind[i] = PLAIN; tillP[i] = 0; buildP[i] = 0; owner[i] = side; capAt[i] = time;
-  const h = { id: nextHouseId++, isHouse: true, side, x, y, hp: HOUSE_HP * HOUSE_START_HP_FRAC, maxHp: HOUSE_HP, spawnT: HOUSE_SPAWN_INTERVAL, sproutT: FIELD_SPROUT_SECS * (ruleIs('harvest') ? HARVEST_MULT : 1), builtAt: time, growT: HOUSE_GROW_TIME };
+  const h = { id: nextHouseId++, isHouse: true, side, x, y, pid: side === PLAYER ? zoneAt(x, y) : 0, hp: HOUSE_HP * HOUSE_START_HP_FRAC, maxHp: HOUSE_HP, spawnT: HOUSE_SPAWN_INTERVAL, sproutT: FIELD_SPROUT_SECS * (ruleIs('harvest') ? HARVEST_MULT : 1), builtAt: time, growT: HOUSE_GROW_TIME };
   if (v17) h.sym = SYM_KEYS[Math.floor(Math.random() * SYM_KEYS.length)]; // v0.17: what this village adds to the 솥
   houses.push(h);
   if (v17) rollHouseMut(h); // v0.28: mutant houses
@@ -305,8 +310,8 @@ function enemyBuyHero() {
   return h;
 }
 // a slime costs slimeCost gold from its side's purse (the enemy pays from egold)
-function paySlime(side) {
-  if (side === PLAYER) { if (gold < slimeCost) return false; gold -= slimeCost; }
+function paySlime(side, pid = curP) {
+  if (side === PLAYER) { const P_ = PS[coop ? pid | 0 : curP]; if (P_.gold < slimeCost) return false; P_.gold -= slimeCost; } // v0.32: the owner's purse
   else { const c = slimeCost * (v17 ? ENEMY_HORDE_SPAWN : 1); if (egold < c) return false; egold -= c; } // v0.17: the horde's slimes are half price
   return true;
 }
@@ -337,22 +342,22 @@ function updateHouses(dt) {
     h.spawnT -= dt;
     if (h.spawnT > 0) continue;
     if (tileTaken({ side: h.side }, h.x, h.y)) { h.spawnT = 0; continue; } // one unit per tile
-    if (!paySlime(h.side)) { h.spawnT = 0; h.broke = true; continue; }
+    if (!paySlime(h.side, pidOf(h))) { h.spawnT = 0; h.broke = true; continue; }
     h.broke = false; spawnedN[h.side]++;
     h.spawnT += HOUSE_SPAWN_INTERVAL * (v17 ? UPKEEP_SLOW[upkeepStep(h.side)] : 1); // v0.28.1
     { const hu = makeSlime({ id: nextId++, side: h.side, hp: HOUSE_SPAWN_POWER * HP_PER_POWER, x: h.x, y: h.y, moving: null, atkCd: 0,
-                 home: -1, house: h.id, mode: 'march', order: null }); if (v17) quickMutate(hu); units.push(hu); } // v0.23: house slimes mutate too
+                 home: -1, house: h.id, mode: 'march', order: null, pid: pidOf(h) }); if (v17) quickMutate(hu); units.push(hu); } // v0.23: house slimes mutate too
     markBuilder(h, units[units.length - 1]);
     effects.push({ ring: true, x: h.x, y: h.y, side: h.side, t: 0.4 });
   }
 }
 // v0.14.2 builders: every BUILDER_EVERY s a vat or house makes its next slime a builder. A builder walks to the nearest free
 // own lot nearest the enemy vats and builds there (paying HP, it may die doing it); it only gives up with an enemy right next to it.
-const playerRich = () => !tut && gold >= HOUSE_GOLD_PRICE + HOUSE_GOLD_RESERVE;
+const playerRich = (pid = curP) => !tut && PS[coop ? pid | 0 : curP].gold >= HOUSE_GOLD_PRICE + HOUSE_GOLD_RESERVE;
 function markBuilder(src, u) {
   if (time < (src.nextBuilderAt || 0)) return;
   if (musou && src.side === ENEMY && houses.filter(h => h.hp > 0 && h.side === ENEMY).length >= MUSOU_ENEMY_HOUSES) return; // v0.30 무쌍
-  src.nextBuilderAt = time + (v17 && src.side === PLAYER && playerRich() ? BUILDER_EVERY_RICH : BUILDER_EVERY) * (v17 ? UPKEEP_SLOW[upkeepStep(src.side)] : 1); u.builder = true;
+  src.nextBuilderAt = time + (v17 && src.side === PLAYER && playerRich(pidOf(src)) ? BUILDER_EVERY_RICH : BUILDER_EVERY) * (v17 ? UPKEEP_SLOW[upkeepStep(src.side)] : 1); u.builder = true;
 }
 function builderStep(u, dt) {
   // v0.15.3: a builder only gives up when it is actually hit (its HP dropped since its last step), not when an enemy is near
@@ -394,11 +399,11 @@ function removeDeadHouses() {
 function goldTickFx(s, p) {
   if (p.field > 0) {
     const fs = [];
-    for (let i = 0; i < owner.length; i++) if (owner[i] === s && tileKind[i] === FIELD) fs.push(i);
+    for (let i = 0; i < owner.length; i++) if (owner[i] === s && tileKind[i] === FIELD && (!zoneP || s !== PLAYER || zoneP[i] === curP)) fs.push(i);
     if (fs.length) { const i = fs[(fxSeq++) % fs.length]; effects.push({ text: '+' + p.field, x: i % COLS, y: (i / COLS) | 0, t: 1.0, max: 1.0, color: '#ffd24a', small: true, rise: 0.2 }); }
   }
   let left = p.house; // v0.24: past the estate cap the extra houses pay nothing, so they float nothing
-  for (const h of houses) if (h.side === s && h.hp > 0 && left > 0) {
+  for (const h of houses) if (h.side === s && h.hp > 0 && left > 0 && (!coop || s !== PLAYER || pidOf(h) === curP)) {
     const g = Math.min(left, houseGold(h)); left -= g;
     effects.push({ text: '+' + g, x: h.x, y: h.y, t: 1.0, max: 1.0, color: '#ffd24a', small: true, rise: 0.2 });
   }
