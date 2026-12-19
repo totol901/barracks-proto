@@ -3,7 +3,7 @@
 // Classic script: shares the global scope with the other src/ files; index.html loads them in order.
 
 // game version: bump this, add a CHANGELOG.md section, and tag the commit (see README, 버전)
-const GAME_VERSION = 'v0.28';
+const GAME_VERSION = 'v0.28.1';
 // self-test errors go to the page title so a headless run can read them
 if (location.hash.startsWith('#autotest')) window.addEventListener('error', e => { document.title = 'AUTOTEST FAIL ' + e.message + ' @line ' + e.lineno; });
 
@@ -148,6 +148,14 @@ const HOUSE_SPACING = 2;            // a house keeps at least this distance (Che
 const BUILDER_EVERY = 6;           // v0.14.2: every vat and house makes its next slime a builder this often (both sides)...
 const BUILDER_REACH = 3;           // v0.15.3: builders pick lots within this many tiles of own land (each house pushes the frontier on)
 const BUILDER_DANGER = 1.5;        // v0.15.3: a lot counts this many tiles further per enemy unit within 2 tiles of it
+// v0.28.1: the player's builders settle behind the front (near own vats, away from enemies) instead of racing the horde to the
+// map centre, and a player sitting on spare gold buys the house outright (no HP paid) and gets builders twice as often.
+const PLAYER_LOT_HOME = 0.6;        // a player lot counts this many tiles further per tile from the nearest own vat (instead of the map centre)
+const PLAYER_LOT_DANGER = 4;        // ...and this many per enemy unit within 2 tiles of it (enemy: BUILDER_DANGER)
+const HOUSE_GOLD_PRICE = 10;        // gold a player builder pays for a house when the purse has this plus HOUSE_GOLD_RESERVE
+const HOUSE_GOLD_RESERVE = 10;      // gold kept back for slimes and heroes before houses are bought
+const BUILDER_EVERY_RICH = 3;       // player builder rhythm (s) while the purse is past HOUSE_GOLD_PRICE + HOUSE_GOLD_RESERVE
+const UPKEEP_SLOW = [1, 1.5, 2.5];   // v0.28.1: per upkeep step, builder rhythm and house slime interval x this (both sides; reins in the horde snowball)
 const BUILDER_WALK_WEIGHT = 0.3;    // ...which walks to the free lot nearest the enemy vats (+ this x its walking distance) and builds there, ignoring push and worker share
 const FIELD_SPROUT_SECS = 3;        // v0.14: a standing house sprouts a field on a free neighbour tile this often (workers no longer till)
 const HOUSE_DUE_BONUS = 5;          // findWork: the side's first house lot counts as this many tiles closer

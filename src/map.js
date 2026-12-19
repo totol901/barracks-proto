@@ -243,6 +243,11 @@ function workTile(u, k, dt) {
       effects.push({ text: L('밭!', 'Field!'), x, y, t: 0.9, max: 0.9, color: '#b8e07a', small: true });
     }
   } else {
+    if (v17 && u.side === PLAYER && playerRich() && canBuild(u.side, x, y)) { // v0.28.1: spare gold buys the house, the builder keeps its HP
+      gold -= HOUSE_GOLD_PRICE; buildP[i] = 0; tillP[i] = 0; makeHouse(u.side, x, y);
+      effects.push({ text: '-' + HOUSE_GOLD_PRICE + '💰', x, y: y + 0.4, t: 1.0, max: 1.0, color: '#ffd24a', small: true, rise: 0.3 });
+      return;
+    }
     const st = instantStep(u, buildP[i], HOUSE_BUILD_TIME, HOUSE_HP_RATE); if (st !== null) dt = st;
     buildP[i] += dt; payWork(u, HOUSE_HP_RATE * dt);
     if (buildP[i] >= HOUSE_BUILD_TIME - 1e-6) {
@@ -330,7 +335,7 @@ function updateHouses(dt) {
     if (tileTaken({ side: h.side }, h.x, h.y)) { h.spawnT = 0; continue; } // one unit per tile
     if (!paySlime(h.side)) { h.spawnT = 0; h.broke = true; continue; }
     h.broke = false; spawnedN[h.side]++;
-    h.spawnT += HOUSE_SPAWN_INTERVAL;
+    h.spawnT += HOUSE_SPAWN_INTERVAL * (v17 ? UPKEEP_SLOW[upkeepStep(h.side)] : 1); // v0.28.1
     { const hu = makeSlime({ id: nextId++, side: h.side, hp: HOUSE_SPAWN_POWER * HP_PER_POWER, x: h.x, y: h.y, moving: null, atkCd: 0,
                  home: -1, house: h.id, mode: 'march', order: null }); if (v17) quickMutate(hu); units.push(hu); } // v0.23: house slimes mutate too
     markBuilder(h, units[units.length - 1]);
@@ -339,9 +344,10 @@ function updateHouses(dt) {
 }
 // v0.14.2 builders: every BUILDER_EVERY s a vat or house makes its next slime a builder. A builder walks to the nearest free
 // own lot nearest the enemy vats and builds there (paying HP, it may die doing it); it only gives up with an enemy right next to it.
+const playerRich = () => !tut && gold >= HOUSE_GOLD_PRICE + HOUSE_GOLD_RESERVE;
 function markBuilder(src, u) {
   if (time < (src.nextBuilderAt || 0)) return;
-  src.nextBuilderAt = time + BUILDER_EVERY; u.builder = true;
+  src.nextBuilderAt = time + (v17 && src.side === PLAYER && playerRich() ? BUILDER_EVERY_RICH : BUILDER_EVERY) * (v17 ? UPKEEP_SLOW[upkeepStep(src.side)] : 1); u.builder = true;
 }
 function builderStep(u, dt) {
   // v0.15.3: a builder only gives up when it is actually hit (its HP dropped since its last step), not when an enemy is near
@@ -350,11 +356,12 @@ function builderStep(u, dt) {
   // and lots in the middle of a fight (enemy units within 2 tiles) count as further away, so builders go around it
   let best = null, bd = Infinity;
   const cx = (COLS - 1) / 2, cy = (ROWS - 1) / 2, foes = units.filter(e => e.side !== u.side && e.hp > 0);
+  const safe = v17 && u.side === PLAYER, home = barracks.filter(b => b.alive && b.side === u.side); // v0.28.1
   for (let y = 0; y < ROWS; y++)
     for (let x = 0; x < COLS; x++) {
       if (!canBuild(u.side, x, y) || !nearOwn(u.side, x, y, BUILDER_REACH) || units.some(o => o !== u && o.hp > 0 && o.x === x && o.y === y)) continue;
       let danger = 0; for (const e of foes) if (cheb(e.x, e.y, x, y) <= 2) danger++;
-      const d = Math.hypot(x - cx, y - cy) + BUILDER_WALK_WEIGHT * cheb(x, y, u.x, u.y) + BUILDER_DANGER * danger - (buildP[y * COLS + x] > 0 ? 1 : 0);
+      const d = (safe && home.length ? PLAYER_LOT_HOME * Math.min(...home.map(b => cheb(b.x, b.y, x, y))) : Math.hypot(x - cx, y - cy)) + BUILDER_WALK_WEIGHT * cheb(x, y, u.x, u.y) + (safe ? PLAYER_LOT_DANGER : BUILDER_DANGER) * danger - (buildP[y * COLS + x] > 0 ? 1 : 0);
       if (d < bd) { bd = d; best = { x, y }; }
     }
   if (!best) { u.builder = false; return false; }
