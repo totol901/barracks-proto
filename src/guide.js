@@ -33,7 +33,8 @@ function drawGoal() {
   if (metaScreen || !barracks) return;
   const left = barracks.filter(b => b.alive && b.side === ENEMY);
   if (deckOn()) drawSynergies(); // v0.31
-  const txt = musou ? musouGoalText(left.length) : L('적 솥을 모두 부숴라 (남은 솥 ' + left.length + ')', 'Destroy every enemy cauldron (' + left.length + ' left)');
+  const rout = coop && !gameOver && coopRoutT > 0 ? Math.ceil(COOP_ROUT_SECS - coopRoutT) : 0; // v0.32.2
+  const txt = rout ? L('우리 병력 0! ' + rout + '초 안에 아무도 없으면 패배', 'No army! Defeat in ' + rout + ' s unless someone takes the field') : musou ? musouGoalText(left.length) : L('적 솥을 모두 부숴라 (남은 솥 ' + left.length + ')', 'Destroy every enemy cauldron (' + left.length + ' left)');
   ctx.font = 'bold 15px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const w = ctx.measureText(txt).width + 24, x = CW / 2;
   ctx.fillStyle = 'rgba(40,12,12,0.85)'; ctx.fillRect(x - w / 2, 4, w, 24);

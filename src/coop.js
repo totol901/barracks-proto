@@ -16,6 +16,7 @@ const isHostOnline = () => coop && typeof netRole !== 'undefined' && netRole ===
 const coopSend = m => { if (typeof Net !== 'undefined' && Net.peerHere) Net.send(m); };
 let guestGaps = 0, guestFullAsk = -9;
 const wt = () => performance.now() / 1000; // v0.32.1: wall clock (rt stops while a window isn't painted)
+let coopRoutT = 0; // v0.32.2: seconds our side has had nobody on the field (host; sent to the guest)
 let coopStarting = false, coopHostGone = false, peerTime = null, peerTimeAt = 0, guestWait = false, guestLastK = 0, guestStatT = 0;
 const COOP_WAIT_SECS = 2, COOP_HOST_GONE_SECS = 15; // guest: "waiting for the host" after this gap; the battle ends this long after the host left
 
@@ -23,7 +24,7 @@ const COOP_WAIT_SECS = 2, COOP_HOST_GONE_SECS = 15; // guest: "waiting for the h
 function coopBegin(ai1, deck1) {
   coop = true; coopMe = 0; coopAi1 = !!ai1; coopDeck1 = deck1 || null; coopHostGone = false;
   coopStarting = true;
-  try { save.musou = false; const ok = startRun(Math.min(COOP_TIER, save.maxTier)); if (ok) { stage = UNLOCK_ALL; reset(); renderDeckRow(); } return ok; }
+  try { save.musou = false; const ok = startRun(Math.min(COOP_TIER, save.maxTier)); if (ok) { stage = UNLOCK_ALL; reset(); coopRoutT = 0; renderDeckRow(); } return ok; }
   finally { coopStarting = false; }
 }
 function coopStartSolo() { if (typeof netRole !== 'undefined' && netRole) return false; return coopBegin(true, null); }
@@ -41,6 +42,14 @@ function coopHostStart() {
 
 // ---------------- AI ally (the second cauldron when nobody runs it) ----------------
 function coopTick(dt) {
+  // v0.32.2: a siege can leave our cauldrons alive but buried (no ground to spawn on, nobody to retake them, the enemy never
+  // finishing them), so the battle never ended. Nobody of ours on the field for COOP_ROUT_SECS = defeat, with a countdown.
+  let ours = 0; for (const u of units) if (u.hp > 0 && u.side === PLAYER) ours += u.isHero ? COOP_ROUT_ARMY : 1; // a stray house slime or two is no army
+  const army = ours >= COOP_ROUT_ARMY;
+  coopRoutT = army || time < COOP_ROUT_FROM ? 0 : coopRoutT + dt;
+  if (!gameOver && coopRoutT >= COOP_ROUT_SECS) { gameOver = 'lose'; overBy = 'rout'; banner(L('우리 병력이 전멸했습니다', 'Our army is wiped out'), '#ff8866', 4, 26); }
+  // and the plain rule, checked here too (before the rest of the step): either of our cauldrons down or taken = defeat
+  if (!gameOver && barracks.some(b => b.startSide === PLAYER && (!b.alive || b.hp <= 0 || b.side !== PLAYER))) { gameOver = 'lose'; overBy = 'vats'; }
   for (const b of barracks) if (b.boss && b.side === ENEMY) b.interval = b.baseInterval * (1 + Math.max(0, time - BOSS.tireAt) / BOSS.tireSecs); // the boss tires
   if (time >= BOSS.tireAt && time - dt < BOSS.tireAt) banner(L('보스 솥이 지쳤다! 총공격!', 'The boss cauldron tires! All-out attack!'), '#ffd24a', 2.4, 24);
   for (const p of [0, 1]) {
@@ -143,7 +152,7 @@ function coopSendSnap(full) {
   const m = { t: 's', k: ++snapSeq, full: !!full, tm: rnd(time), go: gameOver, ob: overBy, pa: paused, ord: units.map(o => o.id), u,
     b: barracks.map(san), hs, hord: houses.map(h => h.id), fx: fx.map(san), bn: bn.map(b => ({ ...b })), tp,
     p: PS.map(p => ({ g: p.gold, s: p.shop, sy: p.synN, e: rnd(p.energy), ai: p.ai })), bench: PS[1].bench.map(san),
-    w: { waveT: rnd(waveT), waveN, cs: comebackSide, sup: supplyN, eg: egold, sp: spawnedN } };
+    w: { waveT: rnd(waveT), waveN, cs: comebackSide, sup: supplyN, eg: egold, sp: spawnedN, rout: rnd(coopRoutT) } };
   if (tiles !== snapTiles || full) { m.tiles = tiles; snapTiles = tiles; }
   coopSend(m);
 }
@@ -164,7 +173,7 @@ function coopGuestStart(m) {
   coop = true; coopMe = 1; coopAi1 = false; coopHostGone = false; guestEnded = false;
   runRegion = null; runRule = null; runTier = m.tier || 1; musou = false; v17 = true;
   stage = m.stage !== undefined ? m.stage : UNLOCK_ALL;
-  reset(); curP = 1; paused = false; confirmRetreat = false;
+  reset(); coopRoutT = 0; curP = 1; paused = false; confirmRetreat = false;
   if (m.heights) heights = m.heights;
   fieldCache = new Map();
   units = []; houses = []; guestById = new Map(); guestHouses = new Map(); effects = [];
@@ -202,7 +211,7 @@ function coopApplySnap(m) {
   if (effects.length > 400) effects.splice(0, effects.length - 400); if (banners.length > 3) banners.splice(0, banners.length - 3);
   m.p.forEach((p, i) => { PS[i].gold = p.g; PS[i].shop = p.s; PS[i].synN = p.sy; PS[i].energy = p.e; PS[i].ai = p.ai; });
   PS[1].bench = m.bench.map(h => { const o = guestById.get(h.id) || h; Object.assign(o, h); return o; });
-  waveT = m.w.waveT; waveN = m.w.waveN; comebackSide = m.w.cs; supplyN = m.w.sup; egold = m.w.eg; spawnedN = m.w.sp;
+  waveT = m.w.waveT; waveN = m.w.waveN; comebackSide = m.w.cs; supplyN = m.w.sup; egold = m.w.eg; spawnedN = m.w.sp; coopRoutT = m.w.rout || 0;
   countTerritory();
   if (selected && !units.includes(selected)) selected = null;
   if (group) group = group.filter(h => units.includes(h));

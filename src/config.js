@@ -3,7 +3,7 @@
 // Classic script: shares the global scope with the other src/ files; index.html loads them in order.
 
 // game version: bump this, add a CHANGELOG.md section, and tag the commit (see README, 버전)
-const GAME_VERSION = 'v0.32.1';
+const GAME_VERSION = 'v0.32.2';
 // self-test errors go to the page title so a headless run can read them
 if (location.hash.startsWith('#autotest')) window.addEventListener('error', e => { document.title = 'AUTOTEST FAIL ' + e.message + ' @line ' + e.lineno; });
 
@@ -337,4 +337,7 @@ const STORY_ENDING = L([
 // hp: boss cauldron HP vs a normal enemy cauldron; spawn: its spawn interval share (lower = more slimes, it stands in for the
 // second enemy cauldron); power: extra spawn power per slime; heroes: how many more heroes the boss fields than a tier's enemy
 const BOSS = { hp: 3, spawn: 0.4, power: 4, heroes: 1, tireAt: 210, tireSecs: 90 }; // tireAt/tireSecs: past tireAt s the boss spawns slower (+100% interval per tireSecs), so a held line still ends
+const COOP_ROUT_SECS = 15;     // v0.32.2 co-op: no unit of ours on the field this long (after the first COOP_ROUT_FROM s) = our cauldrons are overrun: defeat
+const COOP_ROUT_FROM = 20;
+const COOP_ROUT_ARMY = 3;      // fewer slimes of ours than this (and no hero) counts as no army
 const COOP_TIER = 1;           // co-op battles run at this tier (practice, no conquest map)
