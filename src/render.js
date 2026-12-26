@@ -66,6 +66,69 @@ const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = c => Math.
   return 'rgb(' + f(n >> 16) + ',' + f((n >> 8) & 255) + ',' + f(n & 255) + ')'; };
 const WALL_BASE = 0.7; // map-edge walls go this many levels below 0 so the board has some thickness
 
+// ---------------- cached layers (v0.33.1) ----------------
+// The board used to be drawn tile by tile every frame (thousands of canvas operations). Now it lives in one canvas the size of
+// the game canvas and only tiles that changed are drawn again; swaying crops and house bodies are small ready-made pictures.
+// Every cache is a fixed set of canvases, thrown away when the resolution (VIEW_K) changes, so memory cannot grow.
+// Never use ctx.filter / shadowBlur per object per frame: each use makes a GPU layer, and that ate 5 GB in a minute (v0.25 - v0.33).
+function newLayer(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, w); c.height = Math.max(1, h); return { c, g: c.getContext('2d') }; }
+const dropLayer = l => { if (l) l.c.width = l.c.height = 0; }; // free its pixels now, not at some later garbage collection
+function drawInto(g, fn) { const keep = ctx; ctx = g; try { fn(); } finally { ctx = keep; } }
+// draw a w x h (logical px) picture with its top left at (x, y), snapped to whole backing pixels so it stays sharp
+function blit(c, sx, sy, sw, sh, x, y) { ctx.drawImage(c, sx, sy, sw, sh, Math.round(x * VIEW_K) / VIEW_K, Math.round(y * VIEW_K) / VIEW_K, sw / VIEW_K, sh / VIEW_K); }
+
+const board = { layer: null, k: 0, hs: '', sig: new Int32Array(COLS * ROWS), hidden: [], crops: [] };
+const tileFlash = i => { const ft = time - capAt[i]; return owner[i] >= 0 && ft >= 0 && ft < CAPTURE_FLASH ? 0.6 * (1 - ft / CAPTURE_FLASH) : 0; };
+// what a tile's still picture depends on (heights are checked for the whole map)
+const tileSig = i => (owner[i] + 1) | (tileKind[i] === FIELD ? 4 : 0) | (Math.min(63, Math.round(tillP[i] / TILL_TIME * 63)) << 3) | (board.hidden[i] ? Math.ceil(tileFlash(i) * 100) << 9 : 0);
+// is screen point (px, py) of tile (x, y) behind a higher tile nearer to the viewer?
+function coveredAt(x, y, px, py) {
+  for (let dy = 0; dy <= 3; dy++) for (let dx = 0; dx <= 3; dx++) {
+    const ax = x + dx, ay = y + dy; if ((!dx && !dy) || !inBounds(ax, ay) || heights[ay][ax] <= heights[y][x]) continue;
+    const [n, e, , w] = tileCorners(ax, ay, heights[ay][ax]), [, e0, s0, w0] = tileCorners(ax, ay, heights[y][x]), pts = [n, e, e0, s0, w0, w];
+    let c = false; for (let i = 0, j = 5; i < 6; j = i++) { const [xi, yi] = pts[i], [xj, yj] = pts[j]; if ((yi > py) !== (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) c = !c; }
+    if (c) return true;
+  }
+  return false;
+}
+// the screen box a tile can touch at any height, in backing px: [x0, y0, x1, y1]
+function tileBox(x, y) {
+  const [X, top] = P(x, y, MAX_HEIGHT), [, bot] = P(x, y, -WALL_BASE), k = VIEW_K;
+  return [Math.floor((X - ISO_W / 2 - 3) * k), Math.floor((top - ISO_H / 2 - 10) * k), Math.ceil((X + ISO_W / 2 + 3) * k), Math.ceil((bot + ISO_H / 2 + 3) * k)];
+}
+function drawBoard() {
+  const N = COLS * ROWS, hs = heights.join('|');
+  let all = false;
+  if (board.k !== VIEW_K || !board.layer) {
+    dropLayer(board.layer); dropLayer(cropAtlas); houseSprites.forEach(dropLayer); houseSprites.clear(); cropAtlas = null;
+    board.layer = newLayer(canvas.width, canvas.height); board.k = VIEW_K; all = true;
+  }
+  if (board.hs !== hs) { board.hs = hs; all = true;
+    for (let i = 0; i < N; i++) { const x = i % COLS, y = (i / COLS) | 0, cs = board.crops[i] = []; let hid = false; // crop roots, and how much of each a higher tile in front hides
+      for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) { const [bx, by] = onTileP(x, y, 9 + j * 11, 9.5 + k * 11); let cut = 0; while (cut < 9 && coveredAt(x, y, bx, by - cut)) cut++; if (cut) hid = true; cs.push([bx, by, cut]); }
+      const [n, e, s, w] = tileCorners(x, y, heights[y][x]); board.hidden[i] = hid || [n, e, s, w].some(p => coveredAt(x, y, p[0] * 0.95 + (n[0]) * 0.05, p[1] * 0.95 + (n[1] + s[1]) / 2 * 0.05)); } }
+  const dirty = [];
+  for (let i = 0; i < N; i++) { const s = tileSig(i); if (all || board.sig[i] !== s) { board.sig[i] = s; dirty.push(i); } }
+  if (dirty.length) drawInto(board.layer.g, () => {
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const boxes = dirty.length > N / 4 ? null : dirty.map(i => tileBox(i % COLS, (i / COLS) | 0));
+    if (boxes) { ctx.beginPath(); for (const [x0, y0, x1, y1] of boxes) ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip(); }
+    ctx.clearRect(0, 0, board.layer.c.width, board.layer.c.height);
+    ctx.setTransform(VIEW_K, 0, 0, VIEW_K, 0, 0);
+    // back to front (by x + y) so nearer, higher tiles cover the walls behind them
+    for (let d = 0; d <= COLS + ROWS - 2; d++) for (let x = Math.max(0, d - ROWS + 1); x <= Math.min(COLS - 1, d); x++) {
+      if (boxes) { const b = tileBox(x, d - x); if (!boxes.some(o => o[0] < b[2] && o[2] > b[0] && o[1] < b[3] && o[3] > b[1])) continue; }
+      drawTile(x, d - x);
+    }
+    ctx.restore();
+  });
+  ctx.drawImage(board.layer.c, 0, 0, board.layer.c.width / VIEW_K, board.layer.c.height / VIEW_K);
+  for (let i = 0; i < N; i++) { const f = board.hidden[i] ? 0 : tileFlash(i); if (f) { ctx.globalAlpha = f; ctx.fillStyle = TERR_FLASH[owner[i]]; diamondPath(i % COLS, (i / COLS) | 0); ctx.fill(); } }
+  ctx.globalAlpha = 1;
+  for (let d = 0; d <= COLS + ROWS - 2; d++) for (let x = Math.max(0, d - ROWS + 1); x <= Math.min(COLS - 1, d); x++) if (tileKind[(d - x) * COLS + x] === FIELD) drawCrops(x, d - x);
+}
+
+// a tile's still picture (goes into the board layer)
 function drawTile(x, y) {
   const h = heights[y][x], i = y * COLS + x, col = HEIGHT_COLOR[h];
   const [n, e, s, w] = tileCorners(x, y, h);
@@ -75,9 +138,9 @@ function drawTile(x, y) {
   if (lowR < h) { const [, e0, s0] = tileCorners(x, y, lowR); polyPath([s, e, e0, s0]); ctx.fillStyle = shade(col, 0.45); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.stroke(); }
   polyPath([n, e, s, w]); ctx.fillStyle = col; ctx.fill();
   // territory: a soft wash of the owner's colour over the height colour (heights stay readable), flash on capture
-  const o = owner[i], ft = time - capAt[i];
+  const o = owner[i], fl = board.hidden[i] ? tileFlash(i) : 0; // most flashes are drawn over the board
   if (o >= 0) { ctx.fillStyle = TERR_TINT[o]; ctx.fill(); }
-  if (ft >= 0 && ft < CAPTURE_FLASH && o >= 0) { ctx.globalAlpha = 0.6 * (1 - ft / CAPTURE_FLASH); ctx.fillStyle = TERR_FLASH[o]; ctx.fill(); ctx.globalAlpha = 1; }
+  if (fl) { ctx.globalAlpha = fl; ctx.fillStyle = TERR_FLASH[o]; ctx.fill(); ctx.globalAlpha = 1; }
   ctx.globalAlpha = 0.5; drawFieldTile(x, y); ctx.globalAlpha = 1; // v0.25: fields stay in the background
   polyPath([n, e, s, w]); ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.lineWidth = 1; ctx.stroke();
   // territory border on the edges where the owner changes (N-E: y-1, E-S: x+1, S-W: y+1, W-N: x-1)
@@ -114,8 +177,7 @@ function draw() {
   }
   ctx.fillStyle = '#0d0f14'; ctx.fillRect(-20, -20, CW + 40, CH + 40);
   ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
-  // tiles back to front (by x + y) so nearer, higher tiles cover the walls behind them
-  for (let d = 0; d <= COLS + ROWS - 2; d++) for (let x = Math.max(0, d - ROWS + 1); x <= Math.min(COLS - 1, d); x++) drawTile(x, d - x);
+  drawBoard();
   drawHover();
   // order markers for the selected units
   for (const s of group || (selected ? [selected] : [])) if (s.mode === 'hold' && s.order) {

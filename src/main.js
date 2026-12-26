@@ -21,6 +21,7 @@ function frame(now) {
     tickGuide(dt);
     tickTutorial(dt);
     updateHud();
+    sndTick(dt); // v0.33.1 (src/sound.js)
   } catch (e) { if (!frameErr) { frameErr = true; console.error('frame', e); } }
 }
 

@@ -103,7 +103,7 @@ function drawSlime(u) {
 const CROP_COLOR = ['#9be06a', '#5fc04a', '#e8c84a'];
 const FIELD_SOIL = ['rgba(70,62,90,0.5)', 'rgba(105,52,32,0.5)'], FIELD_FURROW = ['rgba(25,40,110,0.7)', 'rgba(110,25,15,0.7)'];
 function drawFieldTile(x, y) {
-  // soil and furrows lie on the diamond (drawn in the old square tile space via onTile); crops stand upright on top
+  // soil and furrows lie on the diamond (drawn in the old square tile space via onTile); the crops are drawCrops()
   const i = y * COLS + x, X = 0, Y = 0, o = owner[i];
   if (tileKind[i] === FIELD) {
     // whose field: soil and furrows lean to the owner's colour, an inner border in it, and a little pennant on the far corner
@@ -119,22 +119,6 @@ function drawFieldTile(x, y) {
       ctx.fillStyle = SIDE_COLOR[o]; ctx.beginPath(); ctx.moveTo(px, py - 11); ctx.lineTo(px + 7, py - 8.5); ctx.lineTo(px, py - 6); ctx.closePath(); ctx.fill();
       ctx.strokeStyle = SIDE_DARK[o]; ctx.stroke();
     }
-    const age = time - fieldAt[i], stage = Math.min(3, Math.floor(age / CROP_GROW_STEP)), grow = Math.min(1, age / 0.4);
-    if (stage === 0) { // seeds
-      ctx.fillStyle = 'rgba(230,210,150,0.9)';
-      for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) { const [sx, sy] = onTileP(x, y, 9 + j * 11, 9 + k * 11); ctx.fillRect(sx - 0.8, sy - 0.8, 1.8, 1.8); }
-    } else { // sprouts -> green -> golden, swaying a little
-      const hgt = (stage === 1 ? 4 : stage === 2 ? 6 : 7) * grow;
-      ctx.strokeStyle = CROP_COLOR[stage - 1]; ctx.lineWidth = stage === 3 ? 2 : 1.5;
-      ctx.beginPath();
-      const tops = [];
-      for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) { // v0.15.2: 3x3 crops (was 4x4) so hundreds of fields stay cheap to draw
-        const [bx, by] = onTileP(x, y, 9 + j * 11, 9.5 + k * 11), sw = Math.sin(time * 2 + x + y * 0.7 + j) * (stage - 1) * 0.6;
-        ctx.moveTo(bx, by); ctx.lineTo(bx + sw, by - hgt); tops.push([bx + sw, by - hgt]);
-      }
-      ctx.stroke(); ctx.lineWidth = 1;
-      if (stage === 3) { ctx.fillStyle = '#ffe27a'; for (const [tx, ty] of tops) ctx.fillRect(tx - 1, ty - 1.5, 2, 2.4); }
-    }
   } else if (tillP[i] > 0) {
     const f = tillP[i] / TILL_TIME, rows = 4;
     onTile(x, y, () => {
@@ -144,29 +128,72 @@ function drawFieldTile(x, y) {
     });
   }
 }
-function drawHouse(h) {
-  const [X, Y0] = P(h.x, h.y), Y = Y0 - 9, vil = inVillage(h), age = time - h.builtAt;
-  const pop = age < 0.35 ? 1 + Math.sin(age / 0.35 * Math.PI) * 0.25 : 1; // pops up when finished
-  ctx.save(); ctx.filter = 'saturate(0.45) brightness(0.75)'; ctx.translate(X, Y + 12); ctx.scale(pop, pop); ctx.translate(-X, -(Y + 12)); // v0.25: dimmed background
+// Crops: seeds, sprouts -> green -> golden, swaying a little. They move every frame, so each stage and sway step is drawn once
+// into cropAtlas (a 12 x 9 grid, about 2000 px wide on a phone, see cropCell) and copied from there; only crops partly behind a higher tile are drawn live.
+const CROP_SWAYS = 48, cropCell = (stage, s) => stage < 2 ? [stage, 0] : [s % 12, 1 + (stage - 2) * 4 + ((s / 12) | 0)]; // [column, row]
+let cropAtlas = null;
+// 3x3 crops at the given roots ([x, y, hidden bottom part]); sway = the phase of the first one
+function cropShapes(roots, stage, hgt, sway) {
+  ctx.globalAlpha = 0.5; // v0.25: fields stay in the background
+  if (stage === 0) { ctx.fillStyle = 'rgba(230,210,150,0.9)'; for (const [bx, by, cut] of roots) if (!cut) ctx.fillRect(bx - 0.8, by - 1.05, 1.8, 1.8); ctx.globalAlpha = 1; return; }
+  ctx.strokeStyle = CROP_COLOR[stage - 1]; ctx.lineWidth = stage === 3 ? 2 : 1.5; ctx.beginPath();
+  const tops = [];
+  roots.forEach(([bx, by, cut], n) => { const sw = Math.sin(sway + n % 3) * (stage - 1) * 0.6; if (cut >= hgt) return;
+    ctx.moveTo(bx + sw * cut / hgt, by - cut); ctx.lineTo(bx + sw, by - hgt); tops.push([bx + sw, by - hgt]); });
+  ctx.stroke(); ctx.lineWidth = 1;
+  if (stage === 3) { ctx.fillStyle = '#ffe27a'; for (const [tx, ty] of tops) ctx.fillRect(tx - 1, ty - 1.5, 2, 2.4); }
+  ctx.globalAlpha = 1;
+}
+const CROP_H = [0, 4, 6, 7];
+function drawCrops(x, y) {
+  const i = y * COLS + x, age = time - fieldAt[i], stage = Math.max(0, Math.min(3, Math.floor(age / CROP_GROW_STEP))), sway = time * 2 + x + y * 0.7, grow = Math.min(1, age / 0.4);
+  if (board.hidden[i] || (stage && grow < 1)) { cropShapes(board.crops[i], stage, CROP_H[stage] * grow, sway); return; }
+  const w = Math.ceil((ISO_W + 6) * VIEW_K), h = Math.ceil((ISO_H + 14) * VIEW_K), ox = ISO_W / 2 + 3, oy = ISO_H / 2 + 11; // tile centre inside a cell
+  if (!cropAtlas) { cropAtlas = newLayer(w * 12, h * 9);
+    const [cx, cy] = P(x, y), roots = board.crops[i].map(([bx, by]) => [bx - cx + ox, by - cy + oy, 0]);
+    drawInto(cropAtlas.g, () => { for (let st = 0; st < 4; st++) for (let s = 0; s < (st > 1 ? CROP_SWAYS : 1); s++) { const [c, r] = cropCell(st, s); ctx.setTransform(VIEW_K, 0, 0, VIEW_K, c * w, r * h); cropShapes(roots, st, CROP_H[st], s / CROP_SWAYS * Math.PI * 2); } }); }
+  const [X, Y] = P(x, y), s = stage > 1 ? Math.floor(sway / (Math.PI * 2) * CROP_SWAYS) % CROP_SWAYS : 0, [c, r] = cropCell(stage, s);
+  blit(cropAtlas.c, c * w, r * h, w, h, X - ox, Y - oy);
+}
+// v0.25 look: houses are dimmed like the CSS filter saturate(0.45) brightness(0.75), worked out per colour (a real ctx.filter costs a GPU layer per use)
+function dimColor(r, g, b, a) {
+  const S = 0.45, K = 0.75, m = (kr, kg, kb) => Math.round(K * (kr * r + kg * g + kb * b)), R = 0.213 * (1 - S), G = 0.715 * (1 - S), B = 0.072 * (1 - S);
+  return 'rgba(' + m(R + S, G, B) + ',' + m(R, G + S, B) + ',' + m(R, G, B + S) + ',' + (a === undefined ? 1 : a) + ')';
+}
+const dimHex = c => { if (c.length === 4) c = '#' + c[1] + c[1] + c[2] + c[2] + c[3] + c[3]; const n = parseInt(c.slice(1), 16); return dimColor(n >> 16, (n >> 8) & 255, n & 255); };
+const houseSprites = new Map(); // side + village + wall colour -> ready-made house body (a handful at most)
+function houseBody(X, Y, side, vil, wall) {
   ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(X, Y + 12, 15, 3.5, 0, 0, Math.PI * 2); ctx.fill();
   if (vil) { // village: a little fence and a second, smaller hut behind
-    ctx.fillStyle = '#d8c79c'; ctx.fillRect(X + 3, Y - 9, 11, 8);
-    ctx.fillStyle = SIDE_DARK[h.side]; ctx.beginPath(); ctx.moveTo(X + 1, Y - 9); ctx.lineTo(X + 8.5, Y - 16); ctx.lineTo(X + 16, Y - 9); ctx.fill();
-    ctx.strokeStyle = '#a58a5a'; ctx.lineWidth = 1.2; ctx.beginPath();
+    ctx.fillStyle = dimHex('#d8c79c'); ctx.fillRect(X + 3, Y - 9, 11, 8);
+    ctx.fillStyle = dimHex(SIDE_DARK[side]); ctx.beginPath(); ctx.moveTo(X + 1, Y - 9); ctx.lineTo(X + 8.5, Y - 16); ctx.lineTo(X + 16, Y - 9); ctx.fill();
+    ctx.strokeStyle = dimHex('#a58a5a'); ctx.lineWidth = 1.2; ctx.beginPath();
     ctx.moveTo(X - 17, Y + 9); ctx.lineTo(X + 17, Y + 9);
     for (let k = -16; k <= 16; k += 6) { ctx.moveTo(X + k, Y + 11); ctx.lineTo(X + k, Y + 5); }
     ctx.stroke(); ctx.lineWidth = 1;
   }
-  ctx.fillStyle = h.side === PLAYER ? (coop ? (pidOf(h) ? '#f5e2c0' : '#cfe8f5') : '#cfdcf5') : '#f5d2c8'; ctx.fillRect(X - 10, Y - 4, 18, 14); // walls, tinted to the owner (v0.32 co-op: which player)
-  ctx.strokeStyle = '#6a5636'; ctx.strokeRect(X - 10 + 0.5, Y - 4 + 0.5, 17, 13);
-  ctx.fillStyle = '#5a3d22'; ctx.fillRect(X - 3, Y + 2, 5, 8);              // door
-  ctx.fillStyle = 'rgba(255,220,120,' + (0.55 + 0.3 * Math.sin(time * 3 + h.id)) + ')'; ctx.fillRect(X + 3, Y, 3.5, 3.5); // lit window
-  ctx.fillStyle = SIDE_COLOR[h.side];                                       // roof in the owner's colour
+  ctx.fillStyle = dimHex(wall); ctx.fillRect(X - 10, Y - 4, 18, 14); // walls, tinted to the owner (v0.32 co-op: which player)
+  ctx.strokeStyle = dimHex('#6a5636'); ctx.strokeRect(X - 10 + 0.5, Y - 4 + 0.5, 17, 13);
+  ctx.fillStyle = dimHex('#5a3d22'); ctx.fillRect(X - 3, Y + 2, 5, 8);              // door
+  ctx.fillStyle = dimHex(SIDE_COLOR[side]);                                       // roof in the owner's colour
   ctx.beginPath(); ctx.moveTo(X - 13, Y - 3); ctx.lineTo(X - 1, Y - 14); ctx.lineTo(X + 11, Y - 3); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = SIDE_DARK[h.side]; ctx.stroke();
-  ctx.fillStyle = '#6a5636'; ctx.fillRect(X + 4, Y - 13, 3, 6);              // chimney with a puff of smoke
-  const sp = (time * 0.5 + h.id * 0.37) % 1;
-  ctx.globalAlpha = 0.5 * (1 - sp); ctx.fillStyle = '#ddd';
+  ctx.strokeStyle = dimHex(SIDE_DARK[side]); ctx.stroke();
+  ctx.fillStyle = dimHex('#6a5636'); ctx.fillRect(X + 4, Y - 13, 3, 6);              // chimney
+}
+function drawHouse(h) {
+  const [X, Y0] = P(h.x, h.y), Y = Y0 - 9, vil = inVillage(h), age = time - h.builtAt;
+  const pop = age < 0.35 ? 1 + Math.sin(age / 0.35 * Math.PI) * 0.25 : 1; // pops up when finished
+  const wall = h.side === PLAYER ? (coop ? (pidOf(h) ? '#f5e2c0' : '#cfe8f5') : '#cfdcf5') : '#f5d2c8'; // walls, tinted to the owner (v0.32 co-op: which player)
+  ctx.save(); // v0.25: dimmed background
+  if (pop !== 1) { ctx.translate(X, Y + 12); ctx.scale(pop, pop); ctx.translate(-X, -(Y + 12)); houseBody(X, Y, h.side, vil, wall); }
+  else {
+    const key = h.side + (vil ? 'v' : '-') + wall; let l = houseSprites.get(key);
+    if (!l) { l = newLayer(Math.ceil(40 * VIEW_K), Math.ceil(36 * VIEW_K)); drawInto(l.g, () => { ctx.scale(VIEW_K, VIEW_K); houseBody(20, 18, h.side, vil, wall); }); houseSprites.set(key, l); }
+    blit(l.c, 0, 0, l.c.width, l.c.height, X - 20, Y - 18);
+  }
+  ctx.fillStyle = dimColor(255, 220, 120, 0.55 + 0.3 * Math.sin(time * 3 + h.id)); ctx.fillRect(X + 3, Y, 3.5, 3.5); // lit window
+  const sp = (time * 0.5 + h.id * 0.37) % 1; // a puff of smoke
+  ctx.globalAlpha = 0.5 * (1 - sp); ctx.fillStyle = dimHex('#ddd');
   ctx.beginPath(); ctx.arc(X + 5.5 + sp * 4, Y - 15 - sp * 10, 1.5 + sp * 2.5, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
   ctx.restore();
   if (h.mut) drawMutHouse(h, X, Y); // v0.28: glow, icon, name tag, links (the house body stays dimmed)

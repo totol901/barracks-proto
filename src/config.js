@@ -3,7 +3,7 @@
 // Classic script: shares the global scope with the other src/ files; index.html loads them in order.
 
 // game version: bump this, add a CHANGELOG.md section, and tag the commit (see README, 버전)
-const GAME_VERSION = 'v0.33';
+const GAME_VERSION = 'v0.33.1';
 // self-test errors go to the page title so a headless run can read them
 if (location.hash.startsWith('#autotest')) window.addEventListener('error', e => { document.title = 'AUTOTEST FAIL ' + e.message + ' @line ' + e.lineno; });
 
@@ -206,7 +206,7 @@ const SIDE_DARK = ['#1d4a99', '#992222'];
 const TEAM_RING = ['#5fb0ff', '#ff4646']; // v0.25: my units blue, foes red (ground ring and outline)
 
 const canvas = document.getElementById('game');
-const ctx = canvas.getContext('2d');
+let ctx = canvas.getContext('2d'); // drawInto() (src/render.js) points it at a cached layer for a moment
 // fit the diamond map: left/right corners, room above for the highest tiles and sprites, walls below
 const ISO_PAD = 10;
 const CW = Math.ceil((COLS + ROWS) * ISO_W / 2 + 2 * ISO_PAD); // logical canvas size; the backing store is CW*VIEW_K (src/mobile.js)
