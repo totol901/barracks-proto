@@ -3,12 +3,12 @@
 // Classic script: shares the global scope with the other src/ files; index.html loads them in order.
 
 function dealDamage(src, t, dmg, reflected) {
-  if (t.hp <= 0) return;
+  if (t.hp <= 0 || (t.isBarracks && vatShielded(t))) return; // v0.33 swap shield
   if (hasPassive(t, 'armor')) dmg *= 1 - passiveVal(t);     // Stone Spear
   if (t.markT > 0) dmg *= 1 + t.markAmt;                     // Void Mage mark
   if (t.isHero && t.side === PLAYER && deckOn()) dmg *= heroTakenMul(t); // v0.31 synergies and card guards
   if (t.isHouse && t.side === PLAYER && src.side === ENEMY && ruleIs('arson')) dmg *= ARSON_MULT; // 화공 영주
-  if (v17) { dmg *= fightMul(src, t); if (t.isBarracks) dmg = Math.min(dmg, VAT_HIT_CAP); if (t.boss && t.side === ENEMY) dmg *= 1 + Math.max(0, time - BOSS.tireAt) / BOSS.tireSecs; } // v0.32: a tired boss cracks faster // v0.29: longer fights, home turf, overextension, comeback
+  if (v17) { dmg *= fightMul(src, t); if (t.isBarracks) dmg = Math.min(dmg, VAT_HIT_CAP) * evCrack(); if (t.boss && t.side === ENEMY) dmg *= 1 + Math.max(0, time - BOSS.tireAt) / BOSS.tireSecs; } // v0.32: a tired boss cracks faster // v0.29: longer fights, home turf, overextension, comeback
   t.hp -= dmg;
   if (v17 && src && src.isHero && cardN(src, 'leech')) heal(src, dmg * 0.1 * cardN(src, 'leech'));
   if (dmg >= DMG_NUMBER_MIN || (v17 && src && src.isHero && dmg >= 0.5)) { // floating damage number (presentation only)
@@ -26,8 +26,8 @@ function dealDamage(src, t, dmg, reflected) {
 
 // v0.29: damage share of one hit. Wave hordes still pop to a hero hit (sweeps stay big).
 function fightMul(src, t) {
-  if (src && src.isHero && t.horde) return 1;
-  let m = TTK_SCALE;
+  if (src && src.isHero && (t.horde || t.rebel)) return 1; // v0.33: heroes hit a rebel at full strength
+  let m = TTK_SCALE; if (t.rebel) m *= EVENT.hesitate; // v0.33: slimes hold back against a rebel
   if (t.isBarracks) m *= VAT_DMG_TAKEN;
   if (!t.isBarracks && !t.isHouse) {
     if (barracks.some(b => b.alive && b.side === t.side && cheb(b.x, b.y, t.x, t.y) <= HOME_TURF_RADIUS) || houses.some(h => h.hp > 0 && h.side === t.side && cheb(h.x, h.y, t.x, t.y) <= HOME_TURF_RADIUS)) m *= HOME_TURF_TAKEN;
@@ -355,7 +355,7 @@ function mergeUnits() {
   if (!MERGE_ENABLED) return;
   const byTile = new Map();
   for (const u of units) {
-    if (u.hp <= 0 || u.moving || u.isHero || u.horde) continue; // v0.23: wave slimes stay a horde
+    if (u.hp <= 0 || u.moving || u.isHero || u.horde || u.rebel) continue; // v0.23: wave slimes stay a horde
     const key = u.side + ':' + u.x + ',' + u.y;
     const k = byTile.get(key);
     if (!k) { byTile.set(key, u); continue; }
@@ -430,6 +430,7 @@ function update(dt) {
   resolveMerges();
   units = units.filter(u => u.hp > 0);
   updateTerritory(dt);
+  eventsTick(); // v0.33
   if (selected && selected.hp <= 0) selected = null;
   if (group) { group = group.filter(h => h.hp > 0); if (group.length < 2) { if (!selected && group[0]) selected = group[0]; group = null; } else if (!selected) selected = group[0]; }
   if (aiming && aiming.hp <= 0) aiming = null;

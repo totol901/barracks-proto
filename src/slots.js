@@ -161,7 +161,7 @@ function feedHouse(h) {
     if (inBounds(x, y) && tileKind[i] === FIELD && owner[i] === PLAYER) { tileKind[i] = PLAIN; effects.push({ burst: true, x, y, t: 0.5, max: 0.5, color: '#b07aff', n: 6 }); }
   }
   houses = houses.filter(o => o !== h);
-  countTerritory();
+  countTerritory(); eventsMelted(h); // v0.33
   if (v.bias && v.bias.sym === h.sym) v.bias.n += SLOT_FEED_SPINS; else v.bias = { sym: h.sym, n: SLOT_FEED_SPINS };
   if (h.mut) { // v0.28: the next slime carries its trait; its ingredient stays in this 솥 for the battle
     (v.mutQ = v.mutQ || []).push(hmutTrait(h.mut)); v.ingr = v.ingr || {}; v.ingr[h.sym] = (v.ingr[h.sym] || 0) + 1;
@@ -308,6 +308,7 @@ function payGold(side, n, x, y, pid = curP) {
 }
 // a slime t just died to src (not merged): traits, then hero XP and kill cards
 function onSlimeDeath(src, t) {
+  if (t.rebel && src) rebelDown(src, t); // v0.33
   effects.push({ burst: true, x: t.x, y: t.y, t: 0.4, max: 0.4, color: SIDE_COLOR[t.side], n: 7 });
   if (hasTrait(t, 'gold')) payGold(t.side, 3, t.x, t.y, pidOf(t));
   if (hasTrait(t, 'split') && !t.child) {

@@ -3,7 +3,7 @@
 // Classic script: shares the global scope with the other src/ files; index.html loads them in order.
 
 // game version: bump this, add a CHANGELOG.md section, and tag the commit (see README, 버전)
-const GAME_VERSION = 'v0.32.2';
+const GAME_VERSION = 'v0.33';
 // self-test errors go to the page title so a headless run can read them
 if (location.hash.startsWith('#autotest')) window.addEventListener('error', e => { document.title = 'AUTOTEST FAIL ' + e.message + ' @line ' + e.lineno; });
 
@@ -332,6 +332,24 @@ const STORY_ENDING = L([
   'Your people call you king. They haven\'t counted the cauldrons yet.',
   'The end. No, wait. The cauldron keeps boiling.',
 ]);
+
+// ---- v0.33 battle events (src/events.js): one rule flip per solo battle ----
+const EVENTS_ON = true;             // the one switch: false = no events anywhere
+const EVENT = {
+  warn: 20,                         // seconds of countdown before it happens
+  from: 85, spread: 35, perTier: 7, // it happens at from + 0..spread seconds, plus this many per land tier (battles there run longer)
+  minLeft: 0.25,                    // no event when a side is down to less than this many cauldrons' worth of HP (nearly over)
+  both: 0.4,                        // mutiny: share of them where the enemy's largest slime turns too
+  loyalMax: 2,                      // mutiny: melted houses that count; each keeps 1 / (loyalMax + 1) of the slime loyal
+  rage: 3, rageMin: 80, rageMinTier: 15, rageCap: 0.5, // mutiny: a rebel swells to its HP x rage, at least rageMin + rageMinTier per land tier, at most this share of all its old side's slime HP
+  hesitate: 0.3,                    // mutiny: slimes deal this share of their damage to a rebel (heroes deal it all)
+  daze: 1,                          // mutiny: seconds a rebel stands dazed after turning
+  bounty: 10,                       // mutiny: gold for the side that brings a rebel down
+  guardMax: 4, guardHp: 24, guardHpTier: 6, // swap: melted houses that count; each leaps out of the moved cauldron as a mutant guard with this much HP (+ per tier)
+  landR: 3,                         // swap: houses and land within this many tiles of the two cauldrons change owner
+  crack: 60, crackMax: 4,           // after any event every cauldron (both sides) cracks: damage to it x(1 + seconds since / crack), up to crackMax
+  shield: 10,                       // swap: seconds both cauldrons cannot be hurt or captured
+};
 
 // ---- v0.32 co-op: one boss cauldron against two player cauldrons (src/coop.js) ----
 // hp: boss cauldron HP vs a normal enemy cauldron; spawn: its spawn interval share (lower = more slimes, it stands in for the

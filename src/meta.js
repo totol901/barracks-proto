@@ -37,6 +37,7 @@ function sanitizeSave(s) {
     for (const [k, a] of Object.entries(c.ups || {})) if (ok(k) && Array.isArray(a)) ups[k] = a.filter(i => i === 0 || i === 1).slice(0, 4);
     out.cards = { ups, off: (Array.isArray(c.off) ? c.off : []).filter(ok), pend: (Array.isArray(c.pend) ? c.pend : []).filter(ok), tok: Math.min(3, Math.max(0, Math.floor(+c.tok) || 0)) };
   }
+  if (s.lastEv === 'mutiny' || s.lastEv === 'swap') out.lastEv = s.lastEv; // v0.33: the last battle event, so the next one differs
   if (s.calm === true) out.calm = true; // v0.25 reduce motion
   if (s.lang === 'en' || s.lang === 'ko') out.lang = s.lang; // v0.18 language choice (see src/i18n.js)
   return out;

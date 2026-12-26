@@ -667,7 +667,7 @@ if (location.hash === '#langscan') {
      if(s===0)tutClick(v.x,v.y);if(s===2||s===3)buyHero(0);if(s===4&&tut.hero)selectHero(tut.hero);if(s===5)clickTile(v.x+4,v.y);if(s===6)heroesToAuto();if(s===8&&tut.house)feedHouse(tut.house);
      if(!tut.hold&&!gameOver)update(1/30);rt+=1/30;tickTutorial(1/30);if(tut&&tut.step!==s)domScan('tut'+tut.step);for(const e of effects)note('fx',e.text||e.label);}
    const tutStep=tut?tut.step:-1;rt+=3;tickTutorial(0);if(metaScreen!=='tutdone')__hits.add('TUTORIAL STUCK at step '+(tutStep+1)+' time '+Math.round(time));domScan('tutdone');
-   save.unlock=2;startRun(0,2);
+   save.unlock=2;evForce='mutiny2';evForceAt=30;startRun(0,2); // v0.33: an early event, so its texts are scanned (swap: tools/eventcheck.mjs)
    for(let t=0;t<30*60;t++){if(gold>=HERO_COST+2){const i=shop.findIndex(Boolean);if(i>=0)buyHero(i);else reroll();}update(1/30);
      for(const e of effects)note('fx',e.text||e.label||e.lvText);
      if(t%30===0){draw();updateHud();domScan('battle');for(const u of units)note('tip',u.isHero?heroTip(u):slimeTip(u));for(const b of barracks)note('tip',vatTip(b));for(const h of houses){note('tip',houseTip(h));}for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++)note('tip',tileTip(x,y));for(const s of shop)if(s)note('tip',cardTip(s));}

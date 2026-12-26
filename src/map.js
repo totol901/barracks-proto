@@ -84,7 +84,7 @@ function updateTerritory(dt) {
     if (!b.alive) { b.capT = 0; b.blocked = false; continue; }
     let mine = 0, theirs = 0;
     for (const u of units) if (u.hp > 0 && cheb(u.x, u.y, b.x, b.y) <= VAT_GROUND_RADIUS) { if (u.side === b.side) mine++; else theirs++; }
-    if (theirs && !mine && (!v17 || tut || b.hp <= b.maxHp * VAT_CAPTURE_BELOW)) { b.capT += dt; // v0.29: only a worn-down cauldron can be taken
+    if (theirs && !mine && !vatShielded(b) && (!v17 || tut || b.hp <= b.maxHp * VAT_CAPTURE_BELOW)) { b.capT += dt; // v0.29: only a worn-down cauldron can be taken
       b.capBy = 1 - b.side; } else b.capT = Math.max(0, b.capT - dt);
     if (b.capT >= vatCaptureTime(b)) flipVat(b, 1 - b.side);
     b.blocked = groundShare(b) <= VAT_GROUND_NEEDED;
@@ -132,7 +132,7 @@ function inVillage(h) {
 const canTill = (side, x, y, lotOk) => { const i = y * COLS + x; return owner[i] === side && tileKind[i] === PLAIN && !barracksAt(x, y) && !houseAt(x, y) && (lotOk || !houseLot(side, x, y)); };
 // house lot: own land on the side's lattice (same x and y parity as its first vat) that keeps HOUSE_SPACING from vats and houses
 const houseCount = side => houses.filter(h => h.side === side && h.hp > 0).length;
-const onLattice = (side, x, y) => { const v = barracks.find(b => b.startSide === side) || barracks.find(b => b.side === side); return !v || (((x - v.x) & 1) === 0 && ((y - v.y) & 1) === 0); };
+const onLattice = (side, x, y) => { const v = barracks.find(b => b.startSide === side) || barracks.find(b => b.side === side); return !v || (((x - (v.hx ?? v.x)) & 1) === 0 && ((y - (v.hy ?? v.y)) & 1) === 0); };
 // v0.15.3: a lot is any own or neutral land (no reach limit), so builders can found houses anywhere, even mid-fight
 const nearOwn = (side, x, y, r) => { for (let yy = Math.max(0, y - r); yy <= Math.min(ROWS - 1, y + r); yy++) for (let xx = Math.max(0, x - r); xx <= Math.min(COLS - 1, x + r); xx++) if (owner[yy * COLS + xx] === side) return true; return false; };
 function houseLot(side, x, y) {

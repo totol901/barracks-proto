@@ -249,6 +249,7 @@ function draw() {
     }
     ctx.globalAlpha = 1;
   }
+  drawEventMarks(); // v0.33
   // box select rectangle
   if (press && boxing && mouseAt) {
     ctx.fillStyle = 'rgba(255,224,102,0.08)'; ctx.strokeStyle = '#ffe066'; ctx.setLineDash([5, 3]);
