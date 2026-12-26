@@ -14,6 +14,7 @@
 //    in another hero's set for the rest of the battle, and my cauldron spits out a mutant slime.
 // Classic script: shares the global scope with the other src/ files; index.html loads them in order.
 
+const MINION_HP = 12; // v0.34: HP of a slime called by a mutant card
 const DECK_ENERGY_SECS = 5, DECK_ENERGY_MAX = 3, DECK_HAND = 3, CARD_STAR = 0.35, LEGEND_POW = 2;
 const HAND_KEYS = ['Z', 'X', 'C'], EPI_KEYS = ['Z', 'X'], EPI_MAX_WIDE = 2;
 const deckOn = () => !musou && !tut; // v0.31
@@ -45,6 +46,9 @@ const DCARDS = {
   dash:   { type: 'knight', icon: '\u26A1', name: L('돌진', 'Dash'), desc: L('4칸 안 가장 붐비는 곳으로 돌진, 둘레 피해 x2.5', 'Dash into the thickest foes within 4, x2.5 around'),
     up: [{ name: L('번개 돌진', 'Lightning Dash'), pow: 1.4 }, { name: L('회전 돌진', 'Spinning Dash'), wide: 1 }] },
 };
+// v0.34 mutant cards: the raised hero (else the first hero on the field) calls a mutant slime to its side
+for (const t of Object.keys(TRAITS)) DCARDS['m_' + t] = { type: 'mutant', trait: t, icon: TRAITS[t].icon, name: L(TRAITS[t].name + ' 부하', TRAITS[t].name + ' Minion'), desc: L('영웅 곁에 돌연변이 슬라임을 부름: ', 'Calls a mutant slime to the hero: ') + TRAITS[t].desc,
+  up: [{ name: L('살찐 부하', 'Plump Minion'), pow: 1.4 }, { name: L('떼거리', 'Whole Gang'), wide: 1 }] };
 const TYPE_CARDS = { spear: ['charge', 'wall', 'spin'], archer: ['rain', 'pierce', 'volley'], mage: ['blast', 'nova', 'meteor'], knight: ['taunt', 'guard', 'dash'] };
 // class synergies at 2 / 3 / 4 field heroes of a type
 const SYN = {
@@ -56,11 +60,11 @@ const SYN = {
 const MELT_LINES = L(['국물이 진해졌다. 영웅 맛이 난다.', '그는 영웅이었다. 이제는 육수다.', '미친 영주가 국자를 핥는다. "용감한 맛이군."', '동료들은 아무것도 못 본 척했다.'],
   ['The broth got richer. It tastes heroic.', 'He was a hero. Now he is stock.', 'The Mad Lord licks the ladle. "Tastes brave."', 'His comrades pretended not to see.']);
 
-let cardsPlayed = 0, meltAsk = null, handKey = ''; // v0.32: hand, energy, synN, autoT2 are per co-op player (PS in src/state.js)
+let cardHit = 1, cardsPlayed = 0, meltAsk = null, handKey = ''; // v0.32: hand, energy, synN, autoT2 are per co-op player (PS in src/state.js)
 const autoCards = () => true; // v0.31.1: always auto
 let battleEpi = new Set(); // v0.31.1: cards noted by my level-ups this battle
 const EPI_MAX_UPS = 4; // a card stops being offered after this many epiphanies
-const saveCards = () => save.cards || (save.cards = { ups: {}, off: [], pend: [], tok: 0 });
+const saveCards = () => { const c = exDeck() || save.cards || (save.cards = { ups: {}, off: [], pend: [], tok: 0, own: [] }); if (!c.own) c.own = []; return c; }; // v0.34: the run deck during an expedition
 const cardOff = k => saveCards().off.includes(k);
 function deckReset() { battleEpi = new Set(); forPids(() => { hand = []; energy = 1; }); cardsPlayed = 0; meltAsk = null; handKey = ''; handEl.style.display = 'none'; }
 
@@ -69,7 +73,7 @@ const synTier = (k, pid = curP) => { const n = PS[coop ? pid | 0 : curP].synN[k]
 const synVal = (k, pid = curP) => synTier(k, pid) ? SYN[k].vals[synTier(k, pid) - 1] : 0; // v0.32: the hero owner's synergies
 const savedUps = k => (saveCards().ups[k] || []).map(i => DCARDS[k].up[i]);
 const cardUps = (h, k) => [...savedUps(k), ...((h.ups && h.ups[k]) || [])]; // v0.31.1: saved epiphanies + this battle's melt gifts
-function cardPow(h, k, leg) { let p = (1 + CARD_STAR * (h.star - 1)) * (leg ? LEGEND_POW : 1) * (1 + synVal('mage', pidOf(h))); for (const u of cardUps(h, k)) p *= u.pow || 1; return p; }
+function cardPow(h, k, leg) { let p = (exLive() ? EX.cardPow : 1) * (1 + CARD_STAR * (h.star - 1)) * (leg ? LEGEND_POW : 1) * (1 + synVal('mage', pidOf(h))); for (const u of cardUps(h, k)) p *= u.pow || 1; return p; }
 const cardWide = (h, k) => Math.min(EPI_MAX_WIDE, cardUps(h, k).reduce((n, u) => n + (u.wide || 0), 0));
 // damage taken share of my hero t (synergies and card buffs); dealDamage calls it when deckOn()
 function heroTakenMul(t) {
@@ -129,10 +133,18 @@ const CARD_FX = {
   dash:   (h, p, w) => { const t = thickest(h, 4, 1); if (!t) return false; jumpTo(h, t.x, t.y); areaHit(h, h.x, h.y, 1 + w, 2.5 * p); return true; },
 };
 
+for (const k of Object.keys(DCARDS)) if (DCARDS[k].type === 'mutant') CARD_FX[k] = (h, p, w) => { // v0.34
+  if (!foesIn(h.x, h.y, 5).length && !structsIn(h.x, h.y, 5).length) return false;
+  for (let i = 0; i <= w; i++) { const q = evFreeTile(h.x, h.y); if (!q) return i > 0;
+    units.push(makeSlime({ id: nextId++, side: PLAYER, hp: MINION_HP * p * (1 + 0.15 * (runTier - 1)), x: q.x, y: q.y, moving: null, atkCd: 0, home: -1, mode: 'march', order: null, traits: [DCARDS[k].trait] }));
+    effects.push({ pop: true, x: q.x, y: q.y, side: PLAYER, t: 0.6, max: 0.6, color: TRAITS[DCARDS[k].trait].color }); }
+  return true; };
+
 // ---- deck and hand ----
 function deckEntries() {
   const out = [];
   for (const h of fieldHeroes(PLAYER)) { for (const k of TYPE_CARDS[h.type]) if (!cardOff(k)) out.push({ h, k, leg: false }); for (const l of h.legend || []) out.push({ h, k: l.k, leg: true }); }
+  if (!coop) { const l = fieldHeroes(PLAYER), h = l.find(o => o.raised) || l[0]; if (h) for (const k of saveCards().own) if (!cardOff(k)) out.push({ h, k, leg: false }); } // v0.34 mutant cards
   return out;
 }
 const sameCard = (a, b) => a.h === b.h && a.k === b.k && a.leg === b.leg;
@@ -149,7 +161,8 @@ const cardLabel = c => { const ups = cardUps(c.h, c.k); return ups.length ? ups[
 function playCard(i, quiet) {
   const c = hand[i];
   if (!c || gameOver || energy < 1 || c.h.hp <= 0) { if (!quiet && c && energy < 1) notify(L('기력이 모자랍니다', 'Not enough energy')); return false; }
-  if (!CARD_FX[c.k](c.h, cardPow(c.h, c.k, c.leg), cardWide(c.h, c.k))) { if (!quiet) notify(L('카드를 쓸 대상이 없습니다', 'Nothing in reach for that card')); return false; }
+  cardHit = exLive() ? EX.cardVat : 1; const did = CARD_FX[c.k](c.h, cardPow(c.h, c.k, c.leg), cardWide(c.h, c.k)); cardHit = 1; // v0.34
+  if (!did) { if (!quiet) notify(L('카드를 쓸 대상이 없습니다', 'Nothing in reach for that card')); return false; }
   energy -= 1; cardsPlayed++;
   effects.push({ text: DCARDS[c.k].icon + ' ' + cardLabel(c) + (c.leg ? L(' (전설)', ' (Legendary)') : ''), x: c.h.x, y: c.h.y - 0.7, t: 1.3, max: 1.3, color: c.leg ? '#ffb0ff' : '#ffe680' });
   hand.splice(i, 1); fillHand();
@@ -157,7 +170,7 @@ function playCard(i, quiet) {
 }
 // once per update() when deckOn()
 function deckTick(dt) {
-  energy = Math.min(DECK_ENERGY_MAX, energy + dt / DECK_ENERGY_SECS); // v0.32: guardT ticks once in update()
+  energy = Math.min(DECK_ENERGY_MAX, energy + dt / (exLive() ? EX.energySecs : DECK_ENERGY_SECS)); // v0.32: guardT ticks once in update()
   synN = { spear: 0, archer: 0, mage: 0, knight: 0 };
   for (const h of fieldHeroes(PLAYER)) synN[h.type]++;
   fillHand();
@@ -184,7 +197,7 @@ function deckEdit(act, k, i) { // one per won land (save.cards.tok): 'off' toggl
   const c = saveCards(); if (c.tok < 1 || !DCARDS[k]) return false;
   if (act === 'off') {
     if (cardOff(k)) c.off = c.off.filter(x => x !== k);
-    else { if (TYPE_CARDS[DCARDS[k].type].filter(x => !cardOff(x)).length <= 1) return false; c.off.push(k); }
+    else { if (DCARDS[k].type !== 'mutant' && TYPE_CARDS[DCARDS[k].type].filter(x => !cardOff(x)).length <= 1) return false; c.off.push(k); }
   } else if (act === 'up' && DCARDS[k].up[i] && (c.ups[k] || []).length < EPI_MAX_UPS) (c.ups[k] = c.ups[k] || []).push(i);
   else return false;
   c.tok--; writeSave(); return true;

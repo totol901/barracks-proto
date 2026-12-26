@@ -175,6 +175,33 @@
   .coopjoin input { flex: 1; min-width: 0; background: #15171c; color: #eee; border: 1px solid #5a6070; border-radius: 5px; padding: 7px 9px; font: 13px Consolas, monospace; -webkit-user-select: text; user-select: text; }
   .coopp { display: flex; justify-content: space-between; max-width: 360px; padding: 3px 0; font-size: 14px; }
   body.mobile .coopjoin input { font-size: 16px; min-height: 42px; box-sizing: border-box; }
+  /* v0.34 expedition and chests (src/expedition.js) */
+  .mb.go { border-color: #ffd24a; color: #ffd24a; text-align: center; font-weight: bold; }
+  .xport { flex: none; display: block; } .xbar { display: flex; gap: 10px; align-items: center; margin: 8px 0; } .xchips { margin-top: 4px; }
+  .xchip { display: inline-block; border: 1px solid var(--tc); border-radius: 10px; padding: 1px 7px; margin: 2px 3px 2px 0; font-size: 11px; background: #1d2029; color: #eee; } .xchip b { color: #ffe680; }
+  .xroute { display: flex; align-items: center; margin: 8px 0; padding: 8px 12px; background: linear-gradient(90deg, #20281f, #2a2136); border: 1px solid #444a57; border-radius: 8px; }
+  .xleg { display: flex; flex-direction: column; align-items: center; gap: 5px; } .xleg.past { opacity: 0.55; } .xline { flex: 1; height: 3px; background: repeating-linear-gradient(90deg, #6a6f80 0 7px, transparent 7px 13px); margin: 0 6px; }
+  .xdot { width: 52px; height: 44px; border-radius: 12px; background: #2d3240; border: 2px solid #555b68; font-size: 18px; text-align: center; line-height: 24px; } .xdot small { display: block; font-size: 11px; line-height: 15px; }
+  .xleg.now .xdot { border-color: #ffd24a; } .xdot.on { background: #3a4a2c; border-color: #9f9; } .xdot.boss { background: #48222c; }
+  .xroads { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 10px; }
+  .xroad { text-align: left; background: #272b35; color: #ddd; border: 2px solid #5a6070; border-radius: 10px; padding: 10px 12px; cursor: pointer; font: 12px/1.4 "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; } .xroad:hover { border-color: #ffd24a; background: #2f3340; } .xroad.hard { border-color: #a0454f; }
+  .xroad .pl { display: block; font-weight: bold; font-size: 16px; color: #fff; margin-bottom: 5px; } .xroad em { float: right; font: 12px system-ui, sans-serif; color: #ff9e5e; }
+  .xr { display: flex; gap: 7px; padding: 2px 0; } .xr > span { width: 20px; text-align: center; flex: none; } .xr .ds { color: #a8adbb; } .xr:nth-child(2) b { color: #ffe680; } .xr:nth-child(3) b { color: #ffb27a; }
+  .xheroes { display: flex; flex-wrap: wrap; gap: 8px; } .xhero, .xvet { background: #272b35; color: #ddd; border: 2px solid #444a57; border-radius: 9px; padding: 8px; cursor: pointer; font: 12px/1.45 "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
+  .xhero { display: flex; flex-direction: column; align-items: center; min-width: 96px; } .xhero.on, .xvet.on { border-color: #ffd24a; background: #35311f; } .xhero:hover, .xvet:hover { border-color: #fff; }
+  .xvets { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; } .xvets.one { grid-template-columns: 1fr; } .xvet { display: flex; gap: 9px; text-align: left; align-items: flex-start; }
+  .xoffer { display: flex; flex-wrap: wrap; gap: 10px; } .xo { width: 178px; display: flex; flex-direction: column; } .xo .mb { margin: 4px 0 0; }
+  .xcard { position: relative; border: 2px solid var(--tc); border-radius: 10px; background: linear-gradient(#30333f, #1f2129); padding: 8px; text-align: center; min-height: 112px; font-size: 11px; line-height: 1.4; box-sizing: border-box; flex: 1; }
+  .xcard .ic { display: block; font-size: 26px; line-height: 34px; } .xcard b { display: block; font-size: 14px; color: #fff; } .xcard i { color: #ffe680; font-style: normal; } .xcard .tn { color: var(--tc); display: block; } .xcard .ds { color: #b9bdc9; } .xcard .up { display: block; color: #ffe680; }
+  .chests { display: flex; flex-wrap: wrap; gap: 10px; } .chest { position: relative; width: 178px; min-height: 176px; box-sizing: border-box; background: #22252e; color: #ddd; border: 2px solid var(--cc); border-radius: 12px; padding: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; text-align: center; font: 12px/1.4 "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
+  button.chest { cursor: pointer; } button.chest:hover { background: #2d303b; } button.chest:hover .chsvg { animation: chShake 0.35s infinite; } button.chest:active { transform: scale(0.95); } .chest .xcard { width: 100%; }
+  .chsvg { width: 100px; height: 87px; } .xface { display: flex; flex-direction: column; align-items: center; gap: 3px; } .xface .big { font-size: 40px; line-height: 52px; }
+  .chest.just { animation: chPop 0.38s ease-out; } .burst { position: absolute; left: 50%; top: 45%; width: 8px; height: 8px; border-radius: 50%; color: var(--cc); pointer-events: none; animation: chBurst 0.6s ease-out forwards; }
+  @keyframes chShake { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-5deg); } 75% { transform: rotate(5deg) translateY(-2px); } }
+  @keyframes chPop { 0% { transform: scale(0.6) rotate(-4deg); filter: brightness(2.6); } 60% { transform: scale(1.08); } 100% { transform: none; filter: none; } }
+  @keyframes chBurst { 0% { box-shadow: 0 0 0 5px currentColor; opacity: 1; } 100% { box-shadow: 95px 0 0 currentColor, -95px 0 0 currentColor, 0 85px 0 currentColor, 0 -85px 0 currentColor, 68px 62px 0 #fff, -68px 62px 0 #fff, 68px -62px 0 #fff, -68px -62px 0 #fff; opacity: 0; } }
+  #metabox.calm .chest.just, #metabox.calm button.chest:hover .chsvg { animation: none; } #metabox.calm .burst { display: none; }
+  body.mobile .xroad, body.mobile .xhero, body.mobile .xvet { min-height: 44px; }
 </style>
 </head>
 <body>
@@ -385,30 +412,31 @@
   </div>
 </template>
 
-<script src="src/i18n.js?v=v0.33.1"></script>
-<script src="src/config.js?v=v0.33.1"></script>
-<script src="src/meta.js?v=v0.33.1"></script>
-<script src="src/state.js?v=v0.33.1"></script>
-<script src="src/map.js?v=v0.33.1"></script>
-<script src="src/heroes.js?v=v0.33.1"></script>
-<script src="src/units.js?v=v0.33.1"></script>
-<script src="src/slots.js?v=v0.33.1"></script>
-<script src="src/musou.js?v=v0.33.1"></script>
-<script src="src/deck.js?v=v0.33.1"></script>
-<script src="src/events.js?v=v0.33.1"></script>
-<script src="src/render.js?v=v0.33.1"></script>
-<script src="src/sprites.js?v=v0.33.1"></script>
-<script src="src/ui.js?v=v0.33.1"></script>
-<script src="src/input.js?v=v0.33.1"></script>
-<script src="src/menus.js?v=v0.33.1"></script>
-<script src="vendor/peerjs.min.js?v=v0.33.1"></script>
-<script src="src/net.js?v=v0.33.1"></script>
-<script src="src/guide.js?v=v0.33.1"></script>
-<script src="src/tutorial.js?v=v0.33.1"></script>
-<script src="src/mobile.js?v=v0.33.1"></script>
-<script src="src/coop.js?v=v0.33.1"></script>
-<script src="src/sound.js?v=v0.33.1"></script>
-<script src="src/main.js?v=v0.33.1"></script>
-<script src="src/autotest.js?v=v0.33.1"></script>
+<script src="src/i18n.js?v=v0.34"></script>
+<script src="src/config.js?v=v0.34"></script>
+<script src="src/meta.js?v=v0.34"></script>
+<script src="src/state.js?v=v0.34"></script>
+<script src="src/map.js?v=v0.34"></script>
+<script src="src/heroes.js?v=v0.34"></script>
+<script src="src/units.js?v=v0.34"></script>
+<script src="src/slots.js?v=v0.34"></script>
+<script src="src/musou.js?v=v0.34"></script>
+<script src="src/deck.js?v=v0.34"></script>
+<script src="src/events.js?v=v0.34"></script>
+<script src="src/render.js?v=v0.34"></script>
+<script src="src/sprites.js?v=v0.34"></script>
+<script src="src/ui.js?v=v0.34"></script>
+<script src="src/input.js?v=v0.34"></script>
+<script src="src/menus.js?v=v0.34"></script>
+<script src="vendor/peerjs.min.js?v=v0.34"></script>
+<script src="src/net.js?v=v0.34"></script>
+<script src="src/guide.js?v=v0.34"></script>
+<script src="src/tutorial.js?v=v0.34"></script>
+<script src="src/mobile.js?v=v0.34"></script>
+<script src="src/coop.js?v=v0.34"></script>
+<script src="src/expedition.js?v=v0.34"></script>
+<script src="src/sound.js?v=v0.34"></script>
+<script src="src/main.js?v=v0.34"></script>
+<script src="src/autotest.js?v=v0.34"></script>
 </body>
 </html>

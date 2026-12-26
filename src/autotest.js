@@ -643,6 +643,22 @@ if (autotest) {
   out.push('deck31 started=' + started + ' heroes=' + heroes.length + ' hand=' + handN + ' played=' + played + ' noted=' + noted + ' picked=' + picked + ' edited=' + edited + ' ups=' + ups + ' noStat=' + noStat + ' syn=' + syn + ' melt=' + melted + ' leg=' + leg + ' mutant=' + mutant + ' ok=' + ok);
   if (!ok) throw new Error('deck smoke: ' + out[out.length - 1]);
   save = keep; v17 = v17was; enemyShop = shopWas; heroCapOverride = capWas; startHeroAuto = autoWas; slimeCost = costWas; baseGold = baseWas; gameOver = null; metaScreen = null; showMeta(null); }
+  // v0.34 expedition: a fresh run is sound, survives a save and load, camps and chests change the run deck only, broken or old saves load
+  { const keep = save, over = gameOver; save = freshSave(); save.map.intro = true; save.vets = exCleanVets([{ id: 7, c: 'archer_wind', grow: 5, wins: 5, danger: 1, cards: { ups: { rain: [0, 1, 0] }, own: [], off: [] } }]);
+  const made = exNew('spear_fire', 7, 1, 12345), e = save.exp, sound = made && e.route.length === EX.legs && e.route.slice(0, -1).every(l => l.length === 2 && l[0].ev !== l[1].ev && l[0].camp !== l[1].camp) && savedUps('rain').length === 0 && e.cards.ups.rain.length === 1 && !e.cards.off.includes('rain');
+  const back = sanitizeSave(JSON.parse(JSON.stringify(save))), loaded = !!back.exp && JSON.stringify(back.exp.route) === JSON.stringify(e.route) && back.exp.cards.ups.rain.length === 1 && back.vets.length === 1;
+  metaScreen = 'exroute'; let camps = true; for (const camp of EX_CAMP_KEYS) { save.exp.stage = 'route'; save.exp.pick = null; save.exp.route[0][0].camp = camp; const b = JSON.stringify([save.exp.cards, save.exp.grow, save.exp.stew]); camps = camps && exChoose(0); if (save.exp.stage === 'camp') camps = camps && exCampPick(save.exp.offer[0], 0); camps = camps && save.exp.stage === 'fight' && b !== JSON.stringify([save.exp.cards, save.exp.grow, save.exp.stew]); }
+  metaScreen = null; const apart = saveCards() === save.cards && !savedUps('rain').length;
+  const started = exFight(), raised = units.filter(u => u.raised).length === 1 && units.filter(u => u.vet).length === 1 && exLive(); for (let f = 0; f < 60; f++) update(1 / 30); draw();
+  gameOver = 'win'; exFinish(true); const chest = save.exp.stage === 'chest' && save.exp.chests.length > 0 && sanitizeSave(JSON.parse(JSON.stringify(save))).exp.chests.length === save.exp.chests.length;
+  showMeta('exchest'); metaAction('chall'); metaAction('exnext'); const next = save.exp.leg === 1 && metaScreen === 'exroute' && save.exp.pick === null;
+  metaAction('exquit'); metaAction('exquit'); const ended = save.exp.stage === 'end' && save.vets.length === 2 && save.vets[1].wins === 1; metaAction('exdone', 'menu');
+  const old = sanitizeSave({ v: 1, crystals: 5, owned: { spear_fire: { lvl: 2, bt: 0 } }, cards: { ups: { rain: [0] }, off: [], pend: [], tok: 1 } }), bad = sanitizeSave({ exp: { hero: 'x' }, vets: [{ c: 'nobody' }, null], exDanger: 99 });
+  const migr = old.crystals === 5 && !old.exp && old.vets.length === 0 && old.cards.own.length === 0 && old.cards.ups.rain.length === 1 && !bad.exp && !bad.vets.length && bad.exDanger === EX.dangerMax;
+  const ok = sound && loaded && camps && apart && started && raised && chest && next && ended && !save.exp && migr;
+  out.push('expedition34 sound=' + sound + ' loaded=' + loaded + ' camps=' + camps + ' apart=' + apart + ' raised=' + raised + ' chest=' + chest + ' next=' + next + ' ended=' + ended + ' migr=' + migr + ' ok=' + ok);
+  if (!ok) throw new Error('expedition: ' + out[out.length - 1]);
+  save = keep; exBattle = false; runRule = null; gameOver = over; metaScreen = null; showMeta(null); }
   runTier = 1; reset(); draw(); updateHud();
   document.title = 'AUTOTEST OK ' + out.join(' | ');
 }
@@ -661,6 +677,16 @@ if (location.hash === '#langscan') {
    save.owned={};for(const c of CHAR_KEYS)save.owned[c]={lvl:3,bt:2};save.crystals=999;save.map.intro=true;
    for(const scr of['menu','tiers','intro','collection','deck','upgrades','map','ending']){if(scr==='map'){metaAction('map');}else showMeta(scr);domScan(scr);for(let r=0;r<REGIONS.length;r++){mapSel=r;if(scr==='map'){renderMeta();domScan('map'+r);}}}
    saveCards().pend=Object.keys(DCARDS);saveCards().tok=1;saveCards().off=['wall'];saveCards().ups.rain=[0,1];showMeta('cards');domScan('cards');saveCards().pend=[];saveCards().tok=0;saveCards().off=[];saveCards().ups={}; // v0.31.1
+   // v0.34: every expedition screen, every camp, chest and event name, one battle, the veterans
+   {const sv=save;save=freshSave();save.map.intro=true;save.tutorial=true;save.exDanger=3;save.hints=HINT_IDS.slice();const vc={ups:{spin:[0]},off:[],pend:[],tok:0,own:['m_fire']};save.vets=[{id:1,c:'spear_fire',grow:9,wins:5,danger:1,secs:700,at:0,cards:vc},{id:2,c:'mage_blood',grow:2,wins:2,danger:1,secs:300,at:0,cards:exFreshCards()}];
+    metaAction('exopen');domScan('exstart');exPick.vet=1;metaAction('exbegin');domScan('exroute');
+    for(const camp of EX_CAMP_KEYS)for(const k of Object.keys(EX_EV)){const E=save.exp;if(E.stage!=='route')break;E.route[0][0]={...E.route[0][0],camp,ev:k,hid:k==='calm',hard:k==='swap',foe:HERO_KEYS[EX_CAMP_KEYS.indexOf(camp)%4],brew:SYM_KEYS[Object.keys(EX_EV).indexOf(k)],land:Object.keys(EX_LANDS)[Object.keys(EX_EV).indexOf(k)%4]};renderMeta();domScan('exroad '+camp+k);
+      const keep=JSON.stringify(E);if(['spark','card','melt'].includes(camp)&&exChoose(0)){exShow();domScan('excamp '+camp);}save.exp=JSON.parse(keep);showMeta('exroute');}
+    save.exp.route[0][0].camp='train';save.exp.route[0][0].ev='double';metaAction('exroad','0');EX.crackAt=20;EX.limit=70;evForceAt=0;
+    for(let t=0;t<30*80&&!gameOver;t++){if(gold>=HERO_COST+2){const i=shop.findIndex(Boolean);if(i>=0)buyHero(i);else reroll();}update(1/30);for(const e of effects)note('fx',e.text||e.label||e.lvText);for(const b of banners)note('banner',b.text);if(t%30===0){draw();drawGoal();updateHud();domScan('ex battle');}}
+    const E=save.exp;E.stage='chest';E.chests=Object.keys(EX_CHEST).filter(k=>k!=='tok').map(kind=>({kind,k:kind==='mut'?'m_ice':kind==='spark'?'spin':'wall',n:5,why:''}));showMeta('exchest');domScan('exchest');metaAction('chall');domScan('exchest open');
+    exB=battleFacts();exB.mutiny=true;for(const F of [{rebel:['fire']},{swap:true},{combo:999},{rebel:null}]){Object.assign(exB,F);for(const c of exChests())note('chest',c.why);}for(const c of winChests([]))note('chest',c.why);
+    E.leg=4;E.pick=0;exNext();exShow();domScan('exend');showMeta('collection');domScan('vets');save=sv;exBattle=false;exPick={hero:null,vet:null,danger:0};}
    metaAction('reset');domScan('reset1');confirmReset=false;
    showMeta('tutoffer');domScan('tutoffer');startTutorial();domScan('tut0'); // v0.20: play the tutorial through by its own actions
    for(let t=0;t<30*300&&tut&&tut.endAt==null;t++){const s=tut.step,v=barracks[0];

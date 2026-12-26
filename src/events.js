@@ -26,8 +26,9 @@ function eventsReset() {
   if (!evOn || !v17 || tut || coop || musou) return;
   const r = evRng((evSeed !== null ? evSeed : Date.now() ^ ((save.runs | 0) * 7919)) * 2654435761 | 0);
   const a = r(), b = r(), c = r(), kinds = Object.keys(EV_NAME).filter(k => k !== save.lastEv); // never the same event twice in a row
-  ev = { kind: evForce ? evForce.replace('2', '') : kinds[Math.floor(a * kinds.length)], at: evForceAt || EVENT.from + EVENT.spread * b + EVENT.perTier * (runTier - 1),
-         both: evForce ? evForce === 'mutiny2' : c < EVENT.both, state: 'wait', mark: [-1, -1], vats: null, melts: 0, syms: [], doneAt: 0, log: null };
+  const xe = evForce ? undefined : exEvent(a, b); if (xe === null) return; // v0.34: the expedition route decides
+  ev = { kind: xe ? xe.kind : evForce ? evForce.replace('2', '') : kinds[Math.floor(a * kinds.length)], at: evForceAt || xe && xe.at || EVENT.from + EVENT.spread * b + EVENT.perTier * (runTier - 1),
+         both: xe ? xe.both : evForce ? evForce === 'mutiny2' : c < EVENT.both, state: 'wait', mark: [-1, -1], vats: null, melts: 0, syms: [], doneAt: 0, log: null };
 }
 const evWarn = () => !!ev && ev.state === 'warn';
 const evMarked = s => { const u = ev && units.find(u => u.id === ev.mark[s]); return u && u.hp > 0 && u.side === s ? u : null; };
@@ -36,11 +37,12 @@ const evLeft = s => barracks.reduce((n, b) => n + (b.alive && b.side === s ? Mat
 
 // called from update() after the units moved and merged
 function eventsTick() {
+  exTick(); // v0.34
   if (!ev || gameOver || ev.state === 'done' || ev.state === 'skipped') return;
   if (ev.state === 'wait') {
     if (time < ev.at - EVENT.warn) return;
     if (Math.min(evLeft(PLAYER), evLeft(ENEMY)) < EVENT.minLeft) { ev.state = 'skipped'; return; } // all but over: let it end
-    ev.state = 'warn'; save.lastEv = ev.kind; writeSave();
+    ev.state = 'warn'; if (!exLive()) { save.lastEv = ev.kind; writeSave(); }
     banner(EV_ICON[ev.kind] + ' ' + EV_NAME[ev.kind] + L('까지 ' + EVENT.warn + '초!', ' in ' + EVENT.warn + ' s!'), EV_COLOR[ev.kind], 2.6, 30);
   }
   if (ev.kind === 'mutiny') { // the mark sticks to one slime; when that one dies or merges away, the largest one now is next
@@ -92,6 +94,7 @@ function rebelDown(src, t) {
   const s = src.side; if (s === t.side) return;
   payGold(s, EVENT.bounty, t.x, t.y);
   const v = barracks.filter(b => b.alive && b.side === s).sort((a, b) => Math.hypot(a.x - t.x, a.y - t.y) - Math.hypot(b.x - t.x, b.y - t.y))[0], tr = traitsOf(t).length ? traitsOf(t) : ['giant'];
+  if (s === PLAYER && exB) exB.rebel = tr.slice(); // v0.34: may come back as a card
   if (v) { (v.mutQ = v.mutQ || []).push(...tr); effects.push({ x1: t.x, y1: t.y, x2: v.x, y2: v.y, side: s, t: 0.8, w: 4, color: '#b07aff' }); }
   if (s === PLAYER) banner(L('배신자 처단! 다음 슬라임이 ', 'Rebel down! Next slimes: ') + tr.map(k => TRAITS[k].icon + TRAITS[k].name).join(' '), '#ffe680', 2.2, 24);
 }
@@ -136,7 +139,7 @@ function evSwap() {
   countTerritory();
   banner(L('🔄 솥 교환! 주인이 바뀌었다', '🔄 Cauldron swap! New owners'), EV_COLOR.swap, 2.6, 30);
 }
-const evCrack = () => ev && ev.state === 'done' ? Math.min(EVENT.crackMax, 1 + (time - ev.doneAt) / EVENT.crack) : 1; // how much harder every hit on a cauldron lands
+const evCrack = () => exLive() ? 1 + Math.max(0, time - EX.crackAt) / EX.crackSecs : ev && ev.state === 'done' ? Math.min(EVENT.crackMax, 1 + (time - ev.doneAt) / EVENT.crack) : 1; // how much harder every hit on a cauldron lands
 const vatShielded = b => b.shieldUntil !== undefined && time < b.shieldUntil;
 
 // ---------------- drawing ----------------
@@ -155,6 +158,7 @@ function evRing(x, y, r, color) {
 }
 // on the board, after the units (from draw())
 function drawEventMarks() {
+  exMarks(); // v0.34
   if (!ev || gameOver) return;
   const fs = mobile ? 15 : 11, n = Math.max(0, Math.ceil(ev.at - time));
   if (evWarn() && ev.kind === 'mutiny') for (const s of [PLAYER, ENEMY]) { const u = evMarked(s); if (!u) continue;

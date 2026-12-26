@@ -173,7 +173,7 @@ window.addEventListener('keydown', e => {
   else if (e.code === 'Escape') { if (aiming) aiming = null; else { selected = null; group = null; } }
   else if (e.code === 'Tab') { e.preventDefault(); if (!gameOver) cycleHero(e.shiftKey ? -1 : 1); }
   else if (e.code === 'KeyF') { if (!coop || !netRole) speed = speed === 1 ? 2 : 1; }
-  else if (e.code === 'KeyR' && !coop) { if (gameOver) { resultAt = null; showMeta('result'); } else { reset(); renderDeckRow(); } } // restart: same tier, no rewards
+  else if (e.code === 'KeyR' && !coop && !(exLive() && !gameOver)) { if (gameOver) { resultAt = null; showMeta('result'); } else { reset(); renderDeckRow(); } } // restart: same tier, no rewards
   else if (/^Digit[1-5]$/.test(e.code)) buyHero(+e.code[5] - 1);
   else if (e.code === 'KeyD') reroll();
   else if (e.code === 'KeyS') { if (selected && selected.isHero) sellHero(selected); }

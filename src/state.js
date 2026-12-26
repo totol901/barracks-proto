@@ -110,6 +110,7 @@ function reset() {
   if (musou) musouSetup(); // v0.30 무쌍 모드 (src/musou.js)
   applyStage(); // v0.19 progressive unlock (src/guide.js)
   if (tut) tutSetup(); // v0.20 tutorial map (src/tutorial.js)
+  exSetup(); // v0.34 expedition battle, and what happened in this battle (src/expedition.js)
   eventsReset(); // v0.33 battle events (src/events.js)
 }
 

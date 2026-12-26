@@ -3,7 +3,7 @@
 // Classic script: shares the global scope with the other src/ files; index.html loads them in order.
 
 // game version: bump this, add a CHANGELOG.md section, and tag the commit (see README, 버전)
-const GAME_VERSION = 'v0.33.1';
+const GAME_VERSION = 'v0.34';
 // self-test errors go to the page title so a headless run can read them
 if (location.hash.startsWith('#autotest')) window.addEventListener('error', e => { document.title = 'AUTOTEST FAIL ' + e.message + ' @line ' + e.lineno; });
 
@@ -349,6 +349,20 @@ const EVENT = {
   landR: 3,                         // swap: houses and land within this many tiles of the two cauldrons change owner
   crack: 60, crackMax: 4,           // after any event every cauldron (both sides) cracks: damage to it x(1 + seconds since / crack), up to crackMax
   shield: 10,                       // swap: seconds both cauldrons cannot be hurt or captured
+};
+
+// ---- v0.34 expedition (src/expedition.js): five battles in a row; numbers tuned with tools/runstats.mjs ----
+const EX = {
+  legs: 5, tiers: [1, 2, 3, 5, 6],  // land tier per battle (a hard road +1, each danger level +1)
+  vatHp: 0.45, foeVat: 1, bossVat: 1, // every cauldron's HP x vatHp: expedition battles are shorter than single ones
+  foePower: [0, 0, 1, 1, 2], bossPower: 1, dangerPower: 1, // extra power of slimes out of enemy cauldrons
+  cardPow: 2.5, energySecs: 3, cardVat: 5, // on an expedition cards hit x this, energy refills faster, and a card may take this many hit caps off a cauldron: the deck decides
+  growLvl: 3, star2: 4, star3: 9,   // the raised hero: hero levels per growth, growth for 2 and 3 stars
+  evFrom: 65, evSpread: 30, twinGap: 40, // when the event hits; seconds between the two of a twin
+  crackAt: 120, crackSecs: 30, limit: 300, // limit: at this second the side whose cauldrons are in better shape wins; from crackAt on every hit on a cauldron (both sides) counts +100% more per crackSecs: no endless stalemates
+  comboChest: 220, fastSecs: 120,    // feats that add a chest
+  endBase: 20, endWin: 15, endClear: 60, // crystals at the end of a run
+  dangerMax: 5, vetMax: 24, ownMax: 3,   // ownMax: mutineer cards in the everyday deck
 };
 
 // ---- v0.32 co-op: one boss cauldron against two player cauldrons (src/coop.js) ----

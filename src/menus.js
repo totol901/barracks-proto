@@ -41,13 +41,15 @@ function renderMeta() {
   const top = '<div class="bar"><span></span><span>' + cryTxt(save.crystals) + '</span></div>';
   const back = '<div style="margin-top:14px"><button class="mb" data-act="menu">\u2190 ' + L('메뉴', 'Menu') + '</button></div>';
   let h = '';
-  if (metaScreen === 'menu') {
+  if (/^ex/.test(metaScreen)) h = exHtml(metaScreen); // v0.34 expedition
+  else if (metaScreen === 'menu') {
     const tiersOpen = save.maxTier > 1 ? L('티어 1-', 'tiers 1-') + save.maxTier : L('티어 1', 'tier 1');
     h = '<h2>' + L('배럭의 비밀', 'Secret of the Barracks') + ' <span class="note" id="menuver">' + GAME_VERSION + '</span></h2><div class="sub">' +
         L('슬라임 솥, 영웅, 합체, 땅따먹기. 이웃 영주들의 땅을 하나씩 삼키고 왕도의 찬탈왕을 솥에 넣으세요. 매 런마다 크리스탈과 영웅 뽑기 ' + PULLS_PER_RUN + '번을 받습니다.',
           'Slime cauldrons, heroes, merges and a land grab. Swallow your neighbors\' lands one by one, then put the Usurper King in the pot. Every run pays crystals and ' + PULLS_PER_RUN + ' hero pulls.') + '</div>' + top +
       '<div style="margin:0 0 6px">' + langBtn('ko', '한국어') + langBtn('en', 'English') + ' <button class="mb small" data-act="calm"' + (save.calm ? ' style="border-color:#ffd24a;color:#ffd24a"' : '') + '>' + L('움직임 줄이기: ', 'Reduce motion: ') + (save.calm ? L('켬', 'on') : L('끔', 'off')) + '</button></div>' +
       (MUSOU_MENU ? '<button class="mb big" data-act="mode"' + (save.musou ? ' style="border-color:#ffd24a;color:#ffd24a"' : '') + '>' + L('모드: ', 'Mode: ') + (save.musou ? L('\u2694 무쌍', '\u2694 Musou') : L('일반', 'Classic')) + ' <span class="note">(' + (save.musou ? L('슬라임 없이 영웅만, 땅은 정복으로', 'heroes only, no slimes, land by conquest') : L('솥과 슬라임과 영웅', 'cauldrons, slimes and heroes')) + L(', 눌러서 바꾸기', ', tap to switch') + ')</span></button>' : '') + // v0.31: 무쌍 toggle hidden (MUSOU_MENU)
+      '<button class="mb big" data-act="exopen" style="border-color:#9ff0c0;color:#9ff0c0">\uD83E\uDDED ' + L('원정', 'Expedition') + ' <span class="note">(' + exMenuNote() + ')</span></button>' + // v0.34
       '<button class="mb big" data-act="play">\u25B6 ' + L('정복 지도', 'Conquest map') + ' <span class="note">(' + L('땅 ', 'lands ') + save.map.owned.length + '/' + REGIONS.length + ')</span></button>' +
       '<button class="mb big" data-act="coop">\uD83D\uDC65 ' + L('같이 하기', 'Co-op') + ' <span class="note">(' + L('친구와 링크 하나로, 솥 하나씩', 'one link, a cauldron each') + ')</span></button>' + // v0.32 online co-op
       '<button class="mb big" data-act="tutorial">' + L('튜토리얼', 'Tutorial') + ' <span class="note">(' + L('2분, 집사가 안내', '2 minutes, the butler shows you around') + (save.tutorial ? ' \u2714' : '') + ')</span></button>' +
@@ -85,7 +87,7 @@ function renderMeta() {
         '에서 패시브가 강해집니다. 금색 테두리 점이 그 단계입니다.',
         'Levels: +' + pct(LEVEL_BONUS) + ' HP and damage per level (max ' + LEVEL_MAX + ', so +' + pct(LEVEL_BONUS * (LEVEL_MAX - 1)) +
         '). A merge of three in battle doubles everything, so stars are still the big jump. Duplicate pulls raise breakthrough; the passive powers up at breakthrough ' + BT_RANKS.join(', ') +
-        '. The gold-ringed pips mark those steps.') + '</div>' + top + '<div class="grid3">' +
+        '. The gold-ringed pips mark those steps.') + '</div>' + top + exVetSection() + '<h3>' + L('캐릭터', 'Characters') + '</h3><div class="grid3">' +
       CHAR_KEYS.map(c => {
         const o = save.owned[c];
         if (!o) return charCard(c);
@@ -99,14 +101,15 @@ function renderMeta() {
     const c = saveCards(), card = k => DCARDS[k].icon + ' <b>' + DCARDS[k].name + '</b>' + savedUps(k).map(u => ' <span style="color:#ffe680">+' + u.name + '</span>').join('');
     h = '<h2>\u2728 ' + L('번뜩임 \u00b7 카드 덱', 'Epiphany \u00b7 Card deck') + '</h2><div class="sub">' + L('전투 중 영웅 카드는 저절로 쓰입니다. 이긴 땅마다 레벨업한 카드가 번뜩이고 (두 강화 중 하나, 시간 제한 없음), 덱 손보기 1회 (카드 빼기/넣기 또는 강화)를 얻습니다. 고른 것은 그 카드를 쓰는 모든 영웅에 남습니다.',
       'Hero cards play themselves in battle. Every won land makes the cards that leveled up flash (pick one of two upgrades, no timer) and gives one deck edit (take a card out / put it back, or upgrade one). Picks stay for every hero with that card.') + '</div>' + top +
-      (c.pend.length ? '<h3 style="color:#ffe680">' + L('번뜩임! ', 'Epiphany! ') + c.pend.length + '</h3>' + c.pend.map(k => '<div class="cc" style="margin:6px 0">' + card(k) + ' <span class="note">(' + HERO_TYPES[DCARDS[k].type].name + ') ' + DCARDS[k].desc + '</span><div style="margin-top:4px">' +
+      (c.pend.length ? '<h3 style="color:#ffe680">' + L('번뜩임! ', 'Epiphany! ') + c.pend.length + '</h3>' + c.pend.map(k => '<div class="cc" style="margin:6px 0">' + card(k) + ' <span class="note">(' + exTypeName(k) + ') ' + DCARDS[k].desc + '</span><div style="margin-top:4px">' +
         DCARDS[k].up.map((u, i) => '<button class="mb small" data-act="epi" data-arg="' + k + ':' + i + '">' + u.name + ' (' + epiText(u) + ')</button>').join(' ') + '</div></div>').join('') : '') +
       '<h3>' + L('덱 손보기: ', 'Deck edits: ') + c.tok + '</h3>' +
       Object.keys(TYPE_CARDS).map(t => '<div class="cc" style="margin:6px 0"><b>' + HERO_TYPES[t].letter + ' ' + HERO_TYPES[t].name + '</b> <span class="note">' + SYN[t].name + ' (2/3/4): ' + SYN[t].vals.map((v, i) => SYN[t].text(v, i + 2)).join(' / ') + '</span>' +
         TYPE_CARDS[t].map(k => '<div style="margin-top:4px' + (cardOff(k) ? ';opacity:0.5' : '') + '">' + card(k) + (cardOff(k) ? L(' (뺌)', ' (out)') : '') + ' <span class="note">' + DCARDS[k].desc + '</span>' +
           (c.tok > 0 ? ' <button class="mb small" data-act="dedit" data-arg="off:' + k + '">' + (cardOff(k) ? L('넣기', 'Put back') : L('빼기', 'Take out')) + '</button>' +
             ((c.ups[k] || []).length < EPI_MAX_UPS ? DCARDS[k].up.map((u, i) => ' <button class="mb small" data-act="dedit" data-arg="up:' + k + ':' + i + '">' + L('강화: ', 'Upgrade: ') + u.name + '</button>').join('') : '') : '') + '</div>').join('') + '</div>').join('') +
-      '<div style="margin-top:14px">' + (lastResult ? '<button class="mb" data-act="result">\u2190 ' + L('결과', 'Result') + '</button>' : '') + '<button class="mb" data-act="menu">' + L('메뉴', 'Menu') + '</button></div>';
+      (c.own.length ? '<div class="cc" style="margin:6px 0"><b>\uD83D\uDEA9 ' + L('배신자 카드', 'Mutineer cards') + '</b> <span class="note">' + L('반란을 이겨 내고 얻음 (최대 ', 'won by surviving a mutiny (max ') + EX.ownMax + ')</span>' + c.own.map(k => '<div style="margin-top:4px' + (cardOff(k) ? ';opacity:0.5' : '') + '">' + card(k) + (cardOff(k) ? L(' (뺌)', ' (out)') : '') + ' <span class="note">' + DCARDS[k].desc + '</span>' + (c.tok > 0 ? ' <button class="mb small" data-act="dedit" data-arg="off:' + k + '">' + (cardOff(k) ? L('넣기', 'Put back') : L('빼기', 'Take out')) + '</button>' : '') + '</div>').join('') + '</div>' : '') + // v0.34
+      '<div style="margin-top:14px">' + (lastResult && !lastResult.ex ? '<button class="mb" data-act="result">\u2190 ' + L('결과', 'Result') + '</button>' : '') + '<button class="mb" data-act="menu">' + L('메뉴', 'Menu') + '</button></div>';
   } else if (metaScreen === 'deck') {
     h = '<h2>' + L('덱', 'Deck') + '</h2><div class="sub">' + L('캐릭터를 클릭해 덱에 넣거나 뺍니다. 런 중 상점에는 덱 캐릭터만 나오고, 3합체에는 같은 캐릭터 3명이 필요하니 ' +
         '덱이 작을수록 합체가 자주 일어납니다. 칸은 컬렉션과 함께 늘어납니다: ' + DECK_MIN_SLOTS + '칸부터 ' + DECK_MAX_SLOTS + '칸까지.',
@@ -135,21 +138,21 @@ function renderMeta() {
         (w.winPart ? L(' + 승리 ', ' + win ') + w.winPart : '') + ') x' + w.mult + L(' 티어 보너스', ' tier bonus') + '</div>' +
       (r.newStage ? newFeatCard(r.newStage) : '') +
       (r.unlocked ? '<h3 style="color:#9f9">' + L('티어 ' + r.unlocked + ' 열림!', 'Tier ' + r.unlocked + ' unlocked!') + '</h3>' : '') +
-      '<h3>' + L('영웅 뽑기', 'Hero pulls') + '</h3><div class="grid3">' + r.pulls.map(p => {
+      '<h3>' + L('영웅 뽑기', 'Hero pulls') + '</h3>' + (r.chests ? chestRow(r.chests) + (r.chests.some(c => !c.open) ? '<button class="mb" data-act="chall">' + L('모두 열기', 'Open all') + '</button>' : '') : '<div class="grid3">' + r.pulls.map(p => {
         const ch = CHARS[p.c];
         const tag = p.kind === 'new' ? '<span style="color:#9f9">' + L('신규!', 'New!') + '</span>' + (save.deck.includes(p.c) ? L(' (덱에 추가됨)', ' (added to deck)') : '')
           : p.kind === 'bt' ? L('돌파 ', 'Breakthrough ') + p.bt + (p.unlock ? ' <span style="color:#ff9e5e">' + L('패시브 강화!', 'Passive up!') + '</span>' : '')
           : L('최대 돌파: +', 'Max breakthrough: +') + BT_MAXED_REFUND + ' ' + CRY;
         return '<div class="cc pull"><div class="nm" style="color:' + ch.color + '">' + HERO_TYPES[ch.type].letter + ' ' + ch.name + '</div><div class="tag">' + tag + '</div>' +
           '<div class="ps">' + passiveText(p.c, btRank(charBt(p.c))) + '</div></div>';
-      }).join('') + '</div><div style="margin-top:14px">' +
+      }).join('') + '</div>') + '<div style="margin-top:14px">' +
       (cq ? (cq.ending ? '<button class="mb" data-act="ending">\u265B ' + L('결말 보기', 'See the ending') + '</button>' : '<button class="mb" data-act="map">\u25B6 ' + L('정복 지도', 'Conquest map') + '</button>') :
       '<button class="mb" data-act="tier" data-arg="' + r.tier + '">' + L('티어 ' + r.tier + ' 다시 하기', 'Replay tier ' + r.tier) + '</button>' +
       (r.win && r.tier < TIER_MAX && r.tier + 1 <= save.maxTier ? '<button class="mb" data-act="tier" data-arg="' + (r.tier + 1) + '">' + L('다음: 티어 ', 'Next: tier ') + (r.tier + 1) + '</button>' : '')) +
       '<button class="mb" data-act="collection">' + L('컬렉션', 'Collection') + '</button><button class="mb" data-act="menu">' + L('메뉴', 'Menu') + '</button></div>';
     if (r.win && (saveCards().pend.length || saveCards().tok)) h = h.replace('<div style="margin-top:14px">', '<div style="margin-top:14px"><button class="mb" data-act="cards" style="border-color:#ffe680;color:#ffe680">\u2728 ' + L('번뜩임', 'Epiphany') + (saveCards().pend.length ? ' (' + saveCards().pend.length + ')' : '') + '</button>'); // v0.31.1
   }
-  metaBox.innerHTML = h;
+  metaBox.classList.toggle('calm', !!save.calm); metaBox.innerHTML = h;
 }
 // ---- v0.16 conquest map screen (absolute-positioned nodes over an SVG of the roads) ----
 let mapSel = null;
@@ -184,7 +187,8 @@ function bonusSummary() {
   const t = Object.keys(BONUS_TEXT).map(k => regionBonus(k) ? BONUS_TEXT[k](regionBonus(k)) : '').filter(Boolean);
   return t.length ? t.join(', ') : L('없음', 'none');
 }
-function showMeta(scr) { metaScreen = scr; if (scr !== 'menu') confirmReset = false; renderMeta(); }
+function showMeta(scr) { if (scr === 'result' && lastResult && lastResult.ex) scr = save.exp ? EX_SCREEN[save.exp.stage] : 'menu'; // v0.34
+  metaScreen = scr; if (scr !== 'menu') confirmReset = false; renderMeta(); }
 function startRun(t, region) {
   const rg = region === undefined || region === null ? null : REGIONS[region];
   if (rg ? !regionAttackable(region) : t < 1 || t > save.maxTier || !save.deck.length) return false;
@@ -198,6 +202,7 @@ function startRun(t, region) {
 }
 function metaAction(act, arg) {
   if (String(act).startsWith('coop')) { coopAction(act); return; } // v0.32 co-op lobby
+  if (/^(ex|ch(open|all)$)/.test(act)) { exAction(act, arg); return; } // v0.34 expedition and chests
   if (act === 'cards' || act === 'result') { showMeta(act); return; } // v0.31.1
   if (act === 'epi') { const [k, i] = arg.split(':'); epiPick(k, +i); renderMeta(); return; }
   if (act === 'dedit') { const [a, k, i] = arg.split(':'); deckEdit(a, k, +i); renderMeta(); return; }
@@ -299,7 +304,7 @@ metaBox.addEventListener('input', e => { if (e.target.id === 'coopjoin') coopJoi
 metaBox.addEventListener('keydown', e => { if (e.target.id === 'coopjoin' && e.key === 'Enter') { e.preventDefault(); coopAction('coopjoin'); } });
 // deck characters in the battle HUD
 function renderDeckRow() {
-  document.getElementById('tierv').textContent = (musou ? L('무쌍 \u00b7 ', 'Musou \u00b7 ') : '') + (runRegion !== null ? REGIONS[runRegion].name + L(' (티어 ', ' (tier ') + runTier + (runRule ? ', ' + RULES[runRule].name : '') + ')' : L('티어 ', 'Tier ') + runTier + (save.cleared.includes(runTier) ? ' \u2714' : ''));
+  document.getElementById('tierv').textContent = (musou ? L('무쌍 \u00b7 ', 'Musou \u00b7 ') : '') + (exLive() ? L('원정 ', 'Expedition ') + (save.exp.leg + 1) + '/' + EX.legs + ' \u00b7 ' : '') + (runRegion !== null ? REGIONS[runRegion].name + L(' (티어 ', ' (tier ') + runTier + (runRule ? ', ' + RULES[runRule].name : '') + ')' : L('티어 ', 'Tier ') + runTier + (save.cleared.includes(runTier) ? ' \u2714' : ''));
   document.getElementById('deckrow').innerHTML = save.deck.map(c => '<span class="dchip" title="' + CHARS[c].name + ': ' + passiveText(c, btRank(charBt(c))) +
     '"><b style="color:' + CHARS[c].color + '">' + HERO_TYPES[CHARS[c].type].letter + '</b> ' + CHARS[c].name + ' <span style="color:#889">Lv' + charLvl(c) +
     (charBt(c) ? ' BT' + charBt(c) : '') + '</span></span>').join('');
