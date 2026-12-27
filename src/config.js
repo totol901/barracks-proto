@@ -3,7 +3,7 @@
 // Classic script: shares the global scope with the other src/ files; index.html loads them in order.
 
 // game version: bump this, add a CHANGELOG.md section, and tag the commit (see README, 버전)
-const GAME_VERSION = 'v0.34.1';
+const GAME_VERSION = 'v0.35';
 // self-test errors go to the page title so a headless run can read them
 if (location.hash.startsWith('#autotest')) window.addEventListener('error', e => { document.title = 'AUTOTEST FAIL ' + e.message + ' @line ' + e.lineno; });
 
@@ -309,29 +309,20 @@ const STORY_INTRO = L([
   '아니다. 배럭은 솥이다. 마을 사람을 넣고 푹 끓이면 말랑한 슬라임이 나온다.',
   '솥을 돌리는 건 당신, 미친 영주다. 집을 지을수록 마을 사람이 늘고, 마을 사람이 늘수록 솥이 바빠진다.',
   '이웃 영주들도 솥을 하나씩 끓이고 있다. 왕도의 찬탈왕 고름은 제일 큰 솥을 가졌다.',
-  '모든 땅을 삼키고, 왕의 솥까지 당신의 국자로 저어라.',
+  '그런데 그 솥 안에는 누가 들어 있다고 한다. 가끔 뚜껑이 들썩이고, 아무도 이유를 말해 주지 않는다.',
+  '일곱 땅을 차지하고, 뚜껑을 열어라.',
 ], [
   'The folk of this land think the barracks makes soldiers.',
   'It doesn\'t. The barracks is a cauldron. Drop in villagers, let them simmer, and out come squishy slimes.',
   'You run the cauldron. You are the Mad Lord. More houses mean more villagers, and more villagers keep the pot busy.',
   'The neighboring lords each have a cauldron of their own. Gorm the Usurper King, up in the capital, has the biggest.',
-  'Swallow every land, and stir the king\'s own pot with your ladle.',
+  'They say somebody is in there. Now and then the lid rattles, and nobody will tell you why.',
+  'Take seven lands, and lift that lid.',
 ]);
 const STORY_WIN = L(['오늘 저녁은 이웃 마을이다. 간이 딱 맞았다.', '새 백성들이 환호한다. 아직 솥을 못 봐서 그렇다.', '영주의 성이 함락됐다. 영주는 솥에 들어가기 전에 유언을 남겼지만 아무도 듣지 않았다.'],
   ['Tonight\'s dinner: the village next door. Seasoned to perfection.', 'Your new subjects cheer. They haven\'t seen the cauldron yet.', 'The castle has fallen. Its lord gave a moving last speech on his way into the pot. Nobody listened.']);
 const STORY_LOSE = L(['솥이 식었다. 남은 마을 사람들은 잠깐 행복했다.', '패배. 오늘은 당신 백성이 남의 솥에 들어간다.', '솥이 엎어졌다. 국물은 다음에 다시 우려내자.'],
   ['The cauldron has gone cold. The villagers enjoyed a brief moment of happiness.', 'Defeat. Tonight your people go into someone else\'s pot.', 'The cauldron tipped over. We\'ll make stock another day.']);
-const STORY_ENDING = L([
-  '찬탈왕 고름이 마지막 슬라임이 되어 솥 밖으로 기어 나왔다. 당신은 그를 다시 넣었다.',
-  '이제 온 땅이 당신 것이다. 모든 집, 모든 마을 사람, 모든 솥.',
-  '백성들은 당신을 왕이라 부른다. 아직은 솥이 몇 개인지 세지 않았다.',
-  '끝. 아니, 솥은 계속 끓는다.',
-], [
-  'Gorm the Usurper King crawled out of the cauldron as the very last slime. You put him back in.',
-  'The whole land is yours now. Every house, every villager, every cauldron.',
-  'Your people call you king. They haven\'t counted the cauldrons yet.',
-  'The end. No, wait. The cauldron keeps boiling.',
-]);
 
 // ---- v0.33 battle events (src/events.js): one rule flip per solo battle ----
 const EVENTS_ON = true;             // the one switch: false = no events anywhere

@@ -97,7 +97,7 @@ function tileBox(x, y) {
   return [Math.floor((X - ISO_W / 2 - 3) * k), Math.floor((top - ISO_H / 2 - 10) * k), Math.ceil((X + ISO_W / 2 + 3) * k), Math.ceil((bot + ISO_H / 2 + 3) * k)];
 }
 function drawBoard() {
-  const N = COLS * ROWS, hs = heights.join('|');
+  const N = COLS * ROWS, hs = heights.join('|') + (landLook() ? '#' + save.exp.land : '');
   let all = false;
   if (board.k !== VIEW_K || !board.layer) {
     dropLayer(board.layer); dropLayer(cropAtlas); houseSprites.forEach(dropLayer); houseSprites.clear(); cropAtlas = null;
@@ -130,13 +130,14 @@ function drawBoard() {
 
 // a tile's still picture (goes into the board layer)
 function drawTile(x, y) {
-  const h = heights[y][x], i = y * COLS + x, col = HEIGHT_COLOR[h];
+  const h = heights[y][x], i = y * COLS + x, look = landLook(), col = (look ? look.h : HEIGHT_COLOR)[h];
   const [n, e, s, w] = tileCorners(x, y, h);
   // walls toward the viewer: left (south-west edge, neighbour y+1) and right (south-east edge, neighbour x+1)
   const lowL = y + 1 < ROWS ? heights[y + 1][x] : -WALL_BASE, lowR = x + 1 < COLS ? heights[y][x + 1] : -WALL_BASE;
   if (lowL < h) { const [, , s0, w0] = tileCorners(x, y, lowL); polyPath([w, s, s0, w0]); ctx.fillStyle = shade(col, 0.62); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.stroke(); }
   if (lowR < h) { const [, e0, s0] = tileCorners(x, y, lowR); polyPath([s, e, e0, s0]); ctx.fillStyle = shade(col, 0.45); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.stroke(); }
   polyPath([n, e, s, w]); ctx.fillStyle = col; ctx.fill();
+  if (look) { landDecor(x, y, n, e, s, w); polyPath([n, e, s, w]); } // v0.35
   // territory: a soft wash of the owner's colour over the height colour (heights stay readable), flash on capture
   const o = owner[i], fl = board.hidden[i] ? tileFlash(i) : 0; // most flashes are drawn over the board
   if (o >= 0) { ctx.fillStyle = TERR_TINT[o]; ctx.fill(); }
@@ -175,7 +176,7 @@ function draw() {
     const a = shakeAmp * Math.min(1, shakeT / 0.3);
     ctx.translate(Math.sin(rt * 97) * a, Math.cos(rt * 83) * a);
   }
-  ctx.fillStyle = '#0d0f14'; ctx.fillRect(-20, -20, CW + 40, CH + 40);
+  ctx.fillStyle = (landLook() || { bg: '#0d0f14' }).bg; ctx.fillRect(-20, -20, CW + 40, CH + 40);
   ctx.font = '10px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
   drawBoard();
   drawHover();

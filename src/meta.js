@@ -8,7 +8,7 @@ let storageOk = true, save;
 function freshSave() {
   const owned = {};
   for (const c of START_CHARS) owned[c] = { lvl: 1, bt: 0 };
-  return { v: 1, crystals: 0, owned, deck: START_CHARS.slice(), up: { power: 0, spawn: 0, vat: 0 }, maxTier: 1, cleared: [], runs: 0, map: { owned: [HOME_REGION], intro: false, ended: false }, unlock: 0, hints: [], tutorial: false, vets: [], exDanger: 1, exRuns: 0 };
+  return { v: 1, crystals: 0, owned, deck: START_CHARS.slice(), up: { power: 0, spawn: 0, vat: 0 }, maxTier: 1, cleared: [], runs: 0, map: { owned: [HOME_REGION], intro: false, ended: false }, unlock: 0, hints: [], tutorial: false, vets: [], exDanger: 1, exRuns: 0, lands: landsFresh() };
 }
 // fill in anything missing or broken, so old or hand-edited saves still load
 function sanitizeSave(s) {

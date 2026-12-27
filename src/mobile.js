@@ -87,14 +87,7 @@ function tickMobile() {
 }
 requestAnimationFrame(tickMobile);
 
-// fit the conquest map (820 px wide) and keep the house menu on screen
-const renderMetaDesk = renderMeta;
-renderMeta = function () {
-  renderMetaDesk();
-  if (!mobile || !metaScreen) return;
-  const m = metaBox.querySelector('div[style*="width:820px"]');
-  if (m) m.style.zoom = Math.min(1, (metaBox.clientWidth - 8) / 820);
-};
+// keep the house menu on screen
 const openHouseMenuDesk = openHouseMenu;
 openHouseMenu = function (h) {
   openHouseMenuDesk(h);

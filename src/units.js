@@ -3,7 +3,7 @@
 // Classic script: shares the global scope with the other src/ files; index.html loads them in order.
 
 function dealDamage(src, t, dmg, reflected) {
-  if (t.hp <= 0 || (t.isBarracks && vatShielded(t))) return; // v0.33 swap shield
+  if (t.hp <= 0 || (t.isBarracks && vatShielded(t)) || mudSafe(t)) return; // v0.33 swap shield; v0.35 fresh halves of a fen slime
   if (hasPassive(t, 'armor')) dmg *= 1 - passiveVal(t);     // Stone Spear
   if (t.markT > 0) dmg *= 1 + t.markAmt;                     // Void Mage mark
   if (t.isHero && t.side === PLAYER && deckOn()) dmg *= heroTakenMul(t); // v0.31 synergies and card guards
@@ -18,7 +18,7 @@ function dealDamage(src, t, dmg, reflected) {
   if (t.isBarracks || t.isHouse) return;
   if (t.hp > 0) return;
   // a dead slime is worth the power it had at its biggest
-  if (src.side === PLAYER && t.side === ENEMY && !t.isHero) { const k = earn(PLAYER, Math.max(1, Math.round(slimePeakPower(t) * killGoldMul(PLAYER))), pidOf(src)); if (src.isHero) src.swingGold = (src.swingGold || 0) + k; if (v17 && k > 0) effects.push({ text: '+' + k + '💰', x: t.x, y: t.y, t: 0.8, max: 0.8, color: '#ffd24a', small: true, rise: 0.2 }); }
+  if (src.side === PLAYER && t.side === ENEMY && !t.isHero && t.mud === undefined) { const k = earn(PLAYER, Math.max(1, Math.round(Math.max(0, slimePeakPower(t) - (t.mudHp || 0) / HP_PER_POWER) * killGoldMul(PLAYER))), pidOf(src)); if (src.isHero) src.swingGold = (src.swingGold || 0) + k; if (v17 && k > 0) effects.push({ text: '+' + k + '💰', x: t.x, y: t.y, t: 0.8, max: 0.8, color: '#ffd24a', small: true, rise: 0.2 }); }
   // with the enemy shop on, the enemy earns kill gold by the same rule (it goes to its hero budget at its tier's share)
   if (enemyShop && src.side === ENEMY && t.side === PLAYER && !t.isHero && !t.isBarracks && !t.isHouse) { const k = earn(ENEMY, Math.max(1, Math.round(slimePeakPower(t) * killGoldMul(ENEMY)))); eBudget += k * tierShopShare(runTier); }
   if (v17) { if (!t.isHero) onSlimeDeath(src, t); else if (src && src.isHero && src.hp > 0) heroKill(src, t); }
@@ -84,7 +84,7 @@ function attack(u, t) {
     const hs = auraHeroes(u);
     dmg = slimeHitPower(u) * DAMAGE_PER_POWER * auraMult(hs) * slimeDmgMul(u) * Math.pow(MUT_DMG, traitsOf(u).length) * (u.forgeMul || 1); // v0.28: 대장간
   }
-  if (u.isHero) { swingKills = 0; u.swingGold = 0; }
+  if (u.isHero) { swingKills = swingHalf = 0; u.swingGold = 0; }
   for (let i = 0; i < hits; i++) { dealDamage(u, t, dmg); if (u.isHero && u.char) onHitPassive(u, t, dmg); else if (!u.isHero) traitsOnHit(u, t); if (u.isHero && u.traits) traitsOnHit(u, t); }
   u.atkCd = atkCd;
   effects.push({ x1: u.x, y1: u.y, x2: t.x, y2: t.y, side: u.side, t: 0.25, w: u.isHero ? hits * 2 : 1 });
@@ -365,6 +365,7 @@ function mergeUnits() {
     // the drawing slides the two slimes together, then jiggles the new one (see drawSlime)
     keep.mergeAt = time; keep.mergeP = [keep.hp, gone.hp];
     if (v17) mergeTraits(keep, gone);
+    if (keep.mud !== undefined || gone.mud !== undefined || gone.mudHp) mudMerge(keep, gone); // v0.35
     keep.hp += gone.hp; // HP adds up; power and body size follow
     keep.peak = Math.max(keep.peak || 0, keep.hp);
     keep.atkCd = Math.min(keep.atkCd, gone.atkCd);

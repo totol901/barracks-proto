@@ -73,8 +73,8 @@ const synTier = (k, pid = curP) => { const n = PS[coop ? pid | 0 : curP].synN[k]
 const synVal = (k, pid = curP) => synTier(k, pid) ? SYN[k].vals[synTier(k, pid) - 1] : 0; // v0.32: the hero owner's synergies
 const savedUps = k => (saveCards().ups[k] || []).map(i => DCARDS[k].up[i]);
 const cardUps = (h, k) => [...savedUps(k), ...((h.ups && h.ups[k]) || [])]; // v0.31.1: saved epiphanies + this battle's melt gifts
-function cardPow(h, k, leg) { let p = (exLive() ? EX.cardPow : 1) * (1 + CARD_STAR * (h.star - 1)) * (leg ? LEGEND_POW : 1) * (1 + synVal('mage', pidOf(h))); for (const u of cardUps(h, k)) p *= u.pow || 1; return p; }
-const cardWide = (h, k) => Math.min(EPI_MAX_WIDE, cardUps(h, k).reduce((n, u) => n + (u.wide || 0), 0));
+function cardPow(h, k, leg) { let p = (exLive() ? EX.cardPow : 1) * (1 + CARD_STAR * (h.star - 1)) * (leg ? LEGEND_POW : 1) * (1 + synVal('mage', pidOf(h))) * landPow(k); for (const u of cardUps(h, k)) p *= u.pow || 1; return p; }
+const cardWide = (h, k) => Math.min(EPI_MAX_WIDE, cardUps(h, k).reduce((n, u) => n + (u.wide || 0), 0)) + landWide(k); // v0.35 the fen
 // damage taken share of my hero t (synergies and card buffs); dealDamage calls it when deckOn()
 function heroTakenMul(t) {
   let m = 1 - synVal('knight', pidOf(t));
@@ -144,7 +144,7 @@ for (const k of Object.keys(DCARDS)) if (DCARDS[k].type === 'mutant') CARD_FX[k]
 function deckEntries() {
   const out = [];
   for (const h of fieldHeroes(PLAYER)) { for (const k of TYPE_CARDS[h.type]) if (!cardOff(k)) out.push({ h, k, leg: false }); for (const l of h.legend || []) out.push({ h, k: l.k, leg: true }); }
-  if (!coop) { const l = fieldHeroes(PLAYER), h = l.find(o => o.raised) || l[0]; if (h) for (const k of saveCards().own) if (!cardOff(k)) out.push({ h, k, leg: false }); } // v0.34 mutant cards
+  if (!coop) { const l = fieldHeroes(PLAYER), r = l.find(o => o.raised) || l[0]; for (const h of landIs('feast') ? l : r ? [r] : []) for (const k of saveCards().own) if (!cardOff(k)) out.push({ h, k, leg: false }); } // v0.34 mutant cards
   return out;
 }
 const sameCard = (a, b) => a.h === b.h && a.k === b.k && a.leg === b.leg;

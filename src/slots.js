@@ -41,7 +41,7 @@ const waveSize = (t, n) => Math.min(16, 5 + Math.min(6, t) + Math.max(0, n - 3),
 const WAVE_HP = 1.5;                        // a wave slime's HP: one hero hit pops it
 const COMBO_TIME = 2.0;                     // seconds a combo stays alive without a new hero kill
 let comebackSide = -1; // v0.29: the side behind on the army bar (-1: none)
-let waveT = WAVE_FIRST, waveN = 0, combo = { n: 0, t: 0, pop: 0 }, swingKills = 0, banners = [];
+let waveT = WAVE_FIRST, waveN = 0, combo = { n: 0, t: 0, pop: 0 }, swingKills = 0, swingHalf = 0, banners = [];
 
 let v17 = true, lvPick = null, lvQueue = [];
 
@@ -138,13 +138,13 @@ function updateWaves(dt) {
 function banner(text, color, t, size) { banners.push({ text, color, t, max: t, size: size || 24 }); if (banners.length > 3) banners.shift(); }
 // v0.23: one hero swing just ended with swingKills kills (from attack())
 function swingDone(h, t) {
-  const k = swingKills; swingKills = 0;
+  const k = swingKills, paid = k - swingHalf; swingKills = swingHalf = 0;
   if (h.side !== PLAYER || k < 2) return;
   shake(0.12 + 0.02 * Math.min(k, 10), Math.min(6, 1.5 + k * 0.6)); // v0.25: light
   effects.push({ fountain: true, x: t.x, y: t.y, t: 1.1, max: 1.1, n: Math.min(30, 4 * k), seed: h.id + (fxSeq++) });
   // v0.25: a big kill count over the sweep, with the gold it paid (kill gold of the swing plus the sweep bonus)
   let g = h.swingGold || 0; h.swingGold = 0;
-  if (k >= 3) g += earn(PLAYER, Math.floor(k / 3), pidOf(h));
+  if (paid >= 3) g += earn(PLAYER, Math.floor(paid / 3), pidOf(h));
   effects.push({ bigNum: '\u00D7' + k, gold: g, x: t.x, y: t.y, t: 1.1, max: 1.1, size: Math.min(44, 22 + k * 2) });
   if (k >= 5) flashT = Math.max(flashT, 0.12);
 }
@@ -311,10 +311,11 @@ function onSlimeDeath(src, t) {
   if (t.rebel && src) rebelDown(src, t); // v0.33
   effects.push({ burst: true, x: t.x, y: t.y, t: 0.4, max: 0.4, color: SIDE_COLOR[t.side], n: 7 });
   if (hasTrait(t, 'gold')) payGold(t.side, 3, t.x, t.y, pidOf(t));
-  if (hasTrait(t, 'split') && !t.child) {
+  const mud = landSplits(t); // v0.35 the fen: every enemy slime splits
+  if ((mud || hasTrait(t, 'split')) && !t.child) {
     const hp = Math.max(1, Math.max(t.peak || 0, 1) * 0.4);
     const spots = [[0, 0], ...DIRS].map(([dx, dy]) => [t.x + dx, t.y + dy]).filter(([x, y]) => inBounds(x, y) && !barracksAt(x, y) && !tileTaken({ side: t.side }, x, y)).slice(0, 2);
-    for (const [x, y] of spots) units.push(makeSlime({ id: nextId++, side: t.side, hp, x, y, moving: null, atkCd: 0.5, home: t.home, mode: 'march', order: null, child: true, traits: traitsOf(t).filter(k => k !== 'split' && k !== 'jackpot') }));
+    for (const [x, y] of spots) units.push(makeSlime({ id: nextId++, side: t.side, hp, x, y, moving: null, atkCd: 0.5, home: t.home, mode: 'march', order: null, child: true, traits: traitsOf(t).filter(k => k !== 'split' && k !== 'jackpot' && !(mud && k === 'gold')), ...(mud ? { mud: time, horde: t.horde } : {}) }));
     if (spots.length) effects.push({ text: L('분열!', 'Split!'), x: t.x, y: t.y, t: 0.8, max: 0.8, color: '#e8e0c8', small: true });
   }
   if (src && src.isHero && src.hp > 0) heroKill(src, t);
@@ -350,9 +351,10 @@ const cardN = (h, k) => h.cards ? h.cards.reduce((n, c) => n + (c === k), 0) : 0
 const cardMul = (h, k, per) => 1 + per * cardN(h, k);
 
 function heroKill(h, t) {
-  if (h.side === PLAYER && !t.isHero) { swingKills++; combo.n++; combo.t = COMBO_TIME; combo.pop = 0.25; }
+  const half = t.mud !== undefined; // v0.35 a half of a fen slime: counts for the combo on screen, gives no gold, XP or streak-chest progress
+  if (h.side === PLAYER && !t.isHero) { if (!combo.n) combo.half = 0; if (half) { swingHalf++; combo.half++; } swingKills++; combo.n++; combo.t = COMBO_TIME; combo.pop = 0.25; }
   const kg = cardN(h, 'killgold') + (h.side === PLAYER && hasTrait(h, 'gold') ? 1 : 0);
-  if (kg) payGold(h.side, kg, t.x, t.y, pidOf(h));
+  if (kg && !half) payGold(h.side, kg, t.x, t.y, pidOf(h));
   if (cardN(h, 'raise') && !t.isHero && Math.random() < 0.2 * cardN(h, 'raise') && !tileTaken({ side: h.side }, t.x, t.y)) {
     units.push(makeSlime({ id: nextId++, side: h.side, hp: Math.max(3, (t.peak || 3) * 0.8), x: t.x, y: t.y, moving: null, atkCd: 0.5, home: -1, mode: 'march', order: null, traits: traitsOf(t).filter(k => k !== 'jackpot') }));
     effects.push({ text: L('부활!', 'Risen!'), x: t.x, y: t.y, t: 0.9, max: 0.9, color: '#b07aff', small: true });
@@ -362,7 +364,7 @@ function heroKill(h, t) {
     for (const e of units) if (e.side !== h.side && e.hp > 0 && e !== t && cheb(e.x, e.y, t.x, t.y) <= 1) dealDamage(h, e, d);
     effects.push({ blast: true, x: t.x, y: t.y, r: 1, side: h.side, t: 0.3, color: '#ff7a59' });
   }
-  h.rlv = h.rlv || 1; h.xp = (h.xp || 0) + (t.isHero ? 5 : 1);
+  h.rlv = h.rlv || 1; h.xp = (h.xp || 0) + (t.isHero ? 5 : half ? 0 : 1);
   while (h.xp >= xpNeed(h.rlv)) {
     h.xp -= xpNeed(h.rlv); h.rlv++;
     effects.push({ heroMerge: true, x: h.x, y: h.y, star: 0, t: 0.9, max: 0.9, lvText: L('레벨 ', 'Level ') + h.rlv });

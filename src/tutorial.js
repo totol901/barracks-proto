@@ -180,7 +180,7 @@ const tutDoneHtml = () => '<h2 style="color:' + (tutWin ? '#ffd24a' : '#ff8866')
   '<p style="font-size:15px;line-height:1.6;color:#d9a0ff">\uD83E\uDD35 ' + (tutWin
     ? L('축하드립니다, 주인님. 첫 솥을 엎으셨군요. 이제 이웃 영주들 차례입니다. 솥은 제가 닦아 두겠습니다.', 'Congratulations, my lord. Your first cauldron is toppled. The neighbors are next. I shall scrub the pot.')
     : L('음. 솥이 식었군요. 연습이었으니 아무도 모를 겁니다. 제가 입을 다물면요.', 'Hm. The cauldron went cold. It was practice, so nobody will know. As long as I keep quiet.')) + '</p>' +
-  '<div style="margin-top:16px"><button class="mb big" data-act="play">\u25B6 ' + L('정복 지도로', 'On to the conquest map') + '</button><button class="mb" data-act="menu">' + L('메뉴', 'Menu') + '</button></div>';
+  '<div style="margin-top:16px"><button class="mb big" data-act="play">\u25B6 ' + L('일곱 땅 지도로', 'On to the seven lands') + '</button><button class="mb" data-act="menu">' + L('메뉴', 'Menu') + '</button></div>';
 const tutOfferHtml = () => '<h2>' + L('튜토리얼', 'Tutorial') + '</h2><p style="font-size:15px;line-height:1.6;color:#d9a0ff">\uD83E\uDD35 ' +
-  L('집사: 주인님, 정복을 시작하기 전에 2분짜리 연습 전투를 하시겠습니까? 살아남은 자들 말로는 도움이 됐다더군요.', 'The Butler: My lord, before the conquest, a two-minute practice battle? Those who survived it say it helped.') + '</p>' +
+  L('집사: 주인님, 원정을 떠나기 전에 2분짜리 연습 전투를 하시겠습니까? 살아남은 자들 말로는 도움이 됐다더군요.', 'The Butler: My lord, before you set out, a two-minute practice battle? Those who survived it say it helped.') + '</p>' +
   '<div style="margin-top:16px"><button class="mb big" data-act="tutorial">\u25B6 ' + L('튜토리얼', 'Tutorial') + '</button><button class="mb big" data-act="tutskip">' + L('건너뛰기', 'Skip') + '</button></div>';

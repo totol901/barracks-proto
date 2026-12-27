@@ -45,12 +45,11 @@ function renderMeta() {
   else if (metaScreen === 'menu') {
     const tiersOpen = save.maxTier > 1 ? L('티어 1-', 'tiers 1-') + save.maxTier : L('티어 1', 'tier 1');
     h = '<h2>' + L('배럭의 비밀', 'Secret of the Barracks') + ' <span class="note" id="menuver">' + GAME_VERSION + '</span></h2><div class="sub">' +
-        L('슬라임 솥, 영웅, 합체, 땅따먹기. 이웃 영주들의 땅을 하나씩 삼키고 왕도의 찬탈왕을 솥에 넣으세요. 매 런마다 크리스탈과 영웅 뽑기 ' + PULLS_PER_RUN + '번을 받습니다.',
-          'Slime cauldrons, heroes, merges and a land grab. Swallow your neighbors\' lands one by one, then put the Usurper King in the pot. Every run pays crystals and ' + PULLS_PER_RUN + ' hero pulls.') + '</div>' + top +
+        '\uD83C\uDFAF ' + landGoal() + '</div>' + top +
       '<div style="margin:0 0 6px">' + langBtn('ko', '한국어') + langBtn('en', 'English') + ' <button class="mb small" data-act="calm"' + (save.calm ? ' style="border-color:#ffd24a;color:#ffd24a"' : '') + '>' + L('움직임 줄이기: ', 'Reduce motion: ') + (save.calm ? L('켬', 'on') : L('끔', 'off')) + '</button></div>' +
       (MUSOU_MENU ? '<button class="mb big" data-act="mode"' + (save.musou ? ' style="border-color:#ffd24a;color:#ffd24a"' : '') + '>' + L('모드: ', 'Mode: ') + (save.musou ? L('\u2694 무쌍', '\u2694 Musou') : L('일반', 'Classic')) + ' <span class="note">(' + (save.musou ? L('슬라임 없이 영웅만, 땅은 정복으로', 'heroes only, no slimes, land by conquest') : L('솥과 슬라임과 영웅', 'cauldrons, slimes and heroes')) + L(', 눌러서 바꾸기', ', tap to switch') + ')</span></button>' : '') + // v0.31: 무쌍 toggle hidden (MUSOU_MENU)
-      '<button class="mb big" data-act="exopen" style="border-color:#9ff0c0;color:#9ff0c0">\uD83E\uDDED ' + L('원정', 'Expedition') + ' <span class="note">(' + exMenuNote() + ')</span></button>' + // v0.34
-      '<button class="mb big" data-act="play">\u25B6 ' + L('정복 지도', 'Conquest map') + ' <span class="note">(' + L('땅 ', 'lands ') + save.map.owned.length + '/' + REGIONS.length + ')</span></button>' +
+      (save.exp ? '<button class="mb big go" data-act="exopen">\uD83E\uDDED ' + (save.exp.land ? L(landName(save.exp.land) + ' 원정 이어 하기 ', 'Continue: ' + landName(save.exp.land) + ' ') : L('원정 이어 하기 ', 'Continue the expedition ')) + (save.exp.leg + 1) + '/' + EX.legs + '</button>' : '') + // v0.34, v0.35
+      '<button class="mb big' + (save.exp ? '' : ' go') + '" data-act="play">\uD83D\uDDFA ' + L('일곱 땅 지도', 'Map of the seven lands') + ' <span class="note">(' + landProgress() + ')</span></button>' +
       '<button class="mb big" data-act="coop">\uD83D\uDC65 ' + L('같이 하기', 'Co-op') + ' <span class="note">(' + L('친구와 링크 하나로, 솥 하나씩', 'one link, a cauldron each') + ')</span></button>' + // v0.32 online co-op
       '<button class="mb big" data-act="tutorial">' + L('튜토리얼', 'Tutorial') + ' <span class="note">(' + L('2분, 집사가 안내', '2 minutes, the butler shows you around') + (save.tutorial ? ' \u2714' : '') + ')</span></button>' +
       '<button class="mb big" data-act="tiers">' + L('연습 전투', 'Practice battle') + ' <span class="note">(' + L('티어 선택, ' + tiersOpen + ' 열림', 'pick a tier, ' + tiersOpen + ' open') + ')</span></button>' +
@@ -73,14 +72,8 @@ function renderMeta() {
   } else if (metaScreen === 'intro') {
     h = '<h2>' + L('배럭의 비밀', 'Secret of the Barracks') + '</h2>' + STORY_INTRO.map((l, i) => '<p style="font-size:' + (i ? 14 : 16) + 'px;line-height:1.6;margin:8px 0">' + l + '</p>').join('') +
       '<div style="margin-top:16px"><button class="mb big" data-act="map">\u25B6 ' + L('솥에 불 지피기', 'Light the cauldron') + '</button></div>';
-  } else if (metaScreen === 'ending') {
-    h = '<h2 style="color:#ffd24a">' + L('왕도 함락 \u00b7 솥의 왕', 'The capital falls \u00b7 King of the Cauldron') + '</h2>' + STORY_ENDING.map(l => '<p style="font-size:15px;line-height:1.6;margin:8px 0">' + l + '</p>').join('') +
-      '<div class="note">' + L('지도는 그대로 남습니다. 빼앗긴 땅이 생기면 다시 싸우러 가세요.', 'The map stays as it is. If a land gets taken back, go fight for it again.') + '</div>' +
-      '<div style="margin-top:16px"><button class="mb" data-act="map">' + L('지도', 'Map') + '</button><button class="mb" data-act="menu">' + L('메뉴', 'Menu') + '</button></div>';
-  } else if (metaScreen === 'map') {
-    h = '<h2>' + L('정복 지도', 'Conquest map') + '</h2><div class="sub">' + L('내 땅 옆의 땅만 칠 수 있습니다. 이기면 그 땅과 보너스가 내 것, 지면 적이 그 옆의 내 땅 하나를 되찾습니다 (본성은 안전). 땅을 고르면 아래에 영주와 규칙이 보입니다.',
-        'You can only attack lands next to yours. Win and the land and its bonus are yours; lose and the enemy takes back one of your lands next to it (your keep is safe). Pick a land to see its lord and rules below.') + '</div>' +
-      top + mapHtml() + regionPanel(mapSel) + '<div class="note" style="margin-top:6px">' + L('지금 받는 보너스: ', 'Current bonuses: ') + bonusSummary() + '</div>' + back;
+  } else if (metaScreen === 'map') { h = landMapHtml(); // v0.35 (src/lands.js)
+  } else if (metaScreen === 'secret') { h = landSecretHtml();
   } else if (metaScreen === 'collection') {
     h = '<h2>' + L('컬렉션', 'Collection') + '</h2><div class="sub">' + L('레벨: 레벨마다 HP와 피해 +' + pct(LEVEL_BONUS) + ' (최대 ' + LEVEL_MAX + ', 즉 +' + pct(LEVEL_BONUS * (LEVEL_MAX - 1)) +
         '). 전투 중 3합체는 두 배가 되니 별이 여전히 가장 큰 도약입니다. 뽑기에서 중복이 나오면 돌파가 오르고, 돌파 ' + BT_RANKS.join(', ') +
@@ -146,7 +139,7 @@ function renderMeta() {
         return '<div class="cc pull"><div class="nm" style="color:' + ch.color + '">' + HERO_TYPES[ch.type].letter + ' ' + ch.name + '</div><div class="tag">' + tag + '</div>' +
           '<div class="ps">' + passiveText(p.c, btRank(charBt(p.c))) + '</div></div>';
       }).join('') + '</div>') + '<div style="margin-top:14px">' +
-      (cq ? (cq.ending ? '<button class="mb" data-act="ending">\u265B ' + L('결말 보기', 'See the ending') + '</button>' : '<button class="mb" data-act="map">\u25B6 ' + L('정복 지도', 'Conquest map') + '</button>') :
+      (cq ? '<button class="mb" data-act="map">\u25B6 ' + L('지도', 'Map') + '</button>' :
       '<button class="mb" data-act="tier" data-arg="' + r.tier + '">' + L('티어 ' + r.tier + ' 다시 하기', 'Replay tier ' + r.tier) + '</button>' +
       (r.win && r.tier < TIER_MAX && r.tier + 1 <= save.maxTier ? '<button class="mb" data-act="tier" data-arg="' + (r.tier + 1) + '">' + L('다음: 티어 ', 'Next: tier ') + (r.tier + 1) + '</button>' : '')) +
       '<button class="mb" data-act="collection">' + L('컬렉션', 'Collection') + '</button><button class="mb" data-act="menu">' + L('메뉴', 'Menu') + '</button></div>';
@@ -154,40 +147,11 @@ function renderMeta() {
   }
   metaBox.classList.toggle('calm', !!save.calm); metaBox.innerHTML = h;
 }
-// ---- v0.16 conquest map screen (absolute-positioned nodes over an SVG of the roads) ----
-let mapSel = null;
-function mapHtml() {
-  const W = 820, H = 400, st = r => regionOwned(r) ? 'own' : regionAttackable(r) ? 'open' : 'far';
-  const col = { own: '#3d6fd8', open: '#c8503c', far: '#4a4f5c' };
-  const lines = REGION_EDGES.map(([a, b]) => '<line x1="' + REGIONS[a].x + '" y1="' + REGIONS[a].y + '" x2="' + REGIONS[b].x + '" y2="' + REGIONS[b].y +
-    '" stroke="' + (regionOwned(a) && regionOwned(b) ? '#5f8fe8' : '#555b68') + '" stroke-width="4" stroke-dasharray="' + (regionOwned(a) || regionOwned(b) ? '0' : '6 6') + '"/>').join('');
-  const nodes = REGIONS.map((g, r) => {
-    const s = st(r), sel = mapSel === r;
-    return '<div data-act="region" data-arg="' + r + '" title="' + g.name + '" style="position:absolute;left:' + (g.x - 34) + 'px;top:' + (g.y - 34) + 'px;width:68px;text-align:center;cursor:pointer">' +
-      '<div style="margin:0 auto;width:' + (g.capital ? 54 : 46) + 'px;height:' + (g.capital ? 54 : 46) + 'px;border-radius:50%;background:' + col[s] + ';border:3px solid ' + (sel ? '#ffd24a' : g.capital ? '#d9a0ff' : '#222') +
-      ';font:bold ' + (g.capital ? 22 : 19) + 'px/' + (g.capital ? 48 : 40) + 'px \'Malgun Gothic\',sans-serif;color:#fff;box-shadow:0 0 ' + (s === 'open' ? '10px #ff8866' : '0 #000') + '">' + g.letter + '</div>' +
-      '<div style="font-size:11px;color:' + (s === 'far' ? '#889' : '#eee') + ';white-space:nowrap;margin-left:-20px;margin-right:-20px">' + g.name + (r && g.tier ? ' <span style="color:#ff9e5e">T' + g.tier + '</span>' : '') + '</div></div>';
-  }).join('');
-  return '<div style="position:relative;width:' + W + 'px;height:' + H + 'px;margin:6px auto;background:radial-gradient(circle at 50% 50%,#2a2f24,#16181d);border:1px solid #444a57;border-radius:8px">' +
-    '<svg width="' + W + '" height="' + H + '" style="position:absolute;left:0;top:0">' + lines + '</svg>' + nodes + '</div>' +
-    '<div class="note" style="text-align:center"><span style="color:#7fb4ff">\u25CF ' + L('내 땅', 'yours') + '</span> &nbsp; <span style="color:#ff8866">\u25CF ' + L('칠 수 있음', 'can attack') + '</span> &nbsp; <span style="color:#889">\u25CF ' + L('아직 멂', 'out of reach') + '</span></div>';
-}
-function regionPanel(r) {
-  if (r === null || !REGIONS[r]) return '<div class="cc" style="margin-top:8px">' + L('땅을 클릭하세요. 붉게 빛나는 땅을 칠 수 있습니다.', 'Click a land. You can attack the ones glowing red.') + '</div>';
-  const g = REGIONS[r], own = regionOwned(r), can = regionAttackable(r);
-  return '<div class="cc" style="margin-top:8px;font-size:13px"><span class="nm" style="font-size:15px">' + g.name + '</span>' + (g.capital ? ' <span style="color:#d9a0ff">(' + L('왕도', 'capital') + ')</span>' : '') +
-    L(' \u00b7 영주 ', ' \u00b7 Lord ') + '<b>' + g.lord + '</b>' + (g.tier ? L(' \u00b7 난이도 ', ' \u00b7 Difficulty ') + '<b style="color:#ff9e5e">' + L('티어 ', 'Tier ') + g.tier + '</b>' : '') +
-    '<div style="color:#d9a0ff;margin:4px 0">\u201C' + g.taunt + '\u201D</div>' +
-    (g.rule ? '<div>' + L('특수 규칙: ', 'Special rule: ') + '<b style="color:#ffcc66">' + RULES[g.rule].name + '</b> (' + RULES[g.rule].desc + ')</div>' : '') +
-    (g.tier ? '<div>' + L('보상: ', 'Reward: ') + (g.bonus ? '<b style="color:#9f9">' + BONUS_TEXT[g.bonus.kind](g.bonus.n) + '</b>' + L(' (갖고 있는 동안 계속)', ' (for as long as you hold it)') : '<b style="color:#ffd24a">' + L('결말', 'the ending') + '</b>') + L(', 크리스탈 x', ', crystals x') + tierCrystalMult(g.tier) + '</div>' : '') +
-    '<div style="margin-top:6px">' + (r === HOME_REGION ? '<span class="note">' + L('내 본성. 빼앗기지 않습니다.', 'Your keep. It can\'t be taken.') + '</span>' : own ? '<span style="color:#7fb4ff">' + L('내 땅', 'Yours') + '</span>' :
-      can ? '<button class="mb" data-act="attack" data-arg="' + r + '">\u2694 ' + L('쳐들어가기', 'Attack') + '</button>' : '<span class="note">' + L('이웃 땅을 먼저 차지하세요.', 'Take a neighboring land first.') + '</span>') + '</div></div>';
-}
 function bonusSummary() {
   const t = Object.keys(BONUS_TEXT).map(k => regionBonus(k) ? BONUS_TEXT[k](regionBonus(k)) : '').filter(Boolean);
   return t.length ? t.join(', ') : L('없음', 'none');
 }
-function showMeta(scr) { if (scr === 'result' && lastResult && lastResult.ex) scr = save.exp ? EX_SCREEN[save.exp.stage] : 'menu'; // v0.34
+function showMeta(scr) { if (scr === 'result' && lastResult && lastResult.ex) scr = save.exp ? exScr() : 'map'; // v0.34
   metaScreen = scr; if (scr !== 'menu') confirmReset = false; renderMeta(); }
 function startRun(t, region) {
   const rg = region === undefined || region === null ? null : REGIONS[region];
@@ -202,7 +166,7 @@ function startRun(t, region) {
 }
 function metaAction(act, arg) {
   if (String(act).startsWith('coop')) { coopAction(act); return; } // v0.32 co-op lobby
-  if (/^(ex|ch(open|all)$)/.test(act)) { exAction(act, arg); return; } // v0.34 expedition and chests
+  if (/^(ex|land|ch(open|all|pick)$)/.test(act)) { exAction(act, arg); return; } // v0.34 expedition and chests
   if (act === 'cards' || act === 'result') { showMeta(act); return; } // v0.31.1
   if (act === 'epi') { const [k, i] = arg.split(':'); epiPick(k, +i); renderMeta(); return; }
   if (act === 'dedit') { const [a, k, i] = arg.split(':'); deckEdit(a, k, +i); renderMeta(); return; }
@@ -212,14 +176,11 @@ function metaAction(act, arg) {
   if (act === 'tutskip') { save.tutorial = true; writeSave(); metaAction('play'); return; }
   if (act === 'play' && !save.tutorial) { showMeta('tutoffer'); return; }
   if (act === 'play') { if (save.map.intro) metaAction('map'); else showMeta('intro'); return; }
-  if (act === 'intro' || act === 'ending') { showMeta(act); return; }
+  if (act === 'intro') { showMeta(act); return; }
   if (act === 'map') {
     if (!save.map.intro) { save.map.intro = true; writeSave(); }
-    if (mapSel === null || regionOwned(mapSel)) { const a = REGIONS.findIndex((g, r) => regionAttackable(r)); mapSel = a >= 0 ? a : null; }
     showMeta('map'); return;
   }
-  if (act === 'region') { mapSel = +arg; renderMeta(); return; }
-  if (act === 'attack') { startRun(0, +arg); return; }
   if (act === 'lang') { setLang(arg); return; }
   if (act === 'mode') { save.musou = !save.musou; writeSave(); renderMeta(); return; } // v0.30 무쌍 모드
   if (act === 'calm') { save.calm = !save.calm; writeSave(); renderMeta(); return; } // v0.25 reduce motion: no shake or flash
@@ -304,7 +265,7 @@ metaBox.addEventListener('input', e => { if (e.target.id === 'coopjoin') coopJoi
 metaBox.addEventListener('keydown', e => { if (e.target.id === 'coopjoin' && e.key === 'Enter') { e.preventDefault(); coopAction('coopjoin'); } });
 // deck characters in the battle HUD
 function renderDeckRow() {
-  document.getElementById('tierv').textContent = (musou ? L('무쌍 \u00b7 ', 'Musou \u00b7 ') : '') + (exLive() ? L('원정 ', 'Expedition ') + (save.exp.leg + 1) + '/' + EX.legs + ' \u00b7 ' : '') + (runRegion !== null ? REGIONS[runRegion].name + L(' (티어 ', ' (tier ') + runTier + (runRule ? ', ' + RULES[runRule].name : '') + ')' : L('티어 ', 'Tier ') + runTier + (save.cleared.includes(runTier) ? ' \u2714' : ''));
+  document.getElementById('tierv').textContent = (musou ? L('무쌍 \u00b7 ', 'Musou \u00b7 ') : '') + (exLive() ? (save.exp.land ? landName(save.exp.land) + ' ' : L('원정 ', 'Expedition ')) + (save.exp.leg + 1) + '/' + EX.legs + ' \u00b7 ' : '') + (runRegion !== null ? REGIONS[runRegion].name + L(' (티어 ', ' (tier ') + runTier + (runRule ? ', ' + RULES[runRule].name : '') + ')' : L('티어 ', 'Tier ') + runTier + (save.cleared.includes(runTier) ? ' \u2714' : ''));
   document.getElementById('deckrow').innerHTML = save.deck.map(c => '<span class="dchip" title="' + CHARS[c].name + ': ' + passiveText(c, btRank(charBt(c))) +
     '"><b style="color:' + CHARS[c].color + '">' + HERO_TYPES[CHARS[c].type].letter + '</b> ' + CHARS[c].name + ' <span style="color:#889">Lv' + charLvl(c) +
     (charBt(c) ? ' BT' + charBt(c) : '') + '</span></span>').join('');
