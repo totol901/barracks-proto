@@ -127,9 +127,17 @@ function exChoose(j) {
   }
   writeSave(); return true;
 }
+// v0.34.1: what the camp can really do now. The everyday deck may have changed (through the menu) since the camp was entered, so melting
+// looks at the cards of today; with nothing left the camp screen offers the same bit of training as a camp that had nothing from the start.
+function exOffer() {
+  const e = save.exp, camp = exNode().camp;
+  return camp === 'melt' ? exUsable().filter(exCanMelt) : camp === 'spark' ? e.offer.filter(k => exUps(k) < EPI_MAX_UPS) : e.offer;
+}
 function exCampPick(k, i) {
-  const e = save.exp; if (!e || e.stage !== 'camp' || !e.offer.includes(k)) return false;
-  const camp = exNode().camp, c = e.cards;
+  const e = save.exp; if (!e || e.stage !== 'camp') return false;
+  const camp = exNode().camp, c = e.cards, now = exOffer();
+  if (k === 'none') { if (now.length) return false; e.grow += 1; e.offer = null; e.stage = 'fight'; writeSave(); return true; }
+  if (!now.includes(k)) return false;
   if (camp === 'spark') { c.tok = 1; if (!deckEdit('up', k, i)) return false; }
   else if (camp === 'melt') { const to = exHeir(k); if (!to || !exCanMelt(k)) return false; c.tok = 2; deckEdit('off', k); (c.cut = c.cut || []).push(k); deckEdit('up', to, 0); }
   else exAddCard(k);
@@ -187,7 +195,7 @@ function exTick() { // from eventsTick(): what happened in this battle (for the 
   if (exLate() && !F.late) { F.late = true; banner(L('🔥 솥이 달아오른다! 이제 집도 솥도 버텨 주지 않는다', '🔥 The pots boil over! No more shelter, cauldrons crack fast'), '#ff9a4a', 3, 22); }
   if (exLive() && time >= EX.limit) { gameOver = evLeft(PLAYER) > evLeft(ENEMY) ? 'win' : 'lose'; overBy = 'limit'; banner(gameOver === 'win' ? L('해가 졌다: 내 솥이 더 성하다!', 'Sundown: my cauldrons held up better!') : L('해가 졌다: 적의 솥이 더 성하다', 'Sundown: theirs held up better'), '#ffd24a', 3, 26); return; }
   F.combo = Math.max(F.combo, combo.n);
-  if (ev && ev.state === 'done') { if (ev.kind === 'mutiny') F.mutiny = true; else F.swap = true; }
+  if (ev && ev.state === 'done') { if (ev.kind !== 'mutiny') F.swap = true; else if (ev.log.mine) F.mutiny = true; }
   if (exLive() && ev && exNode().ev === 'double' && ev.kind === 'mutiny' && (ev.state === 'done' || ev.state === 'skipped') && time > (ev.doneAt || time) + EX.twinGap)
     ev = { kind: 'swap', at: time + EVENT.warn, both: false, state: 'wait', mark: [-1, -1], vats: null, melts: 0, syms: [], doneAt: 0, log: null };
   if (time < F.t) return; F.t = time + 0.5;
@@ -316,7 +324,7 @@ function exAction(act, arg) {
   else if (act === 'exdanger') exPick.danger = +arg;
   else if (act === 'exbegin') { if (!e && exNew(exPick.hero, exPick.vet, exPick.danger)) { exShow(); return; } }
   else if (act === 'exroad') { if (exChoose(+arg)) { exSnd(exNode().camp === 'train' || exNode().camp === 'stew' ? 'camp' : 'road', exNode().camp); if (save.exp.stage === 'fight') exFight(); else exShow(); return; } }
-  else if (act === 'excamp') { const [k, i] = arg.split(':'); if (exCampPick(k, +i || 0)) { exSnd('camp', exNode().camp); exFight(); return; } }
+  else if (act === 'excamp') { const [k, i] = arg.split(':'); if (exCampPick(k, +i || 0)) { exSnd('camp', k === 'none' ? 'train' : exNode().camp); exFight(); return; } }
   else if (act === 'exfight') { if (exFight()) return; }
   else if (act === 'exnext') { exNext(); if (e.stage === 'end') exSnd('clear'); exShow(); return; }
   else if (act === 'exquit') { if (!exConfirm) exConfirm = true; else { exConfirm = false; exEnd(false); writeSave(); exShow(); return; } }
@@ -389,8 +397,11 @@ function exHtml(scr) {
   }
   if (scr === 'excamp') {
     const camp = exNode().camp, C = EX_CAMP[camp], c = e.cards;
+    const now = exOffer();
+    if (!now.length) return '<h2>' + C.icon + ' ' + C.name + '</h2><div class="sub">' + L('지금 덱으로는 여기서 할 일이 없습니다. 대신 키우는 영웅이 가볍게 몸을 풉니다 (성장 +1).', 'There is nothing to do here with your current deck. Your raised hero trains a little instead (growth +1).') + '</div>' +
+      '<button class="mb big go" data-act="excamp" data-arg="none">▶ ' + L('계속 가기', 'Go on') + '</button>' + exBar() + '<div style="margin-top:12px">' + menu + '</div>';
     return '<h2>' + C.icon + ' ' + C.name + '</h2><div class="sub">' + { spark: L('강화 하나를 고르면 바로 전투로 갑니다.', 'Pick one upgrade, then the battle starts.'), melt: L('뺄 카드를 고르세요. 카드가 적을수록 좋은 카드가 자주 나옵니다.', 'Pick a card to take out. With fewer cards, the good ones come up more often.'), card: L('덱에 넣을 카드 한 장을 고르세요.', 'Pick one card for your deck.') }[camp] + '</div>' +
-      '<div class="xoffer">' + e.offer.map(k => '<div class="xo">' + exCardFace(k, c) + (camp === 'spark' ? DCARDS[k].up.map((u, i) => '<button class="mb" data-act="excamp" data-arg="' + k + ':' + i + '">' + u.name + '<br><span class="note">' + epiText(u) + '</span></button>').join('') :
+      '<div class="xoffer">' + now.map(k => '<div class="xo">' + exCardFace(k, c) + (camp === 'spark' ? DCARDS[k].up.map((u, i) => '<button class="mb" data-act="excamp" data-arg="' + k + ':' + i + '">' + u.name + '<br><span class="note">' + epiText(u) + '</span></button>').join('') :
         '<button class="mb" data-act="excamp" data-arg="' + k + ':0">' + (camp === 'melt' ? L('녹이기 → ', 'Melt → ') + DCARDS[exHeir(k)].name + ' ' + L('강화', 'up') : L('가져가기', 'Take it')) + '</button>') + '</div>').join('') + '</div>' + exBar() + '<div style="margin-top:12px">' + menu + '</div>';
   }
   if (scr === 'exchest') {

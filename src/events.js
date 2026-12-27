@@ -39,6 +39,7 @@ const evLeft = s => barracks.reduce((n, b) => n + (b.alive && b.side === s ? Mat
 function eventsTick() {
   exTick(); // v0.34
   if (!ev || gameOver || ev.state === 'done' || ev.state === 'skipped') return;
+  if (![PLAYER, ENEMY].every(s => barracks.some(b => b.alive && b.side === s))) return; // v0.34.1: a side just lost its last cauldron; the end of this step decides the battle
   if (ev.state === 'wait') {
     if (time < ev.at - EVENT.warn) return;
     if (Math.min(evLeft(PLAYER), evLeft(ENEMY)) < EVENT.minLeft) { ev.state = 'skipped'; return; } // all but over: let it end
@@ -50,7 +51,7 @@ function eventsTick() {
     if (ev.both && !evMarked(ENEMY)) { const u = evLargest(ENEMY); ev.mark[ENEMY] = u ? u.id : -1; }
   } else if (!ev.vats || ev.vats.some((b, s) => !b.alive || b.side !== s)) ev.vats = evPickVats();
   if (time < ev.at) return;
-  if (ev.kind === 'mutiny') evMutiny(); else evSwap();
+  if (ev.kind === 'mutiny') { if (!evMutiny()) { ev.state = 'skipped'; ev.doneAt = time; return; } } else evSwap();
   ev.state = 'done'; ev.doneAt = time;
   flashT = 0.2; shake(0.4, 6);
 }
@@ -59,9 +60,10 @@ function eventsMelted(h) { if (evWarn()) { ev.melts++; ev.syms.push(h.sym); } }
 const evLoyal = () => Math.min(EVENT.loyalMax, ev.melts) / (EVENT.loyalMax + 1);
 
 // ---------------- 반란 ----------------
-function evMutiny() {
+function evMutiny() { // false: there was no slime to rebel, so nothing happened (v0.34.1)
   const out = [evMarked(PLAYER), ev.both ? evMarked(ENEMY) : null], loyal = evLoyal();
-  ev.log = { hp: out.map(u => u ? u.hp : 0), loyal };
+  if (!out.some(Boolean)) { banner(L('🚩 반란 불발: 등 돌릴 슬라임이 없다', '🚩 No mutiny: there was no slime to turn'), EV_COLOR.mutiny, 2.6, 26); return false; }
+  ev.log = { hp: out.map(u => u ? u.hp : 0), loyal, mine: !!out[PLAYER] };
   out.forEach((u, s) => {
     if (!u) return;
     const k = s === PLAYER ? loyal : 0, keep = u.hp * k, traits = traitsOf(u).slice(), floor = EVENT.rageMin + EVENT.rageMinTier * (runTier - 1);
@@ -78,7 +80,8 @@ function evMutiny() {
     effects.push({ burst: true, x: u.x, y: u.y, t: 1.1, max: 1.1, color: SIDE_COLOR[u.side], colors: [SIDE_COLOR[u.side], '#ffd24a', '#fff'], n: 26 });
     effects.push({ text: s === PLAYER ? L('배신!', 'Betrayed!') : L('우리 편으로!', 'Joins us!'), x: u.x, y: u.y, t: 1.8, max: 1.8, color: s === PLAYER ? '#ff9a8a' : '#9fd0ff' });
   });
-  banner(ev.both && out[ENEMY] ? L('🚩 양쪽에서 반란!', '🚩 Mutiny on both sides!') : L('🚩 반란! 배신자를 쓰러뜨려라', '🚩 Mutiny! Bring the rebel down'), EV_COLOR.mutiny, 2.6, 30);
+  banner(!out[PLAYER] ? L('🚩 적 슬라임이 우리 편으로 넘어왔다!', '🚩 An enemy slime joins us!') : ev.both && out[ENEMY] ? L('🚩 양쪽에서 반란!', '🚩 Mutiny on both sides!') : L('🚩 반란! 배신자를 쓰러뜨려라', '🚩 Mutiny! Bring the rebel down'), EV_COLOR.mutiny, 2.6, 30);
+  return true;
 }
 // nearest tile to (x, y) that is free
 function evFreeTile(x, y) {
