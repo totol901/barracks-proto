@@ -1,0 +1,763 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>뺨 때리기</title><link rel="icon" href="data:,"></head><body>
+<script>const TOY_ID = '2026-12-29/slap';
+// Shared by all toys, inlined by build.mjs. Global: Toy
+const Toy = (() => {
+  const Q = new URLSearchParams(location.search);
+  const preview = Q.has('preview');
+  // ---------- random (?seed=n makes a run repeatable) ----------
+  let s = Q.has('seed') ? +Q.get('seed') >>> 0 : (Math.random() * 2 ** 32) >>> 0;
+  const rnd = (a = 1, b) => {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    const r = ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    return b === undefined ? r * a : a + r * (b - a);
+  };
+  const pick = a => a[Math.floor(rnd(a.length))];
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const lerp = (a, b, t) => a + (b - a) * t;
+
+  // ---------- page ----------
+  const css = document.createElement('style');
+  css.textContent = `html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#222}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.tb{position:fixed;top:calc(8px + env(safe-area-inset-top));z-index:5;height:44px;min-width:44px;box-sizing:border-box;padding:0 12px;border:0;border-radius:22px;
+ background:rgba(20,20,30,.34);color:#fff;font:600 14px/44px system-ui,"Malgun Gothic","Apple SD Gothic Neo",sans-serif;text-align:center;text-decoration:none;cursor:pointer;touch-action:manipulation}
+.tb:active{transform:scale(.9)}.tb:focus-visible{outline:3px solid #fff}
+.tb svg{width:20px;height:20px;vertical-align:middle;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#hint{position:fixed;left:0;right:0;bottom:14%;text-align:center;pointer-events:none;z-index:4;transition:opacity .5s;color:#fff;
+ font:700 20px system-ui,"Malgun Gothic","Apple SD Gothic Neo",sans-serif}#hint span{background:rgba(20,20,30,.5);padding:8px 16px;border-radius:20px}`;
+  document.head.appendChild(css);
+  const canvas = document.createElement('canvas');
+  document.body.appendChild(canvas);
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const view = { w: 1, h: 1, dpr: 1 };
+  let app = null, quality = 1;
+  function fit() {
+    view.w = Math.max(1, innerWidth); view.h = Math.max(1, innerHeight);
+    view.dpr = Math.min(devicePixelRatio || 1, 2) * quality;
+    canvas.width = Math.round(view.w * view.dpr); canvas.height = Math.round(view.h * view.dpr);
+    if (app && app.resize) app.resize(view.w, view.h);
+  }
+
+  // ---------- sound: everything synthesised; never throws, never piles up ----------
+  let ac = null, master = null, noiseBuf = null, voices = 0;
+  let muted = preview;
+  try { if (localStorage.getItem('toy-mute') === '1') muted = true; } catch (e) { }
+  function wake() {
+    if (preview) return;
+    try {
+      if (!ac) {
+        ac = new (window.AudioContext || window.webkitAudioContext)();
+        const comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 6;
+        master = ac.createGain(); master.gain.value = muted ? 0 : .7;
+        master.connect(comp); comp.connect(ac.destination);
+        noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+        const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      if (ac.state !== 'running') ac.resume().catch(() => { });
+    } catch (e) { ac = null; }
+  }
+  const ready = () => ac && !muted && ac.state === 'running' && voices < 24;
+  const last = {};
+  // same-key sounds are limited so a pile landing is a rumble and not a buzz
+  const gate = (key, gap) => { const n = performance.now(); if (n - (last[key] || 0) < gap) return false; last[key] = n; return true; };
+  function out(vol, dur, attack = .002, pan = 0) {
+    const g = ac.createGain(), t = ac.currentTime;
+    g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(Math.max(.0002, vol), t + attack);
+    g.gain.exponentialRampToValueAtTime(.0001, t + attack + dur);
+    if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); g.connect(p); p.connect(master); }
+    else g.connect(master);
+    return g;
+  }
+  const play = (n, stop) => { voices++; n.onended = () => { voices--; }; n.start(); n.stop(ac.currentTime + stop); };
+  const snd = {
+    // pitched voice sliding from f0 to f1. type: sine triangle square sawtooth
+    tone(f0, f1, dur = .15, vol = .3, type = 'sine', o = {}) {
+      if (!ready()) return;
+      const t = ac.currentTime, n = ac.createOscillator(); n.type = type;
+      n.frequency.setValueAtTime(clamp(f0, 20, 12000), t); n.frequency.exponentialRampToValueAtTime(clamp(f1, 20, 12000), t + dur);
+      if (o.vib) { const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = o.vib; lg.gain.value = o.vibAmt || f0 * .08; l.connect(lg); lg.connect(n.frequency); l.start(); l.stop(t + dur + .05); }
+      n.connect(out(vol, dur, o.attack, o.pan)); play(n, dur + .05);
+    },
+    // filtered noise sliding from f0 to f1. type: lowpass bandpass highpass
+    noise(f0, f1, dur = .12, vol = .3, type = 'lowpass', q = 1, o = {}) {
+      if (!ready()) return;
+      const t = ac.currentTime, n = ac.createBufferSource(), f = ac.createBiquadFilter(); n.buffer = noiseBuf; n.loop = true;
+      f.type = type; f.Q.value = q; f.frequency.setValueAtTime(clamp(f0, 20, 14000), t); f.frequency.exponentialRampToValueAtTime(clamp(f1, 20, 14000), t + dur);
+      n.connect(f); f.connect(out(vol, dur, o.attack, o.pan)); play(n, dur + .05);
+    },
+    // hit: speed 0..1, weight 0..1 (heavier = lower and longer)
+    thud(speed, weight = .3, key = 'thud', pan = 0) {
+      speed = clamp(speed, 0, 1); weight = clamp(weight, 0, 1);
+      if (speed < .04 || !ready() || !gate(key, 35)) return;
+      const f = lerp(260, 55, Math.sqrt(weight)) * rnd(.92, 1.08), v = .12 + .6 * speed;
+      snd.tone(f * (1 + speed), f * .55, .08 + .25 * weight, v, 'sine', { pan });
+      snd.noise(600 + 3500 * speed * (1 - weight * .6), 120, .04 + .1 * weight, v * .5, 'lowpass', 1, { pan });
+    },
+    boing(speed = .5, f = 180) { if (gate('boing', 40)) snd.tone(f * (1 + speed), f * 2.4 * (1 + speed), .22, .12 + .25 * speed, 'triangle', { vib: 22 }); },
+    pop(f = 500) { snd.tone(f, f * 2.6, .06, .3, 'sine'); },
+    whoosh(power = .5) { snd.noise(300 + 500 * power, 900 + 2600 * power, .12 + .2 * power, .1 + .25 * power, 'bandpass', 1.2, { attack: .02 }); },
+    crack(v = .5) { if (gate('crack', 30)) { snd.noise(5000, 900, .06, .5 * v, 'highpass'); snd.tone(900, 120, .05, .3 * v, 'square'); } },
+    ready, gate,
+    // for continuous sounds: snd.ctx()/snd.bus(), null until the first touch
+    ctx: () => ac, bus: () => master
+  };
+
+  // ---------- particles (fixed pool), in the coordinates of whoever calls drawParts ----------
+  const MAXP = 500, parts = []; let pi = 0;
+  // o: x y vx vy life size color g(gravity) drag shape('dot'|'sq'|'line'|'ring') grow
+  function part(o) {
+    const p = parts.length < MAXP ? (parts[parts.length] = {}) : parts[pi = (pi + 1) % MAXP];
+    p.x = o.x; p.y = o.y; p.vx = o.vx || 0; p.vy = o.vy || 0; p.life = p.max = o.life || .5; p.size = o.size || 4; p.color = o.color || '#fff';
+    p.g = o.g || 0; p.drag = o.drag || 0; p.shape = o.shape || 'dot'; p.grow = o.grow || 0; p.r = rnd(6.28); p.vr = rnd(-8, 8);
+  }
+  // n particles in a circle, or in a cone if o.dir (radians) and o.spread are given
+  function burst(x, y, n, speed, o = {}) {
+    for (let i = 0; i < n; i++) {
+      const a = o.dir === undefined ? rnd(6.2832) : o.dir + rnd(-1, 1) * (o.spread || .6), v = speed * rnd(.3, 1);
+      part({ ...o, x, y, vx: Math.cos(a) * v + (o.vx || 0), vy: Math.sin(a) * v + (o.vy || 0), life: (o.life || .5) * rnd(.6, 1.2), size: (o.size || 4) * rnd(.6, 1.3), color: Array.isArray(o.color) ? pick(o.color) : o.color });
+    }
+  }
+  function stepParts(dt) {
+    for (const p of parts) if (p.life > 0) {
+      p.life -= dt; const d = Math.exp(-p.drag * dt); p.vx *= d; p.vy = p.vy * d + p.g * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.size = Math.max(0, p.size + p.grow * dt); p.r += p.vr * dt;
+    }
+  }
+  function drawParts(c = ctx) {
+    for (const p of parts) if (p.life > 0) {
+      const k = p.life / p.max; c.globalAlpha = Math.min(1, k * 2); c.fillStyle = c.strokeStyle = p.color;
+      if (p.shape === 'dot') { c.beginPath(); c.arc(p.x, p.y, p.size * (.4 + .6 * k), 0, 6.2832); c.fill(); }
+      else if (p.shape === 'ring') { c.lineWidth = p.size * .15 * k + .0001; c.beginPath(); c.arc(p.x, p.y, p.size, 0, 6.2832); c.stroke(); }
+      else if (p.shape === 'line') { c.lineWidth = p.size * .4; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x - p.vx * .035, p.y - p.vy * .035); c.stroke(); }
+      else { c.save(); c.translate(p.x, p.y); c.rotate(p.r); c.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * .7); c.restore(); }
+    }
+    c.globalAlpha = 1;
+  }
+
+  // ---------- shake: call shake(0..1); add Toy.shk.x/y (css px) to the camera ----------
+  const shk = { x: 0, y: 0, p: 0 };
+  const shake = p => { shk.p = Math.min(1, Math.max(shk.p, p)); };
+
+  // ---------- pointers: css px. app.down(p) app.move(p) app.up(p); p = {id,x,y,sx,sy,t0,px,py,touch} ----------
+  const ptrs = new Map();
+  const upd = (p, e) => { p.px = p.x; p.py = p.y; p.x = e.clientX; p.y = e.clientY; };
+  function end(e, cancel) { const p = ptrs.get(e.pointerId); if (!p) return; if (!cancel) upd(p, e); ptrs.delete(e.pointerId); app.up && app.up(p, !!cancel); }
+  if (!preview) {
+    canvas.addEventListener('pointerdown', e => {
+      if (e.button) return; e.preventDefault(); wake();
+      try { canvas.setPointerCapture(e.pointerId); } catch (x) { }
+      const p = { id: e.pointerId, x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, sx: e.clientX, sy: e.clientY, t0: performance.now(), touch: e.pointerType !== 'mouse' };
+      ptrs.set(p.id, p); app.down && app.down(p);
+    });
+    canvas.addEventListener('pointermove', e => {
+      const p = ptrs.get(e.pointerId); if (!p) { app.hover && app.hover(e.clientX, e.clientY); return; }
+      const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+      for (const v of evs.length ? evs : [e]) { upd(p, v); app.move && app.move(p); }
+    });
+    canvas.addEventListener('pointerup', e => { wake(); end(e, false); });
+    canvas.addEventListener('pointercancel', e => end(e, true));
+    canvas.addEventListener('lostpointercapture', e => end(e, true));
+    addEventListener('contextmenu', e => e.preventDefault());
+    for (const ev of ['touchstart', 'touchmove', 'gesturestart']) document.addEventListener(ev, e => { if (e.target === canvas) e.preventDefault(); }, { passive: false });
+  }
+  // ---------- keys: Toy.keys has e.code; app.key(code) once per press ----------
+  const keys = new Set();
+  if (!preview) {
+    addEventListener('keydown', e => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (/^(Arrow|Space)/.test(e.code)) { e.preventDefault(); if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); }
+      if (e.repeat) return; wake(); keys.add(e.code);
+      if (e.code === 'KeyR') return reset();
+      app.key && app.key(e.code);
+    });
+    addEventListener('keyup', e => { keys.delete(e.code); app.keyup && app.keyup(e.code); });
+  }
+  function release() { keys.clear(); for (const p of [...ptrs.values()]) { ptrs.delete(p.id); app.up && app.up(p, true); } }
+  addEventListener('blur', release);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { release(); if (ac) ac.suspend().catch(() => { }); } else { lastT = 0; if (ac) ac.resume().catch(() => { }); } });
+
+  // ---------- play time: counted only while visible and touched in the last 10 s. localStorage 'toy-time:<day>/<name>' = {ms, opens} ----------
+  if (!preview && typeof TOY_ID !== 'undefined') {
+    const K = 'toy-time:' + TOY_ID; let touched = -1e9, tick = performance.now(), ms = 0;
+    const save = open => {
+      if (!ms && !open) return;
+      try { const o = JSON.parse(localStorage.getItem(K) || '{}'); localStorage.setItem(K, JSON.stringify({ ms: (o.ms || 0) + Math.round(ms), opens: (o.opens || 0) + (open ? 1 : 0) })); } catch (e) { } ms = 0;
+    };
+    const count = () => { const n = performance.now(); if (ptrs.size || keys.size) touched = n; if (!document.hidden && n - touched < 10000) ms += Math.min(n - tick, 1500); tick = n; };
+    addEventListener('pointerdown', () => { count(); touched = performance.now(); }, true);
+    addEventListener('keydown', () => { count(); touched = performance.now(); }, true);
+    setInterval(() => { count(); save(); }, 1000);
+    addEventListener('pagehide', () => { count(); save(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) save(); tick = performance.now(); });
+    addEventListener('pageshow', e => { if (e.persisted) save(true); });
+    save(true);
+  }
+
+  // ---------- buttons, hint ----------
+  const X = d => `<svg viewBox="0 0 24 24">${d}</svg>`;
+  const ON = X('<path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/>'), OFF = X('<path d="M4 9v6h4l5 4V5L8 9zM17 9.5l5 5M22 9.5l-5 5"/>');
+  function reset() { parts.forEach(p => p.life = 0); shk.p = 0; snd.pop(300); app.reset(); }
+  function ui() {
+    const el = (tag, right, html, label) => { const b = document.createElement(tag); b.className = 'tb'; b.style[right === null ? 'left' : 'right'] = (right === null ? 8 : right) + 'px'; b.innerHTML = html; b.setAttribute('aria-label', label); b.title = label; document.body.appendChild(b); return b; };
+    const back = el('a', null, '목록', '목록으로'); back.href = '../index.html';
+    const m = el('button', 8, muted ? OFF : ON, '소리');
+    m.onclick = () => { muted = !muted; wake(); if (master) master.gain.value = muted ? 0 : .7; m.innerHTML = muted ? OFF : ON; try { localStorage.setItem('toy-mute', muted ? '1' : '0'); } catch (e) { } if (!muted) snd.pop(); m.blur(); };
+    const r = el('button', 60, X('<path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/>'), '처음부터');
+    r.onclick = () => { wake(); reset(); r.blur(); };
+  }
+  let hintEl = null;
+  function hint(text) { if (preview) return; hintEl = document.createElement('div'); hintEl.id = 'hint'; hintEl.innerHTML = '<span></span>'; hintEl.firstChild.textContent = text; document.body.appendChild(hintEl); setTimeout(hideHint, 5000); }
+  function hideHint() { if (hintEl) { const h = hintEl; hintEl = null; h.style.opacity = 0; setTimeout(() => h.remove(), 600); } }
+
+  // ---------- loop. step(dt) gets the real frame time (at most 1/40 s, long frames are split in two) ----------
+  let lastT = 0, raf = 0, skip = 0, visible = true;
+  const stats = { frames: 0, slow: 0, worst: 0, work: 0, workMax: 0, errors: [], ring: new Float32Array(600), workRing: new Float32Array(600) };
+  addEventListener('error', e => stats.errors.push(String(e.message)));
+  addEventListener('unhandledrejection', e => stats.errors.push(String(e.reason)));
+  let heavy = 0;
+  function frame(t) {
+    raf = requestAnimationFrame(frame);
+    if (!visible) { lastT = 0; return; }
+    if (preview && (skip ^= 1)) return;
+    let dt = lastT ? (t - lastT) / 1000 : 1 / 60; const raw = dt; lastT = t;
+    if (dt <= 0) return;
+    dt = Math.min(dt, .05); const n = dt > 1 / 40 ? 2 : 1, a = performance.now();
+    try {
+      for (let i = 0; i < n; i++) { app.step(dt / n); stepParts(dt / n); }
+      shk.p = Math.max(0, shk.p - dt * 3.2); const k = shk.p * shk.p * 14; shk.x = (Math.random() * 2 - 1) * k; shk.y = (Math.random() * 2 - 1) * k;
+      ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); app.draw(ctx, view.w, view.h);
+    } catch (e) { stats.errors.push(String(e && e.stack || e)); console.error(e); if (stats.errors.length > 300) stats.errors.length = 300; }
+    const w = performance.now() - a, i = stats.frames++ % 600; stats.ring[i] = raw * 1000; stats.workRing[i] = w; if (w > stats.workMax) stats.workMax = w; if (raw > .025) stats.slow++; if (raw * 1000 > stats.worst) stats.worst = raw * 1000;
+    // slow device: lower the resolution instead of the frame rate
+    heavy = raw > .021 && raw < .2 ? heavy + 1 : Math.max(0, heavy - .5);
+    if (heavy > 45 && quality > .5) { quality -= .25; heavy = 0; fit(); }
+  }
+  function report() {
+    const n = Math.min(600, stats.frames), r = [...stats.ring.slice(0, n)].sort((a, b) => a - b), w = [...stats.workRing.slice(0, n)].sort((a, b) => a - b), q = (x, k) => +(x[Math.floor(k * (n - 1))] || 0).toFixed(2);
+    return { frames: stats.frames, fps: +(1000 / (r.reduce((a, b) => a + b, 0) / n)).toFixed(1), frameP50: q(r, .5), frameP99: q(r, .99), frameMax: q(r, 1), workP50: q(w, .5), workP99: q(w, .99), workMax: q(w, 1), slowTotal: stats.slow, quality, voices, errors: stats.errors.slice(0, 5), errorCount: stats.errors.length };
+  }
+  // a = { reset, step(dt), draw(ctx,w,h), resize?(w,h), down?, move?, up?(p, cancelled), hover?, key?, keyup?, hint }
+  function start(a) {
+    app = a; fit(); addEventListener('resize', fit);
+    if (preview) { try { new IntersectionObserver(es => { visible = es[es.length - 1].isIntersecting; }).observe(canvas); } catch (e) { } } else ui();
+    a.reset(); if (a.hint) hint(a.hint);
+    raf = requestAnimationFrame(frame);
+  }
+  return { start, ctx, canvas, view, preview, rnd, pick, clamp, lerp, snd, part, burst, drawParts, parts, shake, shk, ptrs, keys, hint, hideHint, reset, report, stats };
+})();
+</script>
+<script>(() => {
+// 뺨 때리기: a jelly face you slap, and it slaps back. All lengths are in face units (1 = about one face radius).
+const { rnd, pick, clamp, lerp, snd, burst, part, shake, view } = Toy;
+const TAU = Math.PI * 2, NR = 8, NS = 44, N = (NR + 1) * NS;
+const hsl = (h, s, l, a = 1) => `hsla(${((h % 360) + 360) % 360},${s}%,${l}%,${a})`;
+const sgn = v => v < 0 ? -1 : 1, hyp = Math.hypot, chance = p => rnd() < p;
+let S = 100, cx = 0, cy = 0, halfW = 2, halfH = 2, time = 0;
+let face, olds, hands, opp, prints, sway, kick, pops, level, crowd, scene, lastTouch, demo, botT, combo;
+
+// ---------- generated voice: a buzzing throat through two moving formants ----------
+const V = { a: [800, 1200], o: [450, 800], u: [320, 640], e: [480, 1900], i: [290, 2300], m: [240, 900] };
+function voice(f, seq, dur, vol, bend = 0) {
+  if (!snd.ready()) return;
+  const ac = snd.ctx(), t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(), F = f.voice;
+  o.type = f.vtype; const p = F * rnd(.93, 1.1); o.frequency.setValueAtTime(p, t); o.frequency.linearRampToValueAtTime(Math.max(40, p * (1 + bend)), t + dur);
+  const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = 7 + f.wob * 8; lg.gain.value = p * .05 * (1 + f.wob); l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + dur);
+  g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + .015); g.gain.setValueAtTime(vol, t + dur * .6); g.gain.linearRampToValueAtTime(.0001, t + dur);
+  for (let k = 0; k < 2; k++) { const b = ac.createBiquadFilter(); b.type = 'bandpass'; b.Q.value = 5; for (let i = 0; i < seq.length; i++) { const v = V[seq[i]][k] * f.throat; i ? b.frequency.linearRampToValueAtTime(v, t + dur * i / (seq.length - 1)) : b.frequency.setValueAtTime(v, t); } o.connect(b); b.connect(g); }
+  g.connect(snd.bus()); o.start(t); o.stop(t + dur + .02); o.onended = () => g.disconnect();
+}
+const later = []; const after = (t, f) => later.push({ t, f });
+function laugh(f, n = 5, vol = .5) { for (let i = 0; i < n; i++) after(i * .12, () => { if (f === face) { voice(f, 'ea', .1, vol, -.15); f.headV.y -= .9; f.openV += 5; } }); }
+function smack(p, x) {
+  const pan = clamp(x / 2, -1, 1);
+  snd.noise(7000, 1100, .035 + .05 * p, .25 + .65 * p, 'highpass', .7, { pan }); snd.noise(2400 + 1800 * p, 380, .07 + .1 * p, .3 + .6 * p, 'bandpass', .8, { pan });
+  snd.tone(250 - 110 * p, 60, .08 + .13 * p, .2 + .5 * p, 'sine', { pan });
+  if (p > .3) snd.tone(120 + 40 * p, 65, .3 + .4 * p, .16 * p, 'sawtooth', { vib: 17, vibAmt: 34, attack: .04 });
+}
+
+// ---------- a dangling thing on a spring: nose tip, ear, moustache end, earring, tongue ----------
+const mk = (fr, z) => ({ x: 0, y: 0, vx: 0, vy: 0, k: (TAU * fr) ** 2, c: 2 * z * TAU * fr, init: false });
+function dangle(d, x, y, h, touch = .26) {
+  if (!d.init) { d.x = x; d.y = y; d.init = true; }
+  d.vx += ((x - d.x) * d.k - d.vx * d.c) * h; d.vy += ((y - d.y) * d.k - d.vy * d.c) * h;
+  if (touch) for (const q of hitters) { const dx = d.x - q.cx, dy = d.y - q.cy, r = q.r + touch * .4, dd = dx * dx + dy * dy; if (dd < r * r) { const w = Math.min(1, (1 - dd / (r * r)) * 50 * h); d.vx += (q.cvx - d.vx) * w; d.vy += (q.cvy - d.vy) * w; } }
+  d.x += d.vx * h; d.y += d.vy * h;
+  const ex = d.x - x, ey = d.y - y, e = hyp(ex, ey); if (e > .8) { d.x = x + ex / e * .8; d.y = y + ey / e * .8; }
+}
+let hitters = [];
+
+// ---------- a new face ----------
+let lastHue = 0;
+function makeFace(first) {
+  const hue = lastHue = (lastHue + rnd(70, 290)) % 360, f = { hue, sat: rnd(48, 78), lig: rnd(60, 71) };
+  const body = pick(['egg', 'pear', 'box', 'bean', 'long', 'wide', 'pear']);
+  f.W = { egg: .92, pear: .95, box: 1, bean: .8, long: .76, wide: 1.14 }[body] * rnd(.94, 1.06);
+  f.top = { egg: .85, pear: .62, box: .98, bean: .8, long: .95, wide: .8 }[body] * rnd(.93, 1.05); f.jaw = { egg: .75, pear: 1.16, box: 1.02, bean: .95, long: .85, wide: .92 }[body] * rnd(.93, 1.05);
+  f.hT = { egg: 1.05, pear: 1, box: .95, bean: 1.08, long: 1.2, wide: .84 }[body]; f.hC = { egg: 1.1, pear: .98, box: 1, bean: 1.1, long: 1.25, wide: .88 }[body];
+  f.pow = { box: 3.2, pear: 2.3 }[body] || rnd(1.95, 2.5);
+  const n = () => new Float32Array(N); Object.assign(f, { lx: n(), ly: n(), lz: n(), x: n(), y: n(), vx: n(), vy: n(), k: n(), c: n(), tx: n(), ty: n(), tvx: n(), tvy: n(), z: n(), area: n(), bulge: n(), px: n(), py: n() });
+  f.RT = new Float32Array(NS); for (let j = 0; j < NS; j++) f.RT[j] = radius(f, j / NS * TAU);
+  f.soft = rnd(.8, 1.25);
+  for (let i = 0; i <= NR; i++) for (let j = 0; j < NS; j++) {
+    const q = i * NS + j, a = j / NS * TAU, r = i / NR; f.lx[q] = Math.cos(a) * f.RT[j] * r; f.ly[q] = Math.sin(a) * f.RT[j] * r; f.lz[q] = Math.sqrt(Math.max(0, 1 - r * r));
+    const ch = Math.exp(-((Math.abs(f.lx[q]) - f.W * .62) ** 2 / .14 + (f.ly[q] - .36) ** 2 / .2)), chin = Math.exp(-((f.ly[q] - f.hC) ** 2 / .1));
+    const fr = (f.ly[q] < -.35 ? 6.4 : 5.2) * (1 - .47 * ch - .25 * chin) / f.soft; f.k[q] = (TAU * fr) ** 2; f.c[q] = 2 * lerp(.17, .085, Math.max(ch, chin)) * TAU * fr;
+  }
+  f.head = { x: 0, y: first ? 1.6 : 2.9, a: rnd(-.5, .5), yaw: 0, pitch: 0 }; f.headV = { x: 0, y: -7, a: 0, yaw: 0, pitch: 0 }; f.off = false; f.t = 0;
+  place(f, 0); f.x.set(f.tx); f.y.set(f.ty); f.vy.fill(-7);
+  for (let q = 0; q < NR * NS; q++) f.area[q] = Math.max(1e-4, quad(f, q));
+  // features
+  f.ey = -rnd(.1, .3) * f.hT; f.ex = f.W * rnd(.32, .44); const er = rnd(.17, .29); f.er = [er * rnd(.8, 1.2), er * rnd(.8, 1.2)]; f.er = f.er.map(r => Math.min(r, f.ex * .86));
+  f.iris = hsl(rnd(360), 70, 38); f.pr = rnd(.28, .5); f.lash = chance(.3);
+  f.pup = [0, 1].map(() => ({ x: 0, y: 0, vx: 0, vy: 0, px: 0, py: 0, pvx: 0, pvy: 0 })); f.eyeS = [1, 1]; f.eyeV = [0, 0]; f.lids = [0, 0]; f.blink = rnd(1, 3); f.bl = 0;
+  f.browT = rnd(.035, .12); f.browC = pick([hsl(hue + 180, 40, 22), '#2a2030', '#f4efe2', hsl(rnd(360), 70, 40)]); f.browL = rnd(.17, .28); f.uni = chance(.15);
+  f.ny = f.ey + rnd(.2, .34); f.nl = pick([.04, .06, .1, .2, .34, .5]); f.nw = f.nl > .25 ? rnd(.09, .15) : rnd(.13, .23); f.nose = mk(f.nl > .25 ? 2.7 : 4.2, .1); f.nhue = hue + pick([0, -25, 20, 0]);
+  f.my = lerp(f.ny, f.hC, rnd(.52, .62)) + .02; f.mw = f.W * rnd(.3, .52); f.teeth = pick(['full', 'full', 'buck', 'gap', 'gold', 'tiny']);
+  f.ear = [mk(3.4, .12), mk(3.4, .12)]; f.earR = pick([.16, .22, .3, .42]); f.earY = f.ey + .12; f.ring = chance(.45) ? [mk(1.9, .09), mk(1.9, .09)] : null; f.ringC = pick(['#ffd84a', '#ff5f8a', '#6ef0ff', '#eee']); f.ringS = rnd(.05, .12);
+  f.mus = pick(['none', 'none', 'handle', 'walrus', 'pencil', 'handle']); f.mt = [mk(3.1, .11), mk(3.1, .11)]; f.musC = f.browC; f.goat = chance(.22) ? mk(2.6, .1) : null; f.goatL = rnd(.25, .6);
+  f.tong = mk(2.6, .11); f.tongC = pick(['#ff7b93', '#f0688c', '#8c7bff', '#ff8a70']);
+  f.marks = []; if (chance(.45)) for (let i = 0; i < 9; i++) f.marks.push([rnd(.25, .72) * (i % 2 ? 1 : -1) * f.W, rnd(.05, .4), rnd(.018, .04)]); if (chance(.3)) f.wart = [rnd(-.6, .6) * f.W, rnd(.2, .7) * f.hC];
+  f.lip = chance(.35) ? hsl(rnd(330, 380), 75, 52) : hsl(hue - 12, f.sat, f.lig - 26); f.lipW = chance(.35) ? .1 : .055; f.blush = rnd(.12, .3);
+  f.voice = pick([72, 95, 130, 190, 270, 340]) * rnd(.9, 1.1); f.vtype = pick(['sawtooth', 'sawtooth', 'square']); f.throat = clamp(f.voice / 170, .85, 1.35); f.wob = rnd();
+  f.wear = []; const add = (type, style, col) => f.wear.push({ type, style, col, col2: hsl(rnd(360), 75, 62), on: true, x: 0, y: 0, a: 0, vx: 0, vy: 0, va: 0, ox: 0, oy: 0, oa: 0, slot: type, t: 0, sh: 0, shv: 0, init: false, seed: rnd(100), sq: 0, sqv: 0 });
+  if (chance(.88)) add('wig', pick(WIGS), pick([hsl(hue + 180, 70, 45), hsl(rnd(360), 72, 50), '#2d2433', '#f2e6b8', '#e8542e']));
+  if (chance(.62)) add('glasses', pick(GLASSES), pick(['#22202c', '#e23b4e', '#f4c430', '#f5f5f5', hsl(rnd(360), 80, 45)]));
+  add('teeth', f.teeth, '#fff');
+  f.bald = pick(['shine', 'hair', 'plaster', 'swirl', 'egg']);
+  f.suit = hsl(rnd(360), 55, 38); f.suit2 = hsl(rnd(360), 75, 60); f.neckw = pick(['bow', 'tie', 'ruff', 'medal', 'pearls']); f.shoulder = rnd(.95, 1.5);
+  f.hp = lerp(5.5, 9.5, Math.min(1, level / 8)) * rnd(.85, 1.15); f.dmg = 0; f.mood = 'smug'; f.moodT = 1.4; f.P = { brow: 0, bang: 0, lid: .25, curve: .6, open: 0, wide: 1, tong: 0 }; f.openV = 0; f.dizzy = 0; f.proud = pick(['chin', 'cheek', 'laugh', 'kiss']);
+  // smooth skin colours, dark to light
+  f.pal = []; for (let i = 0; i < 64; i++) { const t = i / 63; f.pal.push(hsl(hue - 26 * (1 - t) * (1 - t) + 8 * t, f.sat - 8 * t, lerp(f.lig - 36, Math.min(95, f.lig + 19), Math.pow(t, .85)))); }
+  f.line = hsl(hue - 24, f.sat, 24); f.skin = hsl(hue, f.sat, f.lig); f.dark = hsl(hue - 14, f.sat, f.lig - 14);
+  return f;
+}
+function radius(f, a) {
+  const c = Math.cos(a), s = Math.sin(a), u = Math.abs(s), xr = f.W * (s > 0 ? lerp(1, f.jaw, u * u) : lerp(1, f.top, u * u)), yr = s > 0 ? f.hC : f.hT;
+  return Math.pow(Math.pow(Math.abs(c) / xr, f.pow) + Math.pow(u / yr, f.pow), -1 / f.pow);
+}
+// where the skull wants every skin point
+function place(f, h) {
+  const { x, y, a, yaw, pitch } = f.head, c = Math.cos(a), s = Math.sin(a), sy = Math.sin(clamp(yaw, -1.3, 1.3)) * .5, sp = Math.sin(clamp(pitch, -1.2, 1.2)) * .42;
+  for (let q = 0; q < N; q++) {
+    const u = f.lx[q] * (1 - Math.abs(sy) * .16) + f.lz[q] * sy, v = f.ly[q] + f.lz[q] * sp, X = x + u * c - v * s + f.px[q], Y = y + u * s + v * c + f.py[q];
+    if (h) { f.tvx[q] = clamp((X - f.tx[q]) / h, -25, 25); f.tvy[q] = clamp((Y - f.ty[q]) / h, -25, 25); } f.tx[q] = X; f.ty[q] = Y;
+  }
+}
+const nxt = q => q % NS === NS - 1 ? q - NS + 1 : q + 1, prv = q => q % NS === 0 ? q + NS - 1 : q - 1;
+function quad(f, q) { const a = q, b = nxt(q), c = b + NS, d = q + NS; return .5 * ((f.x[c] - f.x[a]) * (f.y[d] - f.y[b]) - (f.x[d] - f.x[b]) * (f.y[c] - f.y[a])); }
+// skin position for a point given in rest coordinates
+const out = [0, 0];
+function at(f, lx, ly) {
+  let a = Math.atan2(ly, lx) / TAU * NS; if (a < 0) a += NS; let j = Math.floor(a) % NS; const u = a - Math.floor(a), j2 = (j + 1) % NS, R = lerp(f.RT[j], f.RT[j2], u), r = Math.min(1.2, hyp(lx, ly) / R) * NR, i = Math.min(NR - 1, Math.floor(r)), v = r - i, p = i * NS;
+  const A = p + j, B = p + j2, X = f.x, Y = f.y; out[0] = lerp(lerp(X[A], X[B], u), lerp(X[A + NS], X[B + NS], u), v); out[1] = lerp(lerp(Y[A], Y[B], u), lerp(Y[A + NS], Y[B + NS], u), v); return out;
+}
+// position and stretched axes there, so whatever is drawn deforms with the skin
+function frame(f, lx, ly, e = .13) {
+  let p = at(f, lx + e, ly), ax = p[0], ay = p[1]; p = at(f, lx - e, ly); ax = (ax - p[0]) / (2 * e); ay = (ay - p[1]) / (2 * e);
+  p = at(f, lx, ly + e); let bx = p[0], by = p[1]; p = at(f, lx, ly - e); bx = (bx - p[0]) / (2 * e); by = (by - p[1]) / (2 * e); p = at(f, lx, ly);
+  const la = hyp(ax, ay) || 1, lb = hyp(bx, by) || 1, ka = clamp(la, .55, 1.6) / la, kb = clamp(lb, .5, 1.6) / lb; ax *= ka; ay *= ka; bx *= kb; by *= kb;
+  if (ax * by - ay * bx < .15) { const c = Math.cos(f.head.a), s = Math.sin(f.head.a); ax = c; ay = s; bx = -s * .7; by = c * .7; }
+  return { x: p[0], y: p[1], ax, ay, bx, by };
+}
+const loc = (f, x, y) => { const dx = x - f.head.x, dy = y - f.head.y, c = Math.cos(f.head.a), s = Math.sin(f.head.a); return [dx * c + dy * s, -dx * s + dy * c]; };
+const Rat = (f, a) => { let k = a / TAU * NS; if (k < 0) k += NS; return f.RT[Math.floor(k) % NS]; };
+
+// ---------- physics of one face ----------
+const MOOD = {
+  smug: { brow: .05, bang: -.1, lid: .38, curve: .75, open: .02, wide: 1, tong: 0 }, ow: { brow: .18, bang: -.55, lid: -.1, curve: -.5, open: .75, wide: .7, tong: .25 },
+  wince: { brow: -.1, bang: .5, lid: .93, curve: -.3, open: .35, wide: 1.25, tong: 0 }, rage: { brow: -.11, bang: .75, lid: .12, curve: -.8, open: .3, wide: 1.15, tong: 0 },
+  enjoy: { brow: .13, bang: -.3, lid: .72, curve: 1, open: .25, wide: 1.2, tong: .2 }, dizzy: { brow: .1, bang: -.45, lid: .1, curve: -.2, open: .5, wide: .9, tong: 1 },
+  laugh: { brow: .15, bang: -.2, lid: .6, curve: 1.2, open: .65, wide: 1.25, tong: .1 }, plot: { brow: -.07, bang: .55, lid: .3, curve: .95, open: .15, wide: 1.2, tong: 0 }, taunt: { brow: .14, bang: -.1, lid: .3, curve: .8, open: .4, wide: 1, tong: 1.2 }, stretch: { brow: .16, bang: -.6, lid: -.12, curve: -.3, open: .28, wide: 1.1, tong: 0 }
+};
+const setMood = (f, m, t) => { f.mood = m; f.moodT = t; };
+function stepFace(f, dt, steps) {
+  const h = dt / steps, H = f.head, D = f.headV; f.t += dt;
+  const loose = clamp(f.dmg / f.hp, 0, 1), idle = Math.sin(f.t * 2.1) * .03;
+  // pose
+  let ty = 0, ta = Math.sin(f.t * 1.3) * .05, tyaw = Math.sin(f.t * .8) * .2, tp = 0, tx = Math.sin(f.t * 1.1) * .05;
+  if (f.mood === 'smug') { if (f.proud === 'chin') tp = -.55; if (f.proud === 'cheek') { tyaw = Math.sin(f.t * 1.7) > 0 ? .8 : -.8; ta = tyaw * .15; } if (f.proud === 'kiss') tp = .2; }
+  if (f.mood === 'taunt') { ta = Math.sin(f.t * 13) * .16; tx = Math.sin(f.t * 6.5) * .2; }
+  if (f === face && opp.st === 'wind') { tyaw = -opp.side * .6; tx = -opp.side * .12; ta = -opp.side * .1; } if (f === face && opp.st === 'swing') { tyaw = -opp.side * .3; tx = opp.side * -.2; ty = -.05; }
+  if (f.dizzy > 0) { ta = Math.sin(f.t * 5) * .32; tx = Math.cos(f.t * 5) * .22; tp = Math.sin(f.t * 5) * .4; }
+  const calm = f.t - (f.dentT || 0), pop = calm > 1.7 && f.dentT; if (pop) { f.dentT = 0; f.popT = .3; snd.pop(330); snd.boing(.25, 200); D.y -= 2; } f.popT = (f.popT || 0) - dt; const keep = Math.exp(-h * (f.popT > 0 ? 16 : .22));
+  const kn = 190 * (1 - .5 * loose), dn = 5.2 - 1.6 * loose;
+  for (let s = 0; s < steps; s++) {
+    const u = (s + 1) / steps; for (const q of hitters) { q.cx = lerp(q.ox, q.x, u); q.cy = lerp(q.oy, q.y, u); }
+    if (f.off && f.gas) { const a = f.offT * 13 + Math.sin(f.offT * 31) * 1.5, w = 34 * f.sc; D.x += (Math.cos(a) * w - D.x * 1.5) * h; D.y += (Math.sin(a) * w - 4 - D.y * 1.5) * h; D.a += Math.sin(a) * 60 * h; f.sc = Math.max(.12, f.sc - h * .75); }
+    else if (f.off) { D.y += 9 * h; }
+    else {
+      D.x += ((tx - H.x) * kn - D.x * dn) * h; D.y += ((ty + idle - H.y) * kn * 1.25 - D.y * dn * 1.2) * h; D.a += ((ta - H.a) * 130 * (1 - .45 * loose) - D.a * 4) * h;
+      D.yaw += ((tyaw - H.yaw) * 95 - D.yaw * 5.5) * h; D.pitch += ((tp - H.pitch) * 120 - D.pitch * 6) * h;
+    }
+    H.x += D.x * h; H.y += D.y * h; H.a += D.a * h; H.yaw += D.yaw * h; H.pitch += D.pitch * h;
+    if (Math.abs(H.yaw) > 1.5 && !f.off) { H.yaw = 1.5 * sgn(H.yaw); D.yaw *= -.4; }
+    place(f, h);
+    const { x, y, vx, vy, tx: X, ty: Y, tvx, tvy, k, c } = f; let Fx = 0, Fy = 0; const KL = 950;
+    for (let q = NS; q < N; q++) {
+      const dx = x[q] - X[q], dy = y[q] - Y[q], a = prv(q), b = nxt(q), i = q - NS, o = q < N - NS ? q + NS : q, st = k[q] * (1 + 2.2 * (dx * dx + dy * dy));
+      const lx = (x[a] - X[a]) + (x[b] - X[b]) + (x[i] - X[i]) + (x[o] - X[o]) - 4 * dx, ly = (y[a] - Y[a]) + (y[b] - Y[b]) + (y[i] - Y[i]) + (y[o] - Y[o]) - 4 * dy;
+      vx[q] += (KL * lx - st * dx - c[q] * (vx[q] - tvx[q])) * h; vy[q] += (KL * ly - st * dy - c[q] * (vy[q] - tvy[q])) * h; Fx += st * dx; Fy += st * dy;
+    }
+    // gloves drag the skin they touch
+    for (const p of hitters) {
+      if (p.grab) {
+        if (p.grab.f !== f) continue;
+        for (const g of p.grab.n) { const e = Math.min(1, g.w * 42 * h * 1.6), Xx = p.cx + g.ox, Yy = p.cy + g.oy; vx[g.q] += ((Xx - x[g.q]) * 26 - vx[g.q]) * e; vy[g.q] += ((Yy - y[g.q]) * 26 - vy[g.q]) * e; }
+      } else if (p.live) {
+        const R2 = p.r * p.r; let sp = hyp(p.cvx, p.cvy); if (sp < .3) continue; const m = Math.min(1, 11 / sp);
+        for (let q = NS; q < N; q++) { const dx = x[q] - p.cx, dy = y[q] - p.cy, d = dx * dx + dy * dy; if (d < R2) { const w = 1 - d / R2, e = Math.min(1, w * 62 * h); vx[q] += (p.cvx * m - vx[q]) * e; vy[q] += (p.cvy * m - vy[q]) * e; } }
+      }
+    }
+    let mx = 0, my = 0; for (let q = NS; q < N; q++) { x[q] += vx[q] * h; y[q] += vy[q] * h; const ex = x[q] - X[q], ey = y[q] - Y[q], e = ex * ex + ey * ey; f.px[q] *= keep; f.py[q] *= keep; if (e > .07) { const m = 2.6 * h; f.px[q] = clamp(f.px[q] + ex * m, -.36, .36); f.py[q] = clamp(f.py[q] + ey * m, -.36, .36); } if (e > 1.7) { const z = Math.sqrt(1.7 / e); x[q] = X[q] + ex * z; y[q] = Y[q] + ey * z; vx[q] *= .8; vy[q] *= .8; } }
+    for (let j = 0; j < NS; j++) { mx += x[NS + j]; my += y[NS + j]; } mx /= NS; my /= NS; for (let j = 0; j < NS; j++) { x[j] = mx; y[j] = my; vx[j] = vx[NS + j]; vy[j] = vy[NS + j]; }
+    if (!f.off) { D.x += Fx / N * 2.6 * h; D.y += Fy / N * 2.6 * h; D.yaw += Fx / N * 5 * h; D.pitch += Fy / N * 4 * h; }
+    // dangling parts
+    const ca = Math.cos(H.a), sa = Math.sin(H.a); let p = at(f, 0, f.ny); dangle(f.nose, p[0] + H.yaw * .28 * (f.nl + .2) - sa * f.nl, p[1] + f.nl * ca + H.pitch * .15, h);
+    for (let e = 0; e < 2; e++) {
+      const sd = e ? 1 : -1, R = Rat(f, Math.atan2(f.earY, sd)); p = at(f, sd * R * .97, f.earY); const bx = p[0], by = p[1]; dangle(f.ear[e], bx + (sd * ca * .8 - H.yaw * .12) * f.earR, by + (sd * sa - .25) * f.earR, h); f.ear[e].bx = bx; f.ear[e].by = by;
+      if (f.ring) dangle(f.ring[e], lerp(bx, f.ear[e].x, .6), lerp(by, f.ear[e].y, .5) + f.earR * .6 + .14 + f.ringS, h, .1);
+      if (f.mus !== 'none') { const w = f.mus === 'walrus' ? .3 : f.mus === 'pencil' ? .26 : .46; p = at(f, sd * w, f.ny + .2); dangle(f.mt[e], p[0] + (f.mus === 'handle' ? -sa * -.16 : 0), p[1] + (f.mus === 'handle' ? -.12 : f.mus === 'walrus' ? .2 : .03), h, .15); }
+    }
+    if (f.goat) { p = at(f, 0, f.hC * .97); dangle(f.goat, p[0] - sa * f.goatL, p[1] + ca * f.goatL, h); }
+    p = at(f, .02, f.my + .1); dangle(f.tong, p[0] - sa * .3, p[1] + .1 + .36 * ca, h, .1);
+  }
+  // expression
+  f.moodT -= dt; f.dizzy -= dt; if (f.dizzy > 0 && f.mood !== 'ow') f.mood = 'dizzy'; else if (f.moodT < 0) { f.moodT = rnd(1.2, 2.4); f.mood = f === face && time - lastTouch > 2.2 && chance(.6) ? 'taunt' : 'smug'; if (f.mood === 'taunt') voice(f, pick(['mumu', 'eaea', 'uiui']), .5, .25, .3); }
+  const M = MOOD[f.mood], P = f.P, e = 1 - Math.exp(-dt * 17); for (const k in P) if (k !== 'open') P[k] += (M[k] - P[k]) * e;
+  f.openV += ((M.open + (f.mood === 'laugh' ? Math.sin(f.t * 26) * .25 : 0) - P.open) * 420 - f.openV * 11) * dt; P.open = clamp(P.open + f.openV * dt, 0, 1.35);
+  f.blink -= dt; if (f.blink < 0) f.blink = rnd(.8, 3.6); f.bl = f.blink < .11 ? 1 : 0;
+  // eyes: the pupils are loose marbles that keep watching your glove
+  let gx = 0, gy = 0, gw = 0; for (const q of hands.values()) { gx = q.x; gy = q.y; gw = 1; } if (f === face && opp.st === 'swing') gw = 0;
+  for (let i = 0; i < 2; i++) {
+    const u = f.pup[i], q = at(f, (i ? 1 : -1) * f.ex, f.ey), X = q[0], Y = q[1], vx = u.init ? clamp((X - u.px) / dt, -20, 20) : 0, vy = u.init ? clamp((Y - u.py) / dt, -20, 20) : 0;
+    u.vx -= clamp(vx - u.pvx, -9, 9) * 1.9; u.vy -= clamp(vy - u.pvy, -9, 9) * 1.9; u.pvx = vx; u.pvy = vy; u.px = X; u.py = Y; u.init = true;
+    let wx = Math.sin(f.t * 1.1) * .3, wy = 0; if (gw) { const dx = gx - X, dy = gy - Y, d = hyp(dx, dy) + .3; wx = dx / d * .8; wy = dy / d * .8; } if (f === face && opp.st === 'wind') { wx = 0; wy = .1; }
+    let kk = 150, cc = 13; if (f.dizzy > 0) { const a = f.t * 11 * (i ? 1 : -1); wx = Math.cos(a) * .9; wy = Math.sin(a) * .9; kk = 260; } else if (f.mood === 'ow') { kk = 16; cc = 1.6; }
+    u.vx += ((wx - u.x) * kk - u.vx * cc) * dt; u.vy += ((wy - u.y) * kk - u.vy * cc) * dt; u.x += u.vx * dt; u.y += u.vy * dt;
+    const r = hyp(u.x, u.y); if (r > 1) { const nx = u.x / r, ny = u.y / r, vn = u.vx * nx + u.vy * ny; u.x = nx; u.y = ny; if (vn > 0) { u.vx -= vn * 1.25 * nx; u.vy -= vn * 1.25 * ny; } }
+    f.eyeV[i] += ((1 - f.eyeS[i]) * 380 - f.eyeV[i] * 9) * dt; f.eyeS[i] = clamp(f.eyeS[i] + f.eyeV[i] * dt, .5, 1.75);
+    f.lids[i] += ((f.bl ? 1 : P.lid) - f.lids[i]) * (1 - Math.exp(-dt * 38));
+  }
+  for (const w of f.wear) stepWear(f, w, dt);
+}
+
+// ---------- wig, glasses, teeth: ride on the face, fly off, come back wrong ----------
+const WIGS = ['curl', 'pomp', 'bowl', 'mohawk', 'hive', 'toupee', 'spike', 'buns', 'pot', 'cone', 'nest', 'flat'], GLASSES = ['round', 'square', 'star', 'mono', 'swim', 'cat'];
+function slot(f, w) {
+  const a = f.head.a; let p;
+  if (w.slot === 'glasses') { p = at(f, 0, f.ey); return [p[0] + f.head.yaw * .05, p[1], a]; }
+  if (w.slot === 'teeth') { p = at(f, 0, f.my + .05); return [p[0], p[1], a]; }
+  if (w.slot === 'chin') { p = at(f, 0, f.hC * .8); return [p[0], p[1], a + Math.PI]; }
+  if (w.slot === 'brow') { p = at(f, 0, -f.hT * .28); return [p[0], p[1], a]; }
+  p = at(f, 0, -f.hT * .72); return [p[0], p[1], a];
+}
+function stepWear(f, w, dt) {
+  const [X, Y, A] = slot(f, w); if (!w.init) { w.x = X; w.y = Y; w.a = A; w.init = true; w.px = X; w.py = Y; }
+  const n = dt > .01 ? 2 : 1, h = dt / n; w.sqv += (-w.sq * 420 - w.sqv * 10) * dt; w.sq += w.sqv * dt; const svx = clamp((X - w.px) / dt, -20, 20); w.px = X; w.py = Y;
+  if (w.on) {
+    for (let i = 0; i < n; i++) { const c = Math.cos(A), s = Math.sin(A), tx = X + w.ox * c - w.oy * s, ty = Y + w.ox * s + w.oy * c, K = w.type === 'teeth' ? 1800 : 1300; w.vx += ((tx - w.x) * K - (w.vx - svx * .8) * 30) * h; w.vy += ((ty - w.y) * K - w.vy * 30) * h; w.va += ((A + w.oa - w.a) * 420 - w.va * 13) * h; w.x += w.vx * h; w.y += w.vy * h; w.a += w.va * h; }
+    const e = hyp(w.x - X, w.y - Y), m = .34; if (e > m) { w.x = X + (w.x - X) / e * m; w.y = Y + (w.y - Y) / e * m; }
+  } else {
+    w.t += dt;
+    if (w.t < w.back) {
+      w.vy += 11 * dt; w.x += w.vx * dt; w.y += w.vy * dt; w.a += w.va * dt; const L = halfW - .25; if (Math.abs(w.x) > L) { w.x = L * sgn(w.x); w.vx *= -.65; w.va *= -.8; snd.thud(.25, .1, 'wear'); w.sqv += 9; }
+      if (w.y > halfH - .3) { w.y = halfH - .3; if (w.vy > 1) { snd.thud(Math.min(.5, w.vy * .08), .15, 'wear'); w.sqv += 9; } w.vy *= -.62; w.vx *= .8; w.va *= .7; }
+    } else {
+      const g = Math.min(1, (w.t - w.back) / .32), k = 1 - Math.pow(1 - g, 2); if (w.sx === undefined) { w.sx = w.x; w.sy = w.y; w.sa = w.a; }
+      w.x = lerp(w.sx, X + w.ox, k); w.y = lerp(w.sy, Y + w.oy, k) - Math.sin(g * Math.PI) * .8; w.a = lerp(w.sa % TAU, A + w.oa, k);
+      if (g >= 1) { w.on = true; w.vx = 0; w.vy = 3; w.va = rnd(-9, 9); w.sqv += 13; w.sx = undefined; if (!f.off) { f.headV.y += 1.5; f.openV -= 6; } w.type === 'teeth' ? snd.crack(.5) : snd.pop(rnd(260, 420)); burst(w.x, w.y, 5, 1.6, { size: .035, life: .3, color: '#fff' }); }
+    }
+  }
+  w.shv += (-w.sh * 260 - w.shv * 6 - (w.vx - (w.pvx || 0)) * 3.6) * dt; w.pvx = w.vx; w.sh = clamp(w.sh + w.shv * dt, -.9, .9);
+}
+function fling(f, w, vx, vy, p) {
+  if (!w.on) return; w.on = false; w.t = 0; w.back = f.off ? 99 : rnd(.75, 1.25); w.vx = clamp(vx * .4, -6, 6) + rnd(-1, 1); w.vy = Math.min(-2.6 - p * 3.5, vy * .5); w.va = rnd(7, 17) * sgn(vx || rnd(-1, 1)); w.sx = undefined;
+  // comes back crooked, somewhere else, or as something else
+  w.ox = rnd(-.14, .14); w.oy = rnd(-.05, .08); w.oa = rnd(-.45, .45); w.slot = w.type;
+  if (w.type === 'wig') { const r = rnd(); if (r < .24) { w.slot = 'chin'; w.oa = rnd(-.2, .2); w.ox = 0; } else if (r < .36) { w.slot = 'brow'; } else if (r < .55) { after(w.back, () => { w.style = pick(WIGS); w.col = hsl(rnd(360), 74, 52); }); } }
+  if (w.type === 'glasses') { const r = rnd(); if (r < .28) w.oa = Math.PI + rnd(-.2, .2); else if (r < .45) after(w.back, () => { w.style = pick(GLASSES); }); else if (r < .58) w.oy = .42; }
+  if (w.type === 'teeth') { w.oa = chance(.3) ? Math.PI : rnd(-.25, .25); w.ox = rnd(-.05, .05); w.oy = 0; }
+}
+
+// ---------- a slap lands ----------
+function hit(f, q, l, p, extra, self) {
+  const sp = hyp(q.cvx, q.cvy) || 1, dx = q.cvx / sp, dy = q.cvy / sp, D = f.headV, g = extra ? .6 : 1, up = dy < -.6, down = dy > .6;
+  smack(p * g, q.x); shake(.16 + p * .5); lastTouch = time;
+  D.x += dx * (1 + 4.4 * p) * g; D.y += dy * (1 + 3.8 * p) * g; D.yaw += dx * (3 + 13 * p) * g; D.pitch += dy * (3 + 9 * p) * g; D.a += (l[0] * dy - l[1] * dx) * (2 + 7 * p) * g;
+  f.openV += (up ? -9 : 7) * p; for (let i = 0; i < 2; i++) { f.eyeV[i] += (6 + 12 * p) * ((i ? 1 : -1) * dx > 0 ? 1.2 : .7); f.pup[i].vx += -dy * 14 * p * (i ? 1 : -1) + dx * 9 * p; f.pup[i].vy += dx * 14 * p; }
+  crowd.v += 2 + 5 * p; kick.vx += dx * p * .5; kick.vy += dy * p * .5;
+  const n = Math.round(4 + 14 * p), dir = Math.atan2(dy, dx), X = q.x + dx * .15, Y = q.y + dy * .15;
+  burst(X, Y, n, 2.5 + 6 * p, { dir, spread: .8, size: .05 + .04 * p, g: 9, life: .6, color: ['#d8f4ff', '#fff', '#b9e6ff'] }); burst(X, Y, Math.round(2 + 6 * p), 3 + 5 * p, { shape: 'line', size: .07, life: .2, color: '#fff' }); part({ x: X, y: Y, shape: 'ring', size: .15, grow: 2 + 3 * p, life: .16, color: '#fff' });
+  if (extra) return;
+  // damage: hammering without a swing is worth little
+  if (p > .3) f.dentT = f.t; const dt = time - (f.lastHit || -9); f.lastHit = time; const val = p * clamp(dt / .3, .22, 1) * (f.dizzy > 0 ? 1.8 : 1) * (self ? 1.4 : 1); f.dmg += val; opp.anger += .35 + val * .8; f.hitDx = dx; f.hitDy = dy;
+  if (p > .32) { combo++; if (p > .55) voice(f, up ? 'uie' : down ? 'oum' : pick(['aou', 'uao', 'aau', 'eau']), .13 + .2 * p, .25 + .35 * p, down ? -.4 : rnd(.1, .5)); else voice(f, pick(['ou', 'mu', 'e']), .1, .3, .1); }
+  setMood(f, p > .3 ? 'ow' : 'wince', .22 + .2 * p);
+  const m = f.dizzy > 0 ? 'dizzy' : pick(['rage', 'enjoy', 'rage', 'smug', 'enjoy']); after(.24 + .22 * p, () => { if (f === face && f.mood !== 'dizzy' && opp.st === 'rest' && time - f.lastHit > .2) { setMood(f, m, rnd(.6, 1)); if (m === 'enjoy' && chance(.5)) voice(f, 'ua', .3, .22, .3); if (m === 'rage' && chance(.6)) { voice(f, 'mau', .22, .35, -.2); burst(f.head.x - .8, f.head.y - .6, 4, 1.6, { dir: -2.2, spread: .4, size: .11, grow: .25, life: .5, color: '#ffffffcc' }); burst(f.head.x + .8, f.head.y - .6, 4, 1.6, { dir: -.9, spread: .4, size: .11, grow: .25, life: .5, color: '#ffffffcc' }); } } });
+  if (p > .4) for (const w of f.wear) { const near = hyp(w.x - q.x, w.y - q.y); if (w.on && chance((near < .75 ? .55 : .14) * (p + .25) * (w.type === 'teeth' ? 1.05 : 1))) fling(f, w, q.cvx + dx, up ? -9 : q.cvy, p); else if (w.on) { w.va += rnd(-12, 12) * p; w.vx += dx * 5 * p; w.oa += rnd(-.12, .12); } }
+  if (f.dmg >= f.hp && p > .28) popOff(f, dx, dy, p);
+}
+function popOff(f, dx, dy, p) {
+  f.off = true; f.offT = 0; f.sc = 1; f.gas = chance(.4); pops++; level++; const D = f.headV; D.x = dx * 9 + rnd(-1, 1); D.y = Math.min(-5.5, dy * 6 - 6); D.a = (dx < 0 ? -1 : 1) * rnd(14, 22); D.yaw = 0; olds.push(f); if (olds.length > 2) olds.shift();
+  shake(1); snd.boing(1, 150); snd.whoosh(1); snd.tone(300, 1500, .35, .25, 'triangle'); snd.pop(200); voice(f, 'uaiu', .55, .5, 1.2); burst(f.head.x, 1, 26, 8, { dir: -1.57, spread: 1.1, size: .09, g: 10, life: .9, shape: 'sq', color: [f.suit2, '#ffe14d', '#fff', f.skin] });
+  for (const w of f.wear) if (chance(.6)) fling(f, w, D.x * 1.4, -7, 1); crowd.v += 9;
+  for (const q of hands.values()) release(q);
+  if (f.gas) { D.a *= .3; D.y = -4; snd.tone(210, 620, .9, .3, 'sawtooth', { vib: 31, vibAmt: 90 }); snd.noise(900, 2600, .9, .22, 'bandpass', 2); }
+  opp.st = 'rest'; opp.t = 0; opp.anger = -.6; opp.wait = .9; const prev = f; face = null; after(.14, () => { }); face = makeFace(); face.wait = .12; scene = makeScene(prev); snd.boing(.4, 110);
+}
+
+// ---------- player hands: one per finger, each knows its player ----------
+const X2 = x => (x - cx) / S, Y2 = y => (y - cy) / S;
+function newHand(id, x, y, player = 0) { const q = { id, player, x, y, ox: x, oy: y, tx: x, ty: y, cx: x, cy: y, vx: 0, vy: 0, cvx: 0, cvy: 0, r: .44, live: true, grab: null, pass: null, born: time, a: 0, sc: .6, side: 1, hist: [], coming: incoming() }; hands.set(id, q); return q; }
+const incoming = () => opp.st === 'wind' || opp.st === 'swing';
+function release(q, quiet) {
+  const g = q.grab; if (!g) return; q.grab = null; if (g.f.off) return; const L = hyp(q.x - g.x, q.y - g.y);
+  if (L > .15) { const p = clamp(L / 1.3, 0, 1); snd.boing(p, 120 + 90 * (1 - p)); snd.tone(900 * p + 200, 120, .1, .2 * p + .05, 'square'); smack(p * .55, q.x); shake(p * .35); setMood(g.f, 'wince', .35); voice(g.f, 'eu', .2, .3, .5); g.f.dmg += p * .25; g.f.dentT = g.f.t; opp.anger += .3 + p * .5; g.f.headV.a += rnd(-3, 3) * p; crowd.v += 3 * p; for (const n of g.n) { g.f.vx[n.q] += (g.x - q.x) * 6 * n.w; g.f.vy[n.q] += (g.y - q.y) * 6 * n.w; } }
+}
+function tryGrab(q) {
+  const f = face, l = loc(f, q.x, q.y); if (hyp(l[0], l[1]) > Rat(f, Math.atan2(l[1], l[0])) + .05 || f.t < .25) return; const n = [];
+  for (let i = NS; i < N; i++) { const dx = f.x[i] - q.x, dy = f.y[i] - q.y, d = hyp(dx, dy); if (d < .4) n.push({ q: i, w: Math.pow(1 - d / .4, .7), ox: dx * .75, oy: dy * .75 }); }
+  if (n.length) { q.grab = { f, n, x: q.x, y: q.y, s: 0 }; snd.noise(500, 900, .05, .1, 'bandpass', 3); }
+}
+function flick(q, now) {
+  // only asked while the big hand is coming: a quick move of any finger is a dodge, never a slap
+  const H = q.hist; while (H.length && now - H[0][2] > .1) H.shift(); if (!H.length || sway.cool > 0) return; const dx = q.tx - H[0][0], dy = q.ty - H[0][1], need = Math.max(.24, 34 / S);
+  if (hyp(dx, dy) > need) dodge(dx, dy);
+}
+function dodge(dx, dy) { const d = hyp(dx, dy) || 1; sway.dx = dx / d; sway.dy = dy / d; if (Math.abs(sway.dx) > .35) { sway.dx = sgn(sway.dx); sway.dy *= .3; } sway.t = .46; sway.cool = .72; sway.used = true; snd.whoosh(.55); }
+function stepHands(dt) {
+  hitters = []; const inc = incoming();
+  for (const q of hands.values()) {
+    if (q.auto) { const a = q.auto; a.t += dt; const u = clamp(a.t / a.d, 0, 1), e = u * u * (3 - 2 * u); q.tx = lerp(a.x0, a.x1, e); q.ty = lerp(a.y0, a.y1, e) + Math.sin(u * Math.PI) * a.arc; if (u >= 1) { release(q); hands.delete(q.id); continue; } }
+    q.ox = q.x; q.oy = q.y; q.x = q.tx; q.y = q.ty; const nx = (q.x - q.ox) / dt, ny = (q.y - q.oy) / dt, k = 1 - Math.exp(-dt * 75); q.vx += (nx - q.vx) * k; q.vy += (ny - q.vy) * k; q.cvx = clamp(q.vx, -24, 24); q.cvy = clamp(q.vy, -24, 24);
+    const sp = hyp(q.vx, q.vy); q.sc += (1 - q.sc) * (1 - Math.exp(-dt * 25)); q.a += (clamp(q.vx * .05, -.9, .9) - q.a) * (1 - Math.exp(-dt * 22)); if (Math.abs(q.vx) > 2) q.side = sgn(q.vx);
+    if (inc) { release(q); q.pass = null; q.live = false; q.coming = true; if (!q.auto) { q.hist.push([q.tx, q.ty, time]); if (opp.t > .1 || opp.st === 'swing') flick(q, time); else q.hist.length = 0; } continue; }
+    // the dodge that just ended must not turn into a slap: wait until the finger slows down
+    if (q.coming) { q.live = false; if (sp < 2.5 || opp.st === 'rest' && opp.t > .3 || face.dizzy > 0 && opp.st === 'rest') { q.coming = false; } else continue; }
+    q.live = face.t > .2 && !face.off; if (!q.live) continue; const f = face;
+    if (q.grab && q.grab.f !== f) q.grab = null;
+    const l = loc(f, q.x, q.y), a = Math.atan2(l[1], l[0]), mid = loc(f, (q.x + q.ox) / 2, (q.y + q.oy) / 2), inn = Math.min(hyp(l[0], l[1]) - Rat(f, a), hyp(mid[0], mid[1]) - Rat(f, Math.atan2(mid[1], mid[0]))) < .2;
+    if (q.grab) {
+      const L = hyp(q.x - q.grab.x, q.y - q.grab.y); if (sp > 6.5 && L < .85) { q.grab = null; } else if (L > 1.55) { release(q); q.pass = { dx: 0, dy: 0, p: 1, t: time }; }
+      else { if (L - q.grab.s > .12) { q.grab.s = L; snd.tone(170 + L * 260, 210 + L * 300, .07, .1 + .06 * L, 'triangle', { vib: 30, vibAmt: 20 }); } if (L < q.grab.s - .2) q.grab.s = L; if (L > .25 && f.mood !== 'stretch') setMood(f, 'stretch', .2); if (f.mood === 'stretch') f.moodT = .2; lastTouch = time; f.P.lid = -.1; }
+    }
+    if (!q.grab) {
+      if (inn && sp > 3) {
+        const dx = q.vx / sp, dy = q.vy / sp, p = clamp((sp - 2.5) / 14, .06, 1), P = q.pass;
+        if (!P || P.dx * dx + P.dy * dy < -.25) { q.pass = { dx, dy, p, t: time, done: {} }; hit(f, q, l, p); if (face !== f) continue; }
+        else if (p > P.p + .16 && time - P.t < .14) { hit(f, q, l, p, true); f.dmg += (p - P.p) * .8; if (P.p < .4 && p > .4) voice(f, 'aou', .25, .4, .3); P.p = p; if (f.dmg >= f.hp) { popOff(f, dx, dy, p); continue; } }
+        touchParts(f, q, p);
+      } else if (!inn) q.pass = null; else if (sp < 1.4 && !q.auto && (!q.pass || time - q.pass.t > .16)) tryGrab(q);
+    }
+    if (q.live) hitters.push(q);
+  }
+  if (opp.self) hitters.push(opp.self);
+}
+// things under the glove answer in their own way
+function touchParts(f, q, p) {
+  const d = q.pass.done || (q.pass.done = {}), near = (x, y, r) => hyp(x - q.x, y - q.y) < r || hyp(x - (q.x + q.ox) / 2, y - (q.y + q.oy) / 2) < r;
+  if (!d.nose && near(f.nose.x, f.nose.y, .3)) { d.nose = 1; snd.tone(310 + 200 * (1 - f.nw * 4), 190, .13, .22 + .2 * p, 'square', { vib: 28, vibAmt: 50 }); snd.tone(620, 380, .1, .1, 'sawtooth'); f.nose.vx += q.cvx * .6; f.nose.vy += q.cvy * .6; }
+  for (let i = 0; i < 2; i++) { const e = f.ear[i]; if (!d['e' + i] && near(e.x, e.y, .2 + f.earR * .5)) { d['e' + i] = 1; snd.tone(520 - f.earR * 700, 240, .35, .16 + .14 * p, 'triangle', { vib: 13, vibAmt: 70 }); e.vx += q.cvx * .7; e.vy += q.cvy * .7 - 3; } }
+  if (!d.mouth && near(...at(f, 0, f.my), .26)) { d.mouth = 1; if (p > .4) { snd.noise(900, 250, .16, .3, 'bandpass', 4); f.openV += 9 * p; f.tong.vx += q.cvx; burst(q.x, q.y, 8, 4 + 4 * p, { dir: Math.atan2(q.cvy, q.cvx), spread: .5, size: .05, g: 8, life: .7, color: '#d9f6ff' }); } }
+  for (let i = 0; i < 2; i++) if (!d['y' + i] && near(...at(f, (i ? 1 : -1) * f.ex, f.ey), .22)) { d['y' + i] = 1; f.lids[i] = 1; f.eyeV[i] -= 8 * p; }
+}
+function auto(player, side, p = .7, v = 0) { const id = 'a' + player, X = Math.min(halfW + .5, 2.1); if (hands.has(id)) return; const y = rnd(-.45, .75), q = newHand(id, side * X, y + v, player); q.auto = { x0: side * X, x1: -side * X, y0: y + v, y1: y - v, arc: rnd(-.3, .3), t: 0, d: lerp(.5, .22, p) }; q.sc = 1; }
+
+// ---------- the other side: a rule bot. Replace think() with a second player's input later ----------
+const O = () => ({ st: 'rest', t: 0, side: 1, x: 2, y: 3, s: 1, a: 0, anger: 0, need: 2.4, wait: 1.5, d: .8, self: null, fake: false, n: 0, sx: 0, sy: 0 });
+function think() {
+  if (opp.st !== 'rest' || face.off || face.dizzy > 0 || opp.t < opp.wait) return null; const quiet = time - (face.lastHit || 0) > .28, idle = time - Math.max(lastTouch, 0) > 3.2 && time > 4;
+  if ((opp.anger > opp.need && quiet) || opp.anger > opp.need + 3 || idle) return { side: chance(.5) ? 1 : -1, fake: opp.n > 1 && chance(.24) }; return null;
+}
+const st = s => { opp.st = s; opp.t = 0; opp.sx = opp.x; opp.sy = opp.y; };
+function windUp(side, fake, d) { opp.side = side; opp.fake = fake; opp.d = d; opp.n++; opp.anger = 0; opp.need = rnd(2, 4.2); if (opp.y > 2) { opp.x = side * 1.3; opp.y = 2.6; } st('wind'); lastTouch = time; setMood(face, 'plot', d + .4); snd.tone(180, 620, d, .16, 'triangle', { vib: 9, attack: .1 }); voice(face, 'mmua', d * .8, .3, .7); sway.used = false; }
+function stepOpp(dt) {
+  opp.t += dt; const o = opp, f = face, sp = Math.min(1, level / 9), X = Math.min(halfW - .42, 1.95), sd = o.side, t = o.t; o.self = null;
+  if (o.st === 'rest') { o.y = lerp(o.y, 3.4, 1 - Math.exp(-dt * 9)); o.x = lerp(o.x, sd * 1.5, 1 - Math.exp(-dt * 9)); o.s = lerp(o.s, 1, 1 - Math.exp(-dt * 9)); const w = think(); if (w) windUp(w.side, w.fake, lerp(.92, .55, sp) * rnd(.85, 1.2)); return; }
+  if (o.st === 'wind') {
+    const u = clamp(t / o.d, 0, 1), k = 1 - Math.pow(1 - Math.min(1, u * 2.2), 3); o.x = lerp(o.sx, sd * (X + .12 * u), k) + Math.sin(t * 60) * .035 * u; o.y = lerp(o.sy, -.25 - .3 * u, k) + Math.sin(t * 47) * .03 * u; o.s = lerp(1, 1.5, k * u); o.a = sd * lerp(.1, .75, u);
+    if (t >= o.d) { if (o.fake) { st('fake'); setMood(f, chance(.5) ? 'taunt' : 'laugh', .8); laugh(f, 3, .4); } else { st('swing'); snd.whoosh(1); snd.tone(500, 150, .25, .2, 'sawtooth'); voice(f, 'aa', .22, .5, .3); o.done = false; f.headV.a -= sd * 3; } } return;
+  }
+  if (o.st === 'fake') { const u = Math.min(1, t / .2); o.x = lerp(o.sx, f.head.x + sd * (.55 + f.W * .4), u); o.y = lerp(o.sy, f.head.y - f.hT * .8 + Math.sin(t * 22) * .12, u); o.s = lerp(1.5, .95, u); o.a = -sd * .5 + Math.sin(t * 22) * .3; if (t > .75) { if (chance(.45)) windUp(chance(.6) ? sd : -sd, false, .42); else { st('rest'); o.wait = .7; } } return; }
+  if (o.st === 'swing') {
+    const D = .3, u = t / D, e = u * u * (3 - 2 * u); o.x = lerp(sd * (X + .1), -sd * (halfW + 2.4), e); o.y = -.45 + Math.sin(u * Math.PI) * .55; o.s = 1.5 + Math.sin(Math.min(1, u) * Math.PI) * 2.6; o.a = sd * lerp(.75, -1.1, e);
+    if (!o.done && u >= .5) { o.done = true; if (sway.t > 0) { o.miss = true; snd.whoosh(1); snd.noise(500, 3500, .2, .4, 'bandpass', 2); crowd.v += 5; burst(o.x * .3, 0, 8, 9, { dir: sd > 0 ? Math.PI : 0, spread: .3, shape: 'line', size: .08, life: .25, color: '#fff' }); } else { o.miss = false; gotMe(sd); } }
+    if (u >= 1) { if (o.miss) { if (chance(.68)) st('wrap'); else if (level > 1 && chance(.5)) { o.x = -sd * (halfW + 1); o.y = 0; windUp(-sd, false, .46); } else { st('tangle'); setMood(f, 'rage', .8); } } else { st('rest'); o.wait = rnd(.9, 1.5); o.y = 2.8; setMood(f, 'laugh', 1.1); laugh(f, 6); } } return;
+  }
+  if (o.st === 'wrap') { // carried round by its own swing, straight into its own cheek
+    const D = .24, u = clamp(t / D, 0, 1), px = o.x, py = o.y; o.x = lerp(-sd * (halfW + 1.4), sd * 1.15, u * u); o.y = lerp(-.3, .28, u); o.s = lerp(2, 1.25, u); o.a = sd * 1; if (t <= dt * 1.5) { return; }
+    const vx = clamp((o.x - px) / dt, -22, 22), vy = (o.y - py) / dt; const q = o.self = { x: o.x, y: o.y, ox: px, oy: py, cx: px, cy: py, cvx: vx, cvy: vy, r: .55, live: true };
+    if (!o.slapped && o.x * -sd < f.W * .9) { o.slapped = true; hit(f, q, loc(f, clamp(o.x, -1, 1), o.y), 1, false, true); if (face !== f) { o.slapped = false; o.self = null; return; } f.dizzy = 1.5; setMood(f, 'ow', .3); shake(.8); for (let i = 0; i < 6; i++) after(.1 + i * .16, () => snd.tone(900 + 250 * (i % 3), 1300 + 200 * (i % 3), .09, .1)); }
+    if (u >= 1) { o.slapped = false; st('rest'); o.wait = 1.3; } return;
+  }
+  if (o.st === 'tangle') { const u = Math.min(1, t / .5); o.x = lerp(-sd * (halfW + 1.4), -sd * .9, u); o.y = lerp(0, 2.6, u * u); o.s = lerp(2, 1, u); o.a += dt * 14; f.headV.a -= sd * dt * 20; if (u >= 1) { st('rest'); o.wait = .8; } }
+}
+function gotMe(sd) {
+  smack(1, 0); snd.thud(1, .8, 'me'); snd.tone(1200, 2400, .5, .05); shake(1); kick.vx += -sd * 9; kick.va += -sd * 5; const f = face; f.dmg = Math.max(0, f.dmg - .9); combo = 0; crowd.v += 6;
+  prints.push({ x: rnd(-.25, .25), y: rnd(-.25, .05), a: -sd * rnd(.1, .4), t: 0, side: sd, s: Math.min(halfW, halfH) * 1.75, sq: .5, v: 0 }); if (prints.length > 3) prints.shift();
+  for (let i = 0; i < 7; i++) { const a = rnd(TAU); part({ x: Math.cos(a), y: Math.sin(a), vx: Math.cos(a) * 3, vy: Math.sin(a) * 3, size: .16, life: .6, color: '#ffe14d', shape: 'sq' }); }
+}
+
+// ---------- scene ----------
+function makeScene(old) { const h = (face.hue + rnd(140, 220)) % 360; return { h, kind: pick(['rays', 'dots', 'stripes', 'rings', 'check'].filter(k => !old || !scene || k !== scene.kind)), l: rnd(26, 40), heads: Array.from({ length: 16 }, (_, i) => ({ x: (i + rnd(-.3, .3)) / 15 * 2 - 1, r: rnd(.22, .36), ph: rnd(9), hue: h + rnd(-25, 25), y: i % 2 * .16, ear: rnd() })) }; }
+function resize(w, h) { S = Math.min(w / 3.15, h / 4.15); cx = w / 2; cy = h * (h > w ? .5 : .54); halfW = w / 2 / S; halfH = (h - cy) / S; }
+
+function reset() {
+  resize(view.w, view.h); time = 0; level = 0; pops = 0; combo = 0; olds = []; hands = new Map(); prints = []; later.length = 0; opp = O(); sway = { x: 0, y: 0, vx: 0, vy: 0, t: 0, cool: 0, dx: 0, dy: 0 }; kick = { x: 0, y: 0, a: 0, vx: 0, vy: 0, va: 0 }; crowd = { y: 0, v: 0 }; lastTouch = -9; demo = !Toy.preview; botT = .7;
+  face = makeFace(true); scene = makeScene(); 
+}
+function step(dt) {
+  time += dt; for (let i = later.length; i--;) if ((later[i].t -= dt) <= 0) { const f = later.splice(i, 1)[0].f; f(); }
+  if (Toy.preview) { botT -= dt; if (incoming()) { if (sway.cool <= 0 && opp.t > opp.d * .8 && opp.st === 'wind' && !opp.tried) { opp.tried = true; if (chance(.7)) dodge(sgn(rnd(-1, 1)), 0); } } else { opp.tried = false; if (botT < 0 && face.t > .5) { botT = rnd(.35, .9); auto(9, chance(.5) ? 1 : -1, rnd(.4, 1), rnd(-.6, .6)); } } }
+  if (demo && time > .75) { demo = false; auto(0, 1, .75, .1); }
+  sway.t -= dt; sway.cool -= dt; const on = sway.t > 0 ? 1 : 0; sway.vx += ((sway.dx * on - sway.x) * 330 - sway.vx * 24) * dt; sway.vy += ((sway.dy * on - sway.y) * 330 - sway.vy * 24) * dt; sway.x += sway.vx * dt; sway.y += sway.vy * dt;
+  kick.vx += (-kick.x * 210 - kick.vx * 9) * dt; kick.vy += (-kick.y * 210 - kick.vy * 9) * dt; kick.va += (-kick.a * 170 - kick.va * 8) * dt; kick.x += kick.vx * dt; kick.y += kick.vy * dt; kick.a += kick.va * dt;
+  crowd.v += (-crowd.y * 130 - crowd.v * 6) * dt; crowd.y += crowd.v * dt;
+  stepOpp(dt); stepHands(dt); const n = Math.max(2, Math.ceil(dt * 240)); stepFace(face, dt, n); hitters = [];
+  for (const f of olds) { f.offT += dt; stepFace(f, dt, 2); if (f.head.y < -halfH * 2 - 2 || f.offT > 1.3 || f.sc < .13) f.dead = true; if (chance(dt * 30)) burst(f.head.x, f.head.y, 1, 1, { size: .12, life: .4, color: '#ffffffaa' }); } if (olds.some(f => f.dead)) olds = olds.filter(f => !f.dead);
+  for (const p of prints) { p.t += dt; p.v += ((1 - p.sq) * 500 - p.v * 14) * dt; p.sq += p.v * dt; if (p.t > .35) p.y += dt * .35 * (p.t - .35); } while (prints.length && prints[0].t > 1.7) prints.shift();
+}
+
+// ---------- drawing ----------
+const G = document.createElement('canvas'), GN = 150, GU = 4.6; G.width = G.height = GN; const gc = G.getContext('2d');
+let c; const el = (x, y, a, b, r = 0) => { c.beginPath(); c.ellipse(x, y, Math.max(.001, Math.abs(a)), Math.max(.001, Math.abs(b)), r, 0, TAU); };
+const rr = (x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
+function hand(col, line, cuff, flat) {
+  // open palm, fingers up, radius about .3
+  const F = [[-.23, -.18, -.33, -.47], [-.08, -.22, -.11, -.62], [.08, -.22, .11, -.6], [.22, -.17, .31, -.46], [.24, .1, .47, -.08]]; c.lineCap = 'round'; c.lineJoin = 'round';
+  if (cuff) { c.fillStyle = line; rr(-.24, .2, .48, .28, .08); c.fill(); c.fillStyle = cuff; rr(-.2, .24, .4, .2, .05); c.fill(); }
+  for (let k = flat ? 1 : 0; k < 2; k++) { c.strokeStyle = c.fillStyle = k ? col : line; c.lineWidth = k ? .17 : .25; c.beginPath(); for (const f of F) { c.moveTo(f[0], f[1]); c.lineTo(f[2], f[3]); } c.stroke(); el(0, .04, k ? .29 : .33, k ? .28 : .32); c.fill(); }
+  if (!flat) { c.strokeStyle = line; c.lineWidth = .025; c.globalAlpha *= .45; c.beginPath(); c.moveTo(-.16, .02); c.quadraticCurveTo(0, -.1, .15, 0); c.moveTo(-.12, .16); c.quadraticCurveTo(0, .06, .16, .1); c.stroke(); c.globalAlpha /= .45; }
+}
+function outline(f, dst = c) { const b = NR * NS; dst.beginPath(); let px = f.x[b + NS - 1], py = f.y[b + NS - 1]; dst.moveTo((px + f.x[b]) / 2, (py + f.y[b]) / 2); for (let j = 0; j < NS; j++) { const q = b + j, r = b + (j + 1) % NS; dst.quadraticCurveTo(f.x[q], f.y[q], (f.x[q] + f.x[r]) / 2, (f.y[q] + f.y[r]) / 2); } dst.closePath(); }
+function skin(f) {
+  // lit mesh in a small buffer, blown up: the blur turns facets into soft jelly
+  const { x, y, z, bulge } = f, H = f.head, k = GN / GU, ox = H.x - GU / 2, oy = H.y - GU / 2; gc.setTransform(1, 0, 0, 1, 0, 0); gc.fillStyle = f.pal[34]; gc.fillRect(0, 0, GN, GN); gc.setTransform(k, 0, 0, k, -ox * k, -oy * k);
+  for (let q = 0; q < N; q++) { const a = q < NR * NS ? clamp(1 - quad(f, q) / f.area[q], -.8, .9) : 0; bulge[q] += (a - bulge[q]) * .6; }
+  for (let q = 0; q < N; q++) z[q] = f.lz[q] * .8 + (bulge[q] + bulge[prv(q)]) * .17;
+  for (let q = 0; q < NR * NS; q++) {
+    const b = nxt(q), d = q + NS, e = b + NS, ux = x[e] - x[q], uy = y[e] - y[q], uz = z[e] - z[q], wx = x[d] - x[b], wy = y[d] - y[b], wz = z[d] - z[b]; let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; const m = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; if (nz < 0) nz = -nz * .3;
+    const li = (-.42 * nx - .55 * ny + .72 * nz) / m; gc.fillStyle = f.pal[clamp(Math.round(16 + 47 * li), 0, 63)]; gc.beginPath(); gc.moveTo(x[q], y[q]); gc.lineTo(x[b], y[b]); gc.lineTo(x[e] + (x[e] - x[q]) * .06, y[e] + (y[e] - y[q]) * .06); gc.lineTo(x[d] + (x[d] - x[b]) * .06, y[d] + (y[d] - y[b]) * .06); gc.fill();
+  }
+  outline(f); c.lineJoin = 'round'; c.strokeStyle = f.line; c.lineWidth = .1; c.stroke(); c.save(); c.clip(); c.imageSmoothingEnabled = true; c.drawImage(G, ox, oy, GU, GU);
+  // blush, freckles, wart
+  c.fillStyle = hsl(f.hue - 30, 90, 55, f.blush + clamp(f.dmg / f.hp, 0, 1) * .22); for (const s of [-1, 1]) { const r = frame(f, s * f.W * .58, .3); el(r.x, r.y, .25 * hyp(r.ax, r.ay), .2 * hyp(r.bx, r.by), Math.atan2(r.ay, r.ax)); c.fill(); }
+  c.fillStyle = f.dark; for (const m of f.marks) { const p = at(f, m[0], m[1]); el(p[0], p[1], m[2], m[2]); c.fill(); }
+  if (f.wart) { const p = at(f, f.wart[0], f.wart[1]); el(p[0], p[1], .07, .065); c.fill(); c.fillStyle = f.pal[60]; el(p[0] - .02, p[1] - .025, .02, .02); c.fill(); }
+  c.restore();
+}
+function drawBody(f) {
+  if (f.off) return; const H = f.head, r = f.shoulder, n = clamp((f.t) * 5, 0, 1), y0 = lerp(3.2, 1.62, 1 - (1 - n) ** 3) + Math.sin(f.t * 2.1) * .02, p = at(f, 0, f.hC * .72), nw = .27, L = hyp(p[0], y0 - p[1]);
+  // neck: the looser it gets, the more it looks like a spring
+  const loose = clamp(f.dmg / f.hp, 0, 1); c.lineCap = 'butt'; const mx = p[0] * .35 + H.a * -.2, my = (p[1] + y0) / 2 + .1; for (let k = 0; k < 2; k++) { c.strokeStyle = k ? f.dark : f.line; c.lineWidth = (k ? nw * 2 : nw * 2 + .1); c.beginPath(); c.moveTo(0, y0 + .4); c.quadraticCurveTo(mx, my, p[0], p[1]); c.stroke(); }
+  c.lineWidth = .04 + .03 * loose; c.strokeStyle = f.line; c.beginPath(); const m = 3 + Math.round(loose * 4); for (let i = 1; i < m; i++) { const u = .15 + .5 * i / m, X = lerp(0, p[0], u), Y = lerp(y0, p[1], u); c.moveTo(X - nw, Y); c.quadraticCurveTo(X, Y + .1 + loose * .08, X + nw, Y - loose * .06); } c.stroke();
+  c.fillStyle = f.suit; c.strokeStyle = 'rgba(0,0,0,.45)'; c.lineWidth = .06; c.beginPath(); c.moveTo(-r - .25, 4); c.bezierCurveTo(-r - .2, y0 + .35, -r * .7, y0 + .12, -.32, y0); c.quadraticCurveTo(0, y0 + .25, .32, y0); c.bezierCurveTo(r * .7, y0 + .12, r + .2, y0 + .35, r + .25, 4); c.closePath(); c.fill(); c.stroke();
+  c.fillStyle = f.suit2; const w = f.neckw, sw = clamp(H.x * .4 + f.headV.a * .02, -.3, .3);
+  if (w === 'bow') { c.beginPath(); c.moveTo(0, y0 + .22); c.lineTo(-.36, y0 + .02 - sw); c.lineTo(-.36, y0 + .42 - sw); c.closePath(); c.moveTo(0, y0 + .22); c.lineTo(.36, y0 + .02 + sw); c.lineTo(.36, y0 + .42 + sw); c.closePath(); c.fill(); c.stroke(); el(0, y0 + .22, .09, .1); c.fill(); c.stroke(); }
+  else if (w === 'tie') { c.beginPath(); c.moveTo(-.1, y0 + .12); c.lineTo(.1, y0 + .12); c.lineTo(.17 + sw, y0 + .95); c.lineTo(sw, y0 + 1.15); c.lineTo(-.17 + sw, y0 + .95); c.closePath(); c.fill(); c.stroke(); }
+  else if (w === 'ruff') { c.fillStyle = '#fff'; for (let i = -4; i <= 4; i++) { el(i * .15, y0 + .12 - i * i * .009 + Math.sin(i * 2 + sw * 9) * .02, .13, .17); c.fill(); c.stroke(); } }
+  else if (w === 'medal') { c.strokeStyle = f.suit2; c.lineWidth = .08; c.beginPath(); c.moveTo(-.3, y0 + .05); c.lineTo(sw, y0 + .55); c.lineTo(.3, y0 + .05); c.stroke(); c.fillStyle = '#ffd84a'; el(sw, y0 + .65, .17, .17); c.fill(); c.strokeStyle = '#9a6a10'; c.lineWidth = .04; c.stroke(); }
+  else { c.fillStyle = '#fff6ee'; for (let i = -4; i <= 4; i++) { el(i * .12 + sw * .3, y0 + .3 - i * i * .014, .075, .075); c.fill(); } }
+}
+function drawEars(f) { for (let e = 0; e < 2; e++) { const d = f.ear[e], a = Math.atan2(d.y - d.by, d.x - d.bx), L = hyp(d.x - d.bx, d.y - d.by), X = (d.x + d.bx) / 2, Y = (d.y + d.by) / 2; c.lineWidth = .05; c.strokeStyle = f.line; c.fillStyle = f.skin; el(X, Y, f.earR * .55 + L * .5, f.earR * .85, a); c.fill(); c.stroke(); c.fillStyle = f.dark; el(X, Y, f.earR * .28 + L * .28, f.earR * .48, a); c.fill(); if (f.ring) { const r = f.ring[e], bx = lerp(d.bx, d.x, .6), by = lerp(d.by, d.y, .5) + f.earR * .6; c.strokeStyle = f.ringC; c.lineWidth = .025; c.beginPath(); c.moveTo(bx, by); c.lineTo(r.x, r.y); c.stroke(); c.fillStyle = f.ringC; el(r.x, r.y, f.ringS, f.ringS); c.fill(); c.strokeStyle = '#0006'; c.stroke(); } } }
+const into = r => c.transform(r.ax, r.ay, r.bx, r.by, r.x, r.y);
+function drawFeatures(f) {
+  const P = f.P, H = f.head;
+  // mouth
+  const w = f.mw * P.wide, my = f.my, cu = P.curve, op = P.open * .52, L = [...at(f, -w, my - cu * .1)], R = [...at(f, w, my - cu * .1)], T = [...at(f, 0, my + cu * .17 - op * .38)], B = [...at(f, 0, Math.min(f.hC * 1.05, my + cu * .17 + op * 1.45))], tw = f.wear.find(q => q.type === 'teeth');
+  const top = () => { c.moveTo(L[0], L[1]); c.quadraticCurveTo(T[0], T[1], R[0], R[1]); }, mouth = () => { c.beginPath(); top(); c.quadraticCurveTo(B[0], B[1], L[0], L[1]); c.closePath(); };
+  if (op > .02) { mouth(); c.fillStyle = '#4b1430'; c.fill(); c.save(); c.clip(); c.lineCap = 'butt'; el(lerp(T[0], B[0], .72), lerp(T[1], B[1], .8), w * .55, .15 + op * .2, H.a); c.fillStyle = f.tongC; c.fill();
+    const on = tw && tw.on; c.beginPath(); top(); c.strokeStyle = on ? (f.teeth === 'gold' ? '#ffd23e' : '#fffdf2') : '#ff9db0'; c.lineWidth = on ? (f.teeth === 'tiny' ? .16 : .27) : .12; c.stroke(); if (on) { c.strokeStyle = '#4b143088'; c.lineWidth = .02; c.beginPath(); for (let i = 1; i < 8; i++) { const u = i / 8, a = (1 - u) * (1 - u), b = 2 * u * (1 - u), d = u * u, X = a * L[0] + b * T[0] + d * R[0], Y = a * L[1] + b * T[1] + d * R[1]; c.moveTo(X, Y); c.lineTo(X - Math.sin(H.a) * .14, Y + .14); } c.stroke(); c.beginPath(); c.moveTo(L[0], L[1]); c.quadraticCurveTo(B[0], B[1], R[0], R[1]); c.strokeStyle = f.teeth === 'gold' ? '#ffd23e' : '#fffdf2'; c.lineWidth = .15; if (f.teeth !== 'gap') c.stroke(); } c.restore(); }
+  mouth(); c.lineJoin = c.lineCap = 'round'; c.strokeStyle = f.lip; c.lineWidth = f.lipW; c.stroke();
+  if (f.teeth === 'buck' && tw.on) { const X = (L[0] + 2 * T[0] + R[0]) / 4, Y = (L[1] + 2 * T[1] + R[1]) / 4; c.save(); c.translate(X, Y); c.rotate(H.a); c.fillStyle = '#fffdf2'; c.strokeStyle = '#4b1430'; c.lineWidth = .025; for (const s of [-1, 0]) { rr(s * .12, -.02, .12, .2, .03); c.fill(); c.stroke(); } c.restore(); }
+  if (P.tong > .3) { const X = lerp(T[0], B[0], .55), Y = lerp(T[1], B[1], .55), k = clamp(P.tong, 0, 1.1), tx = lerp(X, f.tong.x, k), ty = lerp(Y, f.tong.y, k); for (let i = 0; i < 2; i++) { c.strokeStyle = i ? f.tongC : '#7a2140'; c.lineWidth = i ? .2 : .26; c.beginPath(); c.moveTo(X, Y); c.quadraticCurveTo(X, Y + .15, tx, ty); c.stroke(); } c.strokeStyle = '#7a214077'; c.lineWidth = .025; c.beginPath(); c.moveTo(X, Y + .05); c.quadraticCurveTo(X, Y + .15, tx, ty); c.stroke(); }
+  // eyes
+  for (let i = 0; i < 2; i++) {
+    const sd = i ? 1 : -1, r = f.er[i] * f.eyeS[i], fr = frame(f, sd * f.ex, f.ey), u = f.pup[i]; c.save(); into(fr); c.lineWidth = .045; c.strokeStyle = f.line; el(0, 0, r, r * 1.08); c.fillStyle = '#fff'; c.fill(); c.stroke(); c.save(); c.clip();
+    const pr = r * f.pr * (f.mood === 'ow' || f.mood === 'stretch' ? .7 : 1), m = r - pr * .9; c.fillStyle = f.iris; el(u.x * m, u.y * m, pr, pr); c.fill(); c.fillStyle = '#120c18'; el(u.x * m, u.y * m, pr * .6, pr * .6); c.fill(); c.fillStyle = '#fff'; el(u.x * m - pr * .3, u.y * m - pr * .35, pr * .24, pr * .24); c.fill();
+    const l = f.lids[i]; if (l > .02) { c.fillStyle = f.dark; const y = -r * 1.2 + r * 2.4 * l; c.beginPath(); c.moveTo(-r * 1.3, -r * 1.5); c.lineTo(r * 1.3, -r * 1.5); c.lineTo(r * 1.3, y - sd * P.bang * r * .5); c.quadraticCurveTo(0, y + r * .22, -r * 1.3, y + sd * P.bang * r * .5); c.closePath(); c.fill(); c.stroke(); } c.restore();
+    if (f.lash) { c.beginPath(); for (let k = -1; k <= 1; k++) { const a = -1.57 + k * .5 + sd * .35; c.moveTo(Math.cos(a) * r, Math.sin(a) * r); c.lineTo(Math.cos(a) * r * 1.4, Math.sin(a) * r * 1.4); } c.stroke(); }
+    // brow
+    const by = -r - .1 - P.brow * 1.1, bl = f.browL; c.strokeStyle = f.browC; c.lineWidth = f.browT; c.beginPath(); c.moveTo(-sd * bl, by + P.bang * .16); c.quadraticCurveTo(0, by - .07, sd * bl, by - P.bang * .1 + .02); if (f.uni) c.lineTo(-sd * bl, by + P.bang * .16); c.stroke(); c.restore();
+  }
+  // nose
+  const n = f.nose, b = at(f, 0, f.ny), bx = b[0], by = b[1]; c.lineCap = 'round'; for (let k = 0; k < 2; k++) { c.strokeStyle = c.fillStyle = k ? hsl(f.nhue, f.sat + 6, f.lig - 7) : f.line; const e = k ? 0 : .045; c.lineWidth = f.nw * 1.35 + e * 2; c.beginPath(); c.moveTo(bx, by); c.quadraticCurveTo(bx + H.yaw * .1, by + f.nl * .6, n.x, n.y); c.stroke(); el(n.x, n.y, f.nw + e, f.nw * .9 + e); c.fill(); } c.fillStyle = 'rgba(255,255,255,.6)'; el(n.x - f.nw * .35, n.y - f.nw * .35, f.nw * .24, f.nw * .16, -.6); c.fill(); c.fillStyle = f.line; for (const s of [-1, 1]) { el(n.x + s * f.nw * .38, n.y + f.nw * .55, f.nw * .17, f.nw * .12); c.fill(); }
+  // moustache, goatee
+  if (f.mus !== 'none') { const p = [...at(f, 0, f.ny + f.nl * .3 + .17)], t = f.mus === 'walrus' ? .2 : f.mus === 'pencil' ? .05 : .11; c.strokeStyle = f.musC; for (const d of f.mt) { const mx = lerp(p[0], d.x, .55), y = lerp(p[1], d.y, .5) + (f.mus === 'handle' ? .12 : -.04); c.lineWidth = t; c.beginPath(); c.moveTo(p[0], p[1]); c.quadraticCurveTo(mx, y, d.x, d.y); c.stroke(); if (f.mus === 'handle') { c.lineWidth = .05; el(d.x, d.y - .05, .055, .055); c.stroke(); } } }
+  if (f.goat) { const p = at(f, 0, f.hC * .93), X = p[0], Y = p[1]; c.fillStyle = f.musC; c.beginPath(); c.moveTo(X - .16, Y); c.quadraticCurveTo(X - .12, Y + f.goatL * .5, f.goat.x, f.goat.y); c.quadraticCurveTo(X + .12, Y + f.goatL * .5, X + .16, Y); c.closePath(); c.fill(); }
+}
+function drawBald(f) {
+  const w = f.wear.find(q => q.type === 'wig'); if (w && w.on && w.slot === 'wig') return; const r = frame(f, f.W * -.05, -f.hT * .72); c.save(); into(r); c.lineCap = 'round'; c.fillStyle = 'rgba(255,255,255,.65)'; el(-.2, 0, .15, .06, -.5); c.fill(); c.strokeStyle = f.line; c.lineWidth = .025; const sw = f.headV.x * -.04;
+  if (f.bald === 'hair') { c.beginPath(); for (let i = -1; i <= 1; i++) { c.moveTo(i * .07, -.22); c.quadraticCurveTo(i * .15, -.5, i * .22 + sw, -.42 - (i ? 0 : .15)); } c.stroke(); } else if (f.bald === 'plaster') { c.rotate(.5); c.fillStyle = '#f3c999'; rr(-.02, -.1, .32, .11, .05); c.fill(); c.stroke(); } else if (f.bald === 'swirl') { c.beginPath(); for (let i = 0; i < 20; i++) { const a = i * .55, q = i * .008; c.lineTo(Math.cos(a) * q + sw, -.36 + Math.sin(a) * q); } c.lineTo(0, -.2); c.stroke(); } else if (f.bald === 'egg') { c.fillStyle = '#fff'; el(.02, -.27, .24, .1); c.fill(); c.fillStyle = '#ffc52e'; el(.03 + sw * .5, -.32, .1, .08); c.fill(); }
+  c.restore();
+}
+function drawWear(f, w) {
+  if (w.type === 'teeth' && w.on) return; c.save(); c.translate(w.x, w.y); c.rotate(w.a); const q = clamp(w.sq, -.45, .45); c.scale(1 + q, 1 - q); if (w.type === 'wig') c.transform(1, 0, -w.sh, 1, 0, 0); c.lineJoin = c.lineCap = 'round'; const W = f.W * lerp(1, f.top, .55), line = 'rgba(20,10,30,.75)'; c.fillStyle = w.col; c.strokeStyle = line; c.lineWidth = .05;
+  if (w.type === 'teeth') { const o = .05 + Math.abs(Math.sin(w.t * 22)) * .13; for (const s of [-1, 1]) { c.save(); c.translate(0, s * o); c.scale(1.15, s); c.fillStyle = '#ff7f96'; rr(-.27, 0, .54, .17, .08); c.fill(); c.stroke(); c.fillStyle = f.teeth === 'gold' ? '#ffd23e' : '#fffdf2'; for (let i = -2; i < 2; i++) { rr(i * .115 + .005, -.04, .105, .13, .025); c.fill(); c.lineWidth = .02; c.stroke(); } c.restore(); } }
+  else if (w.type === 'glasses') { const e = f.ex, r = Math.max(.2, Math.max(...f.er) * 1.12); c.strokeStyle = w.col; c.lineWidth = .06; const L = s => { c.beginPath(); const X = s * e; if (w.style === 'round' || w.style === 'mono') c.arc(X, 0, r, 0, TAU); else if (w.style === 'star') { for (let i = 0; i < 10; i++) { const a = -1.57 + i * TAU / 10, q = i % 2 ? r * .72 : r * 1.3; c.lineTo(X + Math.cos(a) * q, Math.sin(a) * q); } c.closePath(); } else if (w.style === 'cat') { c.moveTo(X - s * r, -.03); c.lineTo(X + s * r * 1.35, -r * .95); c.quadraticCurveTo(X + s * r * 1.2, r, X, r * .85); c.quadraticCurveTo(X - s * r, r * .8, X - s * r, -.03); } else if (w.style === 'swim') c.ellipse(X, 0, r * 1.05, r * .8, 0, 0, TAU); else c.roundRect(X - r, -r * .8, r * 2, r * 1.6, .06); c.fillStyle = w.style === 'swim' ? 'rgba(80,220,255,.45)' : 'rgba(255,255,255,.2)'; c.fill(); c.stroke(); c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = .03; c.beginPath(); c.moveTo(X - r * .5, r * .1); c.lineTo(X - r * .1, -r * .45); c.stroke(); c.strokeStyle = w.col; c.lineWidth = .06; }; if (w.style !== 'mono') L(-1); L(1); c.beginPath(); if (w.style === 'mono') { c.moveTo(e, r); c.quadraticCurveTo(e + .3 + w.sh, r + .3, e + .15 + w.sh * .6, r + .7); c.lineWidth = .025; } else { c.moveTo(-e + r, 0); c.quadraticCurveTo(0, -.1, e - r, 0); } c.stroke(); }
+  else WIG[w.style](W, w, line);
+  c.restore();
+}
+const blob = (pts, r) => { const col = c.fillStyle; for (let k = 0; k < 2; k++) { c.fillStyle = k ? col : 'rgba(30,15,40,1)'; c.beginPath(); for (const p of pts) { const q = (p[2] || r) + (k ? 0 : .045); c.moveTo(p[0] + q, p[1]); c.arc(p[0], p[1], q, 0, TAU); } c.fill(); } };
+const cap = (W, h, lo = .12) => { c.beginPath(); c.moveTo(-W * 1.02, lo); c.bezierCurveTo(-W * 1.1, -h, W * 1.1, -h, W * 1.02, lo); c.quadraticCurveTo(W * .5, -.12, 0, -.06); c.quadraticCurveTo(-W * .5, -.12, -W * 1.02, lo); c.closePath(); c.fill(); c.stroke(); };
+const WIG = {
+  curl(W) { const p = []; for (let i = 0; i <= 8; i++) { const a = Math.PI + i / 8 * Math.PI; p.push([Math.cos(a) * W, Math.sin(a) * .42 + .1, .24]); if (i % 2) p.push([Math.cos(a) * W * .55, Math.sin(a) * .55 - .08, .27]); } blob(p, .2); },
+  pomp(W) { cap(W, .55); c.beginPath(); c.moveTo(-W * .8, -.12); c.bezierCurveTo(-W * 1.3, -1.05, W * 1.2, -1.15, W * .95, -.3); c.quadraticCurveTo(W * .3, .05, -W * .8, -.12); c.fill(); c.stroke(); c.strokeStyle = 'rgba(255,255,255,.45)'; c.beginPath(); c.moveTo(-W * .55, -.5); c.quadraticCurveTo(0, -.85, W * .5, -.62); c.stroke(); },
+  bowl(W) { c.beginPath(); c.moveTo(-W * 1.12, .34); c.bezierCurveTo(-W * 1.35, -.85, W * 1.35, -.85, W * 1.12, .34); c.lineTo(W * .85, .1); for (let i = 5; i >= -5; i--) c.lineTo(W * .16 * i, i % 2 ? .16 : .08); c.lineTo(-W * .85, .1); c.closePath(); c.fill(); c.stroke(); },
+  mohawk(W) { c.beginPath(); c.moveTo(-W * .3, .02); for (let i = 0; i <= 6; i++) { const u = i / 6 * 2 - 1; c.lineTo(u * W * .75, -.85 + u * u * .35); c.lineTo((u + .16) * W * .5, -.3); } c.lineTo(W * .3, .02); c.closePath(); c.fill(); c.stroke(); },
+  hive(W, w) { blob([[0, -.12, W * .8], [0, -.5, W * .66], [w.sh * .1, -.85, W * .48], [w.sh * .2, -1.1, W * .27]]); c.strokeStyle = w.col2; c.lineWidth = .08; c.beginPath(); c.moveTo(-W * .62, -.33); c.quadraticCurveTo(0, -.14, W * .62, -.33); c.stroke(); },
+  toupee(W) { c.beginPath(); c.moveTo(-W * .55, -.02); for (let i = 0; i <= 10; i++) { const u = i / 5 - 1; c.lineTo(u * W * .6, -.3 + u * u * .22 - (i % 2) * .09); } c.lineTo(W * .55, -.02); for (let i = 9; i > 0; i--) c.lineTo((i / 5 - 1) * W * .55, -.03 + (i % 2) * .09); c.closePath(); c.fill(); c.stroke(); },
+  spike(W) { c.beginPath(); for (let i = 0; i <= 14; i++) { const a = Math.PI + i / 14 * Math.PI, q = i % 2 ? 1.02 : .5; c.lineTo(Math.cos(a) * W * (i % 2 ? 1.45 : 1), .1 + Math.sin(a) * q); } c.quadraticCurveTo(0, -.1, -W, .1); c.closePath(); c.fill(); c.stroke(); },
+  buns(W, w) { blob([[-W * .85, -.38, .3], [W * .85, -.38, .3]]); cap(W, .6); c.fillStyle = w.col2; for (const s of [-1, 1]) { el(s * W * .7, -.18, .1, .07, s); c.fill(); } },
+  pot(W, w) { c.fillStyle = '#d4693f'; c.beginPath(); c.moveTo(-W * .55, 0); c.lineTo(-W * .72, -.55); c.lineTo(W * .72, -.55); c.lineTo(W * .55, 0); c.closePath(); c.fill(); c.stroke(); rr(-W * .8, -.68, W * 1.6, .17, .04); c.fill(); c.stroke(); c.strokeStyle = '#2f9b4d'; c.lineWidth = .06; c.beginPath(); c.moveTo(0, -.68); c.lineTo(w.sh * .4, -1.05); c.stroke(); c.fillStyle = w.col2; for (let i = 0; i < 6; i++) { el(w.sh * .4 + Math.cos(i * 1.05) * .13, -1.08 + Math.sin(i * 1.05) * .13, .09, .09); c.fill(); } c.fillStyle = '#ffd84a'; el(w.sh * .4, -1.08, .08, .08); c.fill(); },
+  cone(W, w) { c.beginPath(); c.moveTo(-W * .5, .02); c.lineTo(w.sh * .3, -1.1); c.lineTo(W * .5, .02); c.quadraticCurveTo(0, .15, -W * .5, .02); c.fill(); c.stroke(); c.fillStyle = w.col2; for (const p of [[-.1, -.2], [.12, -.35], [-.03, -.6]]) { el(p[0], p[1], .06, .06); c.fill(); } blob([[w.sh * .3, -1.12, .13]]); },
+  nest(W, w) { c.fillStyle = '#9b6b3a'; el(0, -.12, W * .8, .24); c.fill(); c.stroke(); c.strokeStyle = '#6b4520'; c.lineWidth = .035; c.beginPath(); for (let i = 0; i < 9; i++) { const u = i / 4 - 1; c.moveTo(u * W * .75, -.22 + (i % 3) * .06); c.lineTo(u * W * .5 + .2, -.02 - (i % 2) * .12); } c.stroke(); c.fillStyle = '#ffe14d'; blob([[w.sh * .2, -.42, .2]]); c.fillStyle = '#ff8a2a'; c.beginPath(); c.moveTo(.16 + w.sh * .2, -.47); c.lineTo(.36 + w.sh * .2, -.42); c.lineTo(.16 + w.sh * .2, -.37); c.fill(); c.fillStyle = '#222'; el(.08 + w.sh * .2, -.48, .03, .035); c.fill(); },
+  flat(W) { c.beginPath(); c.moveTo(-W, .08); c.lineTo(-W * .95, -.62); c.lineTo(W * .95, -.62); c.lineTo(W, .08); c.quadraticCurveTo(0, -.14, -W, .08); c.closePath(); c.fill(); c.stroke(); }
+};
+function drawHead(f) { drawEars(f); skin(f); drawFeatures(f); drawBald(f); for (const t of ['glasses', 'wig', 'teeth']) for (const w of f.wear) if (w.type === t) drawWear(f, w); }
+function drawBg() {
+  const s = scene, W = halfW + 1.6, H = Math.max(halfH, cy / S) + 1.6, h = s.h; c.fillStyle = hsl(h, 48, s.l); c.fillRect(-W, -H, W * 2, H * 2); c.fillStyle = hsl(h + 10, 52, s.l + 7); const R = hyp(W, H), t = time * .12;
+  if (s.kind === 'rays') { c.beginPath(); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + t; c.moveTo(0, 0); c.lineTo(Math.cos(a) * R, Math.sin(a) * R); c.lineTo(Math.cos(a + .26) * R, Math.sin(a + .26) * R); } c.fill(); }
+  else if (s.kind === 'dots') { c.beginPath(); const o = (time * .2) % .8; for (let y = -H; y < H; y += .8) for (let x = -W; x < W + .8; x += .8) { const X = x + o - .4, Y = y + o; c.moveTo(X + .2, Y); c.arc(X, Y, .2, 0, TAU); } c.fill(); }
+  else if (s.kind === 'stripes') { c.beginPath(); for (let x = -W - H * 2 + (time * .2) % 1; x < W; x += 1) { c.moveTo(x, H); c.lineTo(x + .5, H); c.lineTo(x + .5 + H, -H); c.lineTo(x + H, -H); } c.fill(); }
+  else if (s.kind === 'rings') { c.strokeStyle = c.fillStyle; c.lineWidth = .3; for (let r = (time * .25) % .7; r < R; r += .7) { el(0, 0, r, r); c.stroke(); } }
+  else { c.beginPath(); for (let y = -4; y < 5; y++) for (let x = -7; x < 8; x++) if ((x + y) & 1) c.rect(x * .7, y * .7, .7, .7); c.fill(); }
+  // an audience that jumps with every slap
+  const y0 = halfH - .28, sx = halfW + .1; for (let i = 0; i < s.heads.length; i++) { const q = s.heads[i], X = q.x * sx, Y = y0 - q.y - Math.max(0, crowd.y * (.4 + (i % 3) * .3)) - Math.abs(Math.sin(time * 2.2 + q.ph)) * .05; c.fillStyle = hsl(q.hue, 42, 17 + (i % 2) * 4); el(X, Y, q.r, q.r * 1.1); c.fill(); c.fillRect(X - q.r * 1.2, Y + q.r * .8, q.r * 2.4, 2); if (q.ear > .6) { el(X - q.r * .7, Y - q.r * .9, q.r * .35, q.r * .35); c.fill(); el(X + q.r * .7, Y - q.r * .9, q.r * .35, q.r * .35); c.fill(); } const big = 1 + clamp(crowd.y * 1.5, 0, .8); c.fillStyle = '#fff'; for (const e of [-1, 1]) { el(X + e * q.r * .36, Y - q.r * .15, q.r * .22 * big, q.r * .25 * big); c.fill(); } c.fillStyle = '#111'; const g = clamp((face.head.x - X) * .3, -1, 1); for (const e of [-1, 1]) { el(X + e * q.r * .36 + g * q.r * .1, Y - q.r * .2, q.r * .09, q.r * .1); c.fill(); } }
+}
+function draw(ctx) {
+  c = ctx; c.save(); c.translate(cx + Toy.shk.x, cy + Toy.shk.y); c.scale(S, S); const inc = incoming();
+  c.save(); c.translate(-sway.x * .95 + kick.x, -sway.y * .7 + kick.y); c.rotate(sway.x * .16 + kick.a * .25); const z = 1 + Math.abs(sway.x) * .05; c.scale(z, z);
+  drawBg(); if (!face.off) { drawBody(face); drawHead(face); } for (const f of olds) { c.save(); c.translate(f.head.x, f.head.y); c.scale(f.sc, f.sc); c.translate(-f.head.x, -f.head.y); drawHead(f); c.restore(); } Toy.drawParts(c);
+  if (face.dizzy > 0) for (let i = 0; i < 5; i++) { const a = time * 5 + i * TAU / 5, X = face.head.x + Math.cos(a) * 1, Y = face.head.y - face.hT * .95 + Math.sin(a) * .25; c.save(); c.translate(X, Y); c.rotate(a * 1.7); c.fillStyle = i % 2 ? '#ffe14d' : '#fff'; c.strokeStyle = '#0007'; c.lineWidth = .03; c.beginPath(); for (let k = 0; k < 10; k++) { const b = k * TAU / 10, r = k % 2 ? .07 : .16; c.lineTo(Math.cos(b) * r, Math.sin(b) * r); } c.closePath(); c.fill(); c.stroke(); c.restore(); }
+  c.restore();
+  // your gloves
+  for (const q of hands.values()) { const v = hyp(q.vx, q.vy), k = clamp(v * .022, 0, .45), a = Math.atan2(q.vy, q.vx), g = q.live || q.grab; c.save(); if (v > 5 && g) { c.globalAlpha = .28; for (let i = 1; i < 4; i++) { c.save(); c.translate(q.x - q.vx * .011 * i, q.y - q.vy * .011 * i); c.rotate(q.a); c.scale(q.side, 1); hand('#fff', '#fff', null, true); c.restore(); } c.globalAlpha = 1; } c.translate(q.x, q.y); c.rotate(a); c.scale(1 + k, 1 - k * .6); c.rotate(-a + q.a); const s = (q.grab ? .78 : 1) * q.sc * (g ? 1.05 : .7); c.scale(q.side * s, s); c.globalAlpha = g ? (q.auto && !Toy.preview ? .75 : 1) : .35; hand('#fffaf0', '#2a2230', q.player ? '#46b7ff' : '#ff4d5e'); c.restore(); }
+  // the big hand and its rubber arm
+  const o = opp; if (o.y < 3.1 || o.st !== 'rest') {
+    const f = face, px = o.st === 'swing' || o.st === 'wrap' ? 2.6 : 1, hx = o.x - sway.x * px + kick.x, hy = o.y - sway.y * px, wx = o.st === 'wrap' || o.st === 'tangle' ? -o.side : o.side; c.lineCap = 'round';
+    for (let k = 0; k < 2; k++) { c.strokeStyle = k ? f.suit : '#1b1424'; c.lineWidth = (k ? .26 : .35) * lerp(1, o.s, .6); c.beginPath(); c.moveTo(o.side * f.shoulder * .95 - sway.x, 2.35); c.quadraticCurveTo(wx * (Math.abs(hx) * .7 + .8), 1.5, hx, hy + .25 * o.s); c.stroke(); }
+    c.save(); c.translate(hx, hy); c.rotate(o.a); c.scale(-o.side * o.s, o.s); hand(f.skin, f.line, f.suit2); c.restore();
+    if (o.st === 'wind') { const u = clamp(o.t / o.d, 0, 1); c.strokeStyle = '#fff'; c.lineWidth = .05; c.beginPath(); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + o.t * 3, r = .75 + o.s * .2 + Math.sin(o.t * 30) * .04; c.moveTo(hx + Math.cos(a) * r, hy - .2 + Math.sin(a) * r); c.lineTo(hx + Math.cos(a) * (r + .1 + .16 * u), hy - .2 + Math.sin(a) * (r + .1 + .16 * u)); } c.stroke(); }
+  }
+  // its print on your side of the glass
+  for (const p of prints) { c.save(); c.globalAlpha = clamp((1.7 - p.t) / .9, 0, 1) * .62; c.translate(p.x, p.y + .15); c.rotate(p.a); c.scale(-p.side * p.s * (2 - p.sq), p.s * p.sq * (1 + Math.max(0, p.t - .35) * .12)); hand(face.skin, '#fff', null, true); c.restore(); }
+  if (pops) { c.globalAlpha = .9; c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; const y = (30 - cy) / S; c.font = `800 ${26 / S * (1 + .5 * Math.max(0, .3 - face.t))}px system-ui,"Malgun Gothic",sans-serif`; c.strokeStyle = 'rgba(20,20,30,.55)'; c.lineWidth = 5 / S; c.strokeText(pops, 0, y); c.fillText(pops, 0, y); c.globalAlpha = 1; }
+  c.restore();
+}
+Toy.start({
+  reset, step, draw, resize, hint: '휙 때리고, 큰 손이 오면 휙 피해요',
+  down(p) { demo = false; const q = newHand(p.id, X2(p.x), Y2(p.y)); q.hist.push([q.x, q.y, time]); if (!q.coming) snd.noise(700, 1200, .04, .05, 'bandpass'); },
+  move(p) { const q = hands.get(p.id); if (q) { q.tx = X2(p.x); q.ty = Y2(p.y); } },
+  up(p) { const q = hands.get(p.id); if (!q) return; q.x = q.tx; q.y = q.ty; if (!q.pass && !q.grab && hyp(q.tx - q.ox, q.ty - q.oy) > .1) stepHands(1 / 120); release(q); hands.delete(p.id); },
+  key(k) { const d = k === 'ArrowLeft' ? -1 : k === 'ArrowRight' ? 1 : 0; if (!d) return; demo = false; if (incoming()) { if (sway.cool <= 0) dodge(d, 0); } else auto(0, d, .8, rnd(-.4, .4)); }
+});
+window.SLAP = { get s() { return { st: opp.st, t: opp.t, d: opp.d, fake: opp.fake, side: opp.side, pops, level, dmg: face.dmg, hp: face.hp, cx, cy, S, W: face.W, hC: face.hC, hT: face.hT, mood: face.mood, hx: face.head.x, hy: face.head.y, ha: face.head.a, hands: hands.size, prints: prints.length, dizzy: face.dizzy, wear: face.wear.map(w => w.type[0] + (w.on ? 1 : 0)).join(''), bad: face.x.some(v => !isFinite(v)) }; } };
+
+})();</script>
+</body></html>
