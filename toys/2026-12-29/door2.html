@@ -592,33 +592,44 @@ const SIM2 = (() => {
 // Two windows of one browser do not need any of that: they find each other over a BroadcastChannel (?web=1 forbids it, for tests).
 // ?broker=127.0.0.1:9000 uses a PeerServer there (test only). ?lag=100 holds every outgoing message back 100 ms (test only).
 const NET = (() => {
-  const Q = new URLSearchParams(location.search), LAG = +Q.get('lag') || 0, PRE = 'door2-toy-', SAY = 9500, BROKER = /^[\w.-]+:\d+$/.test(Q.get('broker') || '') ? { host: Q.get('broker').split(':')[0], port: +Q.get('broker').split(':')[1], path: '/', secure: false } : {}, ID = Math.random().toString(36).slice(2), N = { state: 'off', role: '', room: '', up: false, rtt: 0, err: '', sent: 0, got: 0, bytes: 0, last: 0, onup() { }, ondown() { }, onmsg() { }, onchange() { } };
+  const Q = new URLSearchParams(location.search), LAG = +Q.get('lag') || 0, PRE = 'door2-toy-', SAY = 20000, NOBODY = 9500, BROKER = /^[\w.-]+:\d+$/.test(Q.get('broker') || '') ? { host: Q.get('broker').split(':')[0], port: +Q.get('broker').split(':')[1], path: '/', secure: false } : {}, ID = Math.random().toString(36).slice(2), N = { state: 'off', role: '', room: '', up: false, rtt: 0, err: '', sent: 0, got: 0, bytes: 0, last: 0, trace: [], onup() { }, ondown() { }, onmsg() { }, onchange() { } };
   // Direct paths only: these two tell each browser its outside address and see no game data. There is no relay (the free ones PeerJS lists are
   // gone since at least 2026-12), so two networks that both block direct paths cannot play; a relay would be one more line here.
-  const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }], iceCandidatePoolSize: 2 };
-  let peer = null, conn = null, gen = 0, began = 0, tryAt = 0, connAt = 0, fails = 0, bc = null, helloAt = 0, q = [], parts = {}, pid = 0;
-  const set = (s, e = '') => { if (N.state !== s || N.err !== e) { N.state = s; N.err = e; N.onchange(); } };
+  const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] };
+  // no iceCandidatePoolSize: with 2, one connection in seven reached "checking" and stayed dead (6 of 42 against 0 of 28 without, Chromium, 2026-12)
+  let peer = null, conn = null, cands = new Map(), gen = 0, began = 0, tryAt = 0, nextOpen = 0, reconBy = 0, no = false, calls = 0, fails = 0, bc = null, helloAt = 0, q = [], parts = {}, pid = 0;
+  const set = (s, e = '') => { if (N.state !== s || N.err !== e) { note('=', s, s === 'fail' ? why : ''); N.state = s; N.err = e; N.onchange(); } };
+  // what happened when, in seconds since joining began; no addresses, no room name. Toy.d2.NET.trace.join('\n'), and in short under a failure text
+  const note = (...a) => { N.trace.push(((performance.now() - began) / 1000).toFixed(1) + ' ' + a.join(' ')); if (N.trace.length > 150) N.trace.splice(20, 1); };
+  N.line = () => (N.role === 'host' ? 'H ' : 'G ') + N.trace.slice(-14).join(' / ');
   const newRoom = () => { const a = 'abcdefghjkmnpqrstuvwxyz23456789', b = new Uint8Array(10); crypto.getRandomValues(b); return Array.from(b, x => a[x % a.length]).join(''); };
-  const WHY = { gone: '친구 방이 안 보여요. 친구가 이 게임을 켜 두었는지 확인해 주세요.', broker: '연결을 도와주는 서버에 닿지 않아요. 인터넷을 확인해 주세요.', path: '친구는 찾았는데 두 인터넷이 서로 막혀 있어요. 계속 해 보고 있어요. 한쪽이 다른 와이파이나 휴대폰 데이터로 바꿔 보면 될 수도 있어요.', full: '이 방에는 벌써 둘이 있어요.', old: '이 브라우저로는 둘이 할 수 없어요. 크롬이나 사파리로 열어 주세요.' };
+  const WHY = { gone: '친구 방이 안 보여요. 친구가 이 게임을 켜 두었는지 확인해 주세요.', broker: '연결을 도와주는 서버에 닿지 않아요. 인터넷을 확인해 주세요.', path: '친구는 찾았는데 두 인터넷이 서로 막혀 있어요. 한쪽이 다른 와이파이나 휴대폰 데이터로 바꿔 보면 될 수도 있어요.', full: '이 방에는 벌써 둘이 있어요.', old: '이 브라우저로는 둘이 할 수 없어요. 크롬이나 사파리로 열어 주세요.' };
   let why = 'broker';
-  function kill() { gen++; if (conn && conn === conn2) return void (peer && peer.destroy(), peer = null); try { conn && conn.close(); } catch (e) { } try { peer && peer.destroy(); } catch (e) { } peer = conn = null; }
-  function down(quick) { if (!N.up) return; N.up = false; q = []; parts = {}; began = performance.now(); why = 'gone'; set('lost'); N.ondown(quick); }
+  function kill() { gen++; for (const c of [...cands.keys()]) shut(c); if (conn !== conn2) conn = null; try { peer && peer.destroy(); } catch (e) { } peer = null; }
+  function shut(c) { cands.delete(c); try { c.close(); } catch (e) { } }
+  function down(quick) { if (!N.up) return; N.up = false; q = []; parts = {}; note('line lost'); began = performance.now(); why = 'gone'; no = false; nextOpen = Math.min(nextOpen, began); set('lost'); N.ondown(quick); }
+  function gone(c) { cands.delete(c); if (conn !== c) return; conn = [...cands.keys()].find(o => o.open) || null; if (!conn) { down(true); tryAt = performance.now() - 3000; } }
+  // One line that is being set up. There may be two or three at once: a second call does not cut off the first, whichever opens is used.
+  // The friend's side chooses and closes the others; the host answers on the line it last heard from.
   function attach(c) {
-    const g = gen; conn = c; connAt = performance.now(); q = []; parts = {};
-    c.on('open', () => { if (g !== gen || conn !== c) return; N.up = true; N.last = performance.now(); set('up'); N.onup(); });
-    c.on('data', s => { if (g !== gen || conn !== c || typeof s !== 'string') return; N.last = performance.now(); N.got++; take(s); });
-    c.on('close', () => { if (g === gen && conn === c) { conn = null; down(true); tryAt = performance.now() - 7500; } });
-    c.on('error', () => { if (g === gen && conn === c) { conn = null; down(true); } });
+    const g = gen, k = '#' + ++calls; cands.set(c, performance.now());
+    const pc = c.peerConnection, seen = {}; if (pc) { pc.addEventListener('iceconnectionstatechange', () => note(k, 'ice', pc.iceConnectionState)); pc.addEventListener('connectionstatechange', () => note(k, 'conn', pc.connectionState)); pc.addEventListener('signalingstatechange', () => { if (pc.signalingState === 'stable') note(k, 'both sides described'); }); pc.addEventListener('icecandidate', e => { const t = e.candidate && e.candidate.type; if (t && !seen[t]) { seen[t] = 1; note(k, 'my', t); } }); }
+    c.on('open', () => {
+      if (g !== gen || !cands.has(c)) return; note(k, 'open'); if (N.up) { if (N.role === 'guest') shut(c); return; }
+      conn = c; q = []; parts = {}; if (N.role === 'guest') for (const o of [...cands.keys()]) if (o !== c) shut(o); N.up = true; N.last = performance.now(); set('up'); N.onup();
+    });
+    c.on('data', s => { if (g !== gen || !cands.has(c) || typeof s !== 'string') return; if (conn !== c) { if (N.role === 'guest' || !N.up) return; conn = c; } N.last = performance.now(); N.got++; take(s); });
+    c.on('close', () => { if (g === gen) gone(c); }); c.on('error', e => { if (g === gen) { note(k, 'error', e && e.type || ''); gone(c); } });
   }
   function take(s) {
     let m; try { m = JSON.parse(s); } catch (e) { return; }
     if (m.t === '_c') { const p = parts[m.id] = parts[m.id] || []; p[m.i] = m.d; if (p.filter(x => x !== undefined).length === m.n) { delete parts[m.id]; take(p.join('')); } return; }
     if (m.t === '_full') { why = 'full'; kill(); set('fail', WHY.full); return; }
-    if (m.t === '_bye') { const c = conn; conn = null; down(true); try { c && c.close(); } catch (e) { } return; }
+    if (m.t === '_bye') { const c = conn; conn = null; down(true); if (c) shut(c); return; }
     N.onmsg(m);
   }
   // ---- the other window of this same browser ----
-  function local(mate) { const o = conn; if (o && o !== conn2) try { o.close(); } catch (e) { } conn = conn2 = { mate, open: true, send: s => bc.postMessage({ from: ID, to: mate, s }), close() { this.open = false; bc.postMessage({ from: ID, to: mate, bye: 1 }); } }; q = []; parts = {}; N.up = true; N.last = performance.now(); set('up'); N.onup(); }
+  function local(mate) { note('same browser'); conn = null; for (const c of [...cands.keys()]) shut(c); conn = conn2 = { mate, open: true, send: s => bc.postMessage({ from: ID, to: mate, s }), close() { this.open = false; bc.postMessage({ from: ID, to: mate, bye: 1 }); } }; q = []; parts = {}; N.up = true; N.last = performance.now(); set('up'); N.onup(); }
   let conn2 = null;
   function listen() {
     if (bc) bc.close(); bc = null; if (Q.has('web') || typeof BroadcastChannel !== 'function') return; bc = new BroadcastChannel(PRE + N.room);
@@ -631,42 +642,56 @@ const NET = (() => {
     };
   }
   // ---- everyone else ----
-  const call = () => { connAt = tryAt = performance.now(); attach(peer.connect(PRE + N.room, { reliable: true, serialization: 'raw' })); };
+  const found = () => [...cands.keys()].some(c => c.peerConnection && (c.peerConnection.remoteDescription || c.peerConnection.iceConnectionState !== 'new')), RETRY = [4000, 5000, 7000, 10000, 15000, 30000];
+  const call = () => { tryAt = performance.now(); note('call'); attach(peer.connect(PRE + N.room, { reliable: true, serialization: 'raw' })); };
   function open() {
-    kill(); fails++; const g = gen; tryAt = performance.now(); if (typeof Peer !== 'function' || typeof RTCPeerConnection !== 'function') { set('fail', WHY.old); return; }
+    kill(); const g = gen; if (typeof Peer !== 'function' || typeof RTCPeerConnection !== 'function') { set('fail', WHY.old); return; }
+    // A browser opens only one WebSocket at a time to one address: one that gets stuck while opening blocks all later ones, in every tab.
+    // So one that has not opened after 4 s is given up and tried anew, more slowly each time.
+    nextOpen = performance.now() + RETRY[Math.min(fails++, 5)]; note('broker?');
     const host = N.role === 'host', p = peer = host ? new Peer(PRE + N.room, { config: ICE, ...BROKER }) : new Peer({ config: ICE, ...BROKER });
-    p.on('open', () => { if (g !== gen) return; fails = 0; if (N.up) return; why = 'gone'; if (host) { if (!N.up) set(N.state === 'lost' ? 'lost' : 'wait'); } else call(); });
+    p.on('open', () => { if (g !== gen) return; note('broker ok'); fails = 0; reconBy = 0; if (N.up) return; why = 'gone'; if (host) { if (N.state !== 'lost') set('wait'); } else call(); });
     p.on('connection', c => {
-      if (g !== gen) return c.close();
-      // a friend who reloaded comes back before we notice the old line is dead; only a line that is really talking keeps others out
-      if (N.up && conn && performance.now() - N.last < 1500) { c.on('open', () => { try { c.send('{"t":"_full"}'); } catch (e) { } setTimeout(() => c.close(), 600); }); return; }
-      const o = conn; conn = null; if (N.up) down(true); try { o && o.close(); } catch (e) { } attach(c);
+      if (g !== gen) return c.close(); note('called');
+      if (!conn || c.peer !== conn.peer) {
+        // a friend who reloaded comes back before we notice the old line is dead; only a line that is really talking keeps others out
+        if (N.up && conn && performance.now() - N.last < 1500) { c.on('open', () => { try { c.send('{"t":"_full"}'); } catch (e) { } setTimeout(() => c.close(), 600); }); return; }
+        for (const o of [...cands.keys()]) if (o.peer !== c.peer) { if (o === conn) conn = null; shut(o); } if (N.up) { conn = null; down(true); }
+      }
+      attach(c);
     });
-    p.on('disconnected', () => { if (g === gen && !p.destroyed) setTimeout(() => { if (g === gen && !p.destroyed && p.disconnected) try { p.reconnect(); } catch (e) { } }, 1500); });
-    p.on('error', e => { if (g !== gen || N.up) return; const k = e && e.type; if (k === 'browser-incompatible') { set('fail', WHY.old); return; } why = k === 'peer-unavailable' ? 'gone' : k === 'webrtc' ? 'path' : k === 'unavailable-id' ? why : 'broker'; if (k === 'peer-unavailable') conn = null; tryAt = performance.now() - (k === 'peer-unavailable' ? 6500 : 7000); });
+    p.on('disconnected', () => { if (g !== gen) return; note('broker lost'); nextOpen = Math.min(nextOpen, performance.now() + 1500); });
+    p.on('error', e => {
+      if (g !== gen) return; const k = e && e.type; note('error', k); if (N.up) return; if (k === 'browser-incompatible') { set('fail', WHY.old); return; }
+      if (k === 'peer-unavailable') { why = 'gone'; no = true; for (const c of [...cands.keys()]) shut(c); tryAt = performance.now(); } else if (k !== 'webrtc') { if (k !== 'unavailable-id') why = 'broker'; nextOpen = Math.min(nextOpen, performance.now() + 1500 * Math.min(fails, 8)); }
+    });
   }
-  // called about 60 times a second from the worker clock, also in a hidden window
+  // called about 100 times a second from the worker clock, also in a hidden window
   N.tick = now => {
     while (q.length && q[0][0] <= now) raw(q.shift()[1]);
-    if (N.state === 'off' || N.up || why === 'full') return;
-    if (N.role === 'guest' || !peer || peer.destroyed || !peer.open) {
-      if (conn && now - connAt > 6000) why = 'path';
-      // ask again after 9 s, or 2.5 s after a clear no, over the socket we already have; a new socket only when there is none, and then
-      // slower and slower (a page left open all day must not keep knocking on somebody else's free server)
-      if (N.role === 'guest' && bc && now - helloAt > 500) { helloAt = now; bc.postMessage({ from: ID, hello: 1 }); }
-      if (N.role === 'guest' && peer && peer.open) { if (now - tryAt > (conn ? 16000 : 9000)) { const o = conn; conn = null; try { o && o.close(); } catch (e) { } call(); } } else if (now - tryAt > 9000 + Math.min(fails, 7) * 3000 * (fails > 2)) open();
-      if (now - began > SAY && N.state !== 'fail') set('fail', WHY[why]);
+    if (N.state === 'off' || why === 'full') return;
+    if (N.up) { // while playing, the broker only matters for a friend who has to come back: no hurry, but never leave a socket stuck half open
+      if (conn === conn2 || !peer || peer.destroyed || peer.open || N.role !== 'host') return;
+      if (peer.disconnected) { if (now > nextOpen) { nextOpen = now + 30000; reconBy = now + 5000; try { peer.reconnect(); } catch (e) { } } } else if (reconBy && now > reconBy) { reconBy = 0; peer.disconnect(); nextOpen = now + 30000; } return;
     }
+    if (N.role === 'guest' && bc && now - helloAt > 500) { helloAt = now; bc.postMessage({ from: ID, hello: 1 }); }
+    if (!peer || peer.destroyed || !peer.open) { if (now > nextOpen && !found()) open(); }
+    else if (N.role === 'guest') {
+      if (found()) { why = 'path'; no = false; } for (const [c, t] of [...cands]) if (now - t > 16000) shut(c);
+      // a second call after 3 s next to the first one, or 1.5 s after a clear "nobody there"
+      if (cands.size < 3 && now - tryAt > (no && !cands.size ? 1500 : 3000)) call();
+    }
+    if (N.state !== 'fail' && N.state !== 'wait' && !(N.role === 'host' && peer && peer.open) && now - began > (why === 'gone' && no ? NOBODY : SAY)) set('fail', WHY[why]);
   };
   const raw = s => { if (conn && conn.open) try { conn.send(s); N.sent++; N.bytes += s.length; } catch (e) { } };
   N.send = m => { if (!N.up) return; const s = JSON.stringify(m), at = performance.now() + LAG, out = LAG ? x => q.push([at, x]) : raw; if (s.length < 9000) out(s); else { const id = ++pid, n = Math.ceil(s.length / 8000); for (let i = 0; i < n; i++) out(JSON.stringify({ t: '_c', id, i, n, d: s.slice(i * 8000, i * 8000 + 8000) })); } };
-  N.start = (role, room) => { N.role = role; N.room = room || newRoom(); began = performance.now(); why = 'broker'; N.up = false; try { sessionStorage.setItem('door2-room', role + ':' + N.room); } catch (e) { } set('join'); fails = 0; listen(); open(); return N.room; };
-  N.retry = () => { began = performance.now(); why = 'gone'; set('join'); fails = 0; open(); };
+  N.start = (role, room) => { N.role = role; N.room = room || newRoom(); began = performance.now(); N.trace.length = 0; why = 'broker'; no = false; N.up = false; try { sessionStorage.setItem('door2-room', role + ':' + N.room); } catch (e) { } set('join'); fails = 0; listen(); open(); return N.room; };
+  N.retry = () => { began = performance.now(); note('again'); why = 'broker'; no = false; set('join'); fails = 0; open(); };
   // nothing heard for a while although the line looks open: treat it as cut and let the retry loop work
-  N.drop = () => { const c = conn; conn = null; down(false); try { c && c.close(); } catch (e) { } if (N.role === 'guest') tryAt = performance.now() - 8000; helloAt = 0; };
+  N.drop = () => { const c = conn; conn = null; down(false); if (c) shut(c); tryAt = performance.now() - 4500; helloAt = 0; };
   N.link = () => location.href.split(/[?#]/)[0] + '?room=' + N.room;
   N.saved = () => { const r = Q.get('room'); if (r && /^[a-z0-9]{6,20}$/.test(r)) return ['guest', r]; try { const [a, b] = (sessionStorage.getItem('door2-room') || '').split(':'); if (a === 'host' && b) return [a, b]; } catch (e) { } return null; };
-  addEventListener('pagehide', () => { if (conn && conn.open) try { conn.send('{"t":"_bye"}'); } catch (e) { } });
+  addEventListener('pagehide', () => { if (conn && conn.open) try { conn.send('{"t":"_bye"}'); } catch (e) { } if (peer && !peer.open) try { peer.destroy(); } catch (e) { } });
   addEventListener('pageshow', e => { if (e.persisted && N.state !== 'off') N.retry(); });
   return N;
 })();
@@ -901,12 +926,12 @@ function up(p, cancelled) { // a fling or a grab that was let go before the litt
 }
 
 // ---------- link, waiting, trouble ----------
-let box = null, bBtn, bMsg, bLink, copied = 0;
+let box = null, bBtn, bMsg, bLink, bLog, copied = 0;
 function buildUi() {
   const css = document.createElement('style'); css.textContent = `#d2{position:fixed;z-index:6;display:flex;flex-direction:column;align-items:center;gap:8px;color:#fff;text-align:center;font:600 15px/1.35 system-ui,"Malgun Gothic","Apple SD Gothic Neo",sans-serif;pointer-events:none;word-break:keep-all}
 #d2 button{pointer-events:auto;border:0;border-radius:28px;min-height:56px;padding:0 24px;background:#ffd23f;color:#2b2350;font:900 20px system-ui,"Malgun Gothic","Apple SD Gothic Neo",sans-serif;box-shadow:0 5px 0 #c98f10;cursor:pointer;touch-action:manipulation}#d2 button:active{transform:translateY(4px);box-shadow:0 1px 0 #c98f10}#d2 button:focus-visible{outline:3px solid #fff}
-#d2 p{margin:0;background:rgba(20,16,50,.72);padding:7px 13px;border-radius:14px}#d2 code{pointer-events:auto;-webkit-user-select:all;user-select:all;font:600 13px ui-monospace,Consolas,monospace;background:#fff;color:#2b2350;padding:6px 10px;border-radius:10px;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere;word-break:break-all}#d2 [hidden]{display:none}`;
-  document.head.appendChild(css); box = document.createElement('div'); box.id = 'd2'; box.innerHTML = '<p hidden role="status"></p><button type="button" hidden></button><code hidden></code>'; [bMsg, bBtn, bLink] = box.children; document.body.appendChild(box); bBtn.onclick = press;
+#d2 p{margin:0;background:rgba(20,16,50,.72);padding:7px 13px;border-radius:14px}#d2 code{pointer-events:auto;-webkit-user-select:all;user-select:all;font:600 13px ui-monospace,Consolas,monospace;background:#fff;color:#2b2350;padding:6px 10px;border-radius:10px;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere;word-break:break-all}#d2 small{pointer-events:auto;-webkit-user-select:all;user-select:all;font:500 10px/1.3 ui-monospace,Consolas,monospace;opacity:.75;overflow-wrap:anywhere;max-width:100%}#d2 [hidden]{display:none}`;
+  document.head.appendChild(css); box = document.createElement('div'); box.id = 'd2'; box.innerHTML = '<p hidden role="status"></p><button type="button" hidden></button><code hidden></code><small hidden></small>'; [bMsg, bBtn, bLink, bLog] = box.children; document.body.appendChild(box); bBtn.onclick = press;
 }
 async function press() {
   if (NET.state === 'fail') { NET.retry(); return; }
@@ -921,10 +946,11 @@ function ui2() {
   else if (s === 'off') btn = '친구 부르기';
   else if (s === 'fail') { msg = NET.err; if (!/벌써/.test(msg)) btn = '다시 연결'; link = host; }
   else if (mode === 'net' && s !== 'up') { msg = solo ? '친구가 나갔어요. 봇이 대신 뛰어요. 같은 링크로 다시 들어오면 이어져요.' : `친구가 끊겼어요. 기다리는 중… ${Math.max(0, secs)}`; link = host && solo; if (link) btn = '링크 다시 보내기'; }
-  else if (s === 'join' || s === 'wait' || s === 'lost') { if (host) { msg = copied === 1 ? '링크를 복사했어요. 친구에게 붙여 넣어 보내세요.' : copied === 3 ? '아래 링크를 친구에게 보내세요.' : '친구가 링크를 열면 바로 시작해요.'; btn = '링크 다시 보내기'; link = true; } else msg = '친구 방에 들어가는 중…'; }
+  else if (s === 'join' || s === 'wait' || s === 'lost') { if (host) { msg = copied === 1 ? '링크를 복사했어요. 친구에게 붙여 넣어 보내세요.' : copied === 3 ? '아래 링크를 친구에게 보내세요.' : '친구가 링크를 열면 바로 시작해요.'; btn = '링크 다시 보내기'; link = true; } else msg = '연결하는 중…'; }
   else if (s === 'up' && mode !== 'net') msg = '이어졌어요!';
   else if (stalled && performance.now() - stalled > 700) msg = '친구 화면이 멈췄어요. 기다리는 중…';
   bMsg.hidden = !msg; if (bMsg.textContent !== msg) bMsg.textContent = msg; bBtn.hidden = !btn; if (bBtn.textContent !== btn) bBtn.textContent = btn; bLink.hidden = !link; if (link) { const l = NET.link(); if (bLink.textContent !== l) bLink.textContent = l; }
+  bLog.hidden = s !== 'fail'; if (s === 'fail') { const l = NET.line(); if (bLog.textContent !== l) bLog.textContent = l; }
   const st = box.style; if (tall) { st.left = '12px'; st.right = '12px'; st.width = 'auto'; st.top = oy + (H + .8) * u + 52 + 'px'; st.bottom = 'auto'; } else { st.right = '6px'; st.left = 'auto'; st.width = side - 12 + 'px'; st.top = 'auto'; st.bottom = '14px'; bBtn.style.padding = side < 190 ? '0 10px' : ''; bBtn.style.fontSize = side < 190 ? '16px' : ''; }
   const r = document.querySelector('.tb[aria-label="처음부터"]'); if (r) r.style.display = mode === 'net' ? 'none' : '';
 }
