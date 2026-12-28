@@ -13,6 +13,7 @@ a:hover{transform:scale(1.012)}a:active{transform:scale(.97)}a:focus-visible{out
 iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
 a>div{position:absolute;left:12px;bottom:12px;padding:8px 16px;border-radius:20px;background:rgba(15,15,22,.85)}
 b{display:block;font-size:22px;font-weight:800}small{font-size:15px;color:#dcdce6}
+i{position:absolute;right:12px;top:12px;padding:4px 11px;border-radius:14px;background:#ffd23f;color:#16161c;font:800 15px system-ui,"Malgun Gothic",sans-serif}
 button{position:fixed;right:14px;bottom:14px;height:48px;padding:0 20px;border:0;border-radius:24px;background:#fff;color:#16161c;font:700 16px system-ui,"Malgun Gothic",sans-serif;cursor:pointer;box-shadow:0 3px 14px #0009}
 button:active{transform:scale(.95)}
 </style></head><body><main></main><button>기록 복사</button>
@@ -30,7 +31,7 @@ for (const [day, toys] of days) {
   const [y, m, dd] = day.split('-').map(Number); h.textContent = `${m}월 ${dd}일 ${'일월화수목금토'[new Date(y, m - 1, dd).getDay()]}요일`;
   for (const [name, title] of Object.entries(toys)) {
     const a = document.createElement('a'); a.href = `${day}/${name}.html`;
-    a.innerHTML = '<div><b></b><small></small></div>'; a.querySelector('b').textContent = title; labels.push([a.querySelector('small'), `${day}/${name}`]); d.append(a); io.observe(a);
+    a.innerHTML = '<div><b></b><small></small></div>'; a.querySelector('b').textContent = title; if (NEW.includes(`${day}/${name}`)) a.insertAdjacentHTML('beforeend', '<i>새</i>'); labels.push([a.querySelector('small'), `${day}/${name}`]); d.append(a); io.observe(a);
   }
   main.append(h, d);
 }
