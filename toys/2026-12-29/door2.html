@@ -273,7 +273,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 // object S (it is cloned, compared and sent as JSON), and no Math.sin/exp/pow/hypot (engines round those differently).
 // y goes down, ground at y = H, one upper floor at y = LY that can be jumped through from below.
 const SIM2 = (() => {
-  const HK = .62, EARLY = .5, SAFE = 18, BLIND = 11, REACH = 4.7, KNOCK = .3, SLIP = 1.1, AGAIN = 6.5, STAY = 10, GRAB = 2.8, DT = 1 / 60, W = 13, H = 10.8, LY = 5.3, LX0 = 1.7, LX1 = W - 1.7, GR = 24, WALL = 18, NEED = 3, EXT = 2, STORM = 50, FALL = 68, ROUNDS = 5, BASE = [1, 2, 3, 6, 12], PICK = 8;
+  const HK = .62, EARLY = .5, SAFE = 18, BLIND = 11, REACH = 4.7, KNOCK = .3, SLIP = 1.1, AGAIN = 8, STAY = 10, GRAB = 2.8, DT = 1 / 60, W = 13, H = 10.8, LY = 5.3, LX0 = 1.7, LX1 = W - 1.7, GR = 24, WALL = 18, NEED = 3, EXT = 2, STORM = 50, FALL = 68, ROUNDS = 5, BASE = [1, 2, 3, 6, 20], PICK = 8;
   const cl = (v, a, b) => v < a ? a : v > b ? b : v, sg = v => v < 0 ? -1 : 1, len = (x, y) => Math.sqrt(x * x + y * y), fl = Math.floor;
   const ex = x => { let y = 1 + x / 256; if (y < 0) return 0; for (let i = 0; i < 8; i++) y *= y; return y; };
   const sn = x => { x -= fl(x / 6.283185307179586 + .5) * 6.283185307179586; const y = 1.2732395447 * x - .4052847346 * x * (x < 0 ? -x : x); return .225 * (y * (y < 0 ? -y : y) - y) + y; };
@@ -294,7 +294,8 @@ const SIM2 = (() => {
     grav: { d: 2, spr: 'gbox', loud: .2, way: 'stick', ko: '거꾸로 중력' }, spring: { d: 1, spr: 'spring', loud: .2, way: 'stick', ko: '용수철 바닥' }, fan: { d: 1, spr: 'fan', loud: .2, way: 'shot', ko: '큰 선풍기' }, twin: { d: 0, spr: 'tw2', loud: 0, way: 'good', ko: '쌍둥이' },
   };
   const ALL = Object.keys(C), pool = S => ALL.slice(0, Math.min(ALL.length, 12 + 2 * S.mn));
-  // doors 0,1 on the ground, 2,3 on the upper floor, 4 = exit in the middle. The room is its own mirror image, so neither side is better.
+  // doors 0,1 on the ground, 2,3 on the upper floor, 4 = exit in the middle. The room is its own mirror image; who starts on which side and
+  // which upper door comes first is drawn every round, so neither the host nor the friend is better off.
   const SPOT = [[2.05, H], [W - 2.05, H], [4, LY], [W - 4, LY]], DW = 2.4, DH = 3.8;
 
   let S, fx; // the state being worked on now, and where its events go (null while guessing ahead)
@@ -308,11 +309,11 @@ const SIM2 = (() => {
   const mkP = (n, x) => ({ k: 'p', n, id: -1 - n, x, y: H - .42, vx: 0, vy: 0, r: .42, m: 1, dir: n ? -1 : 1, on: true, fz: 0, sq: 0, rot: 0, hit: 0, fly: 0, stun: 0, dz: 0, tx: x, ty: H - .5, go: false, hold: -1, yk: 0, ys: 0, yd: 0, yi: 0, gcd: 0, out: false, outT: 0, big: 0, dropT: 0, kq: 0, kcd: 0, soot: 0, jcd: 0 });
   function newRound() {
     Object.assign(S, { ph: 'play', pt: 0, t: 0, pot: BASE[S.rd], opened: 0, list: [], b: [], hpL: WALL, hpR: WALL, holes: [], G: 1, gT: 0, water: 0, flow: 0, flowX: 0, flowY: 0, flowS: 1, ice: 0, noise: 0, dance: 0, bandT: 0, beat: 0, rain: 0, rope: 0, dark: 0, spring: 0, exP: 0, win: -1, gain: 0, last: '', doors: [] });
-    const f = S.rd % 2; S.p = [mkP(0, f ? W - 4.4 : 4.4), mkP(1, f ? 4.4 : W - 4.4)]; S.p[0].dir = f ? -1 : 1; S.p[1].dir = f ? 1 : -1;
+    const f = R() < .5, g = R() < .5 ? 1 : 0; S.p = [mkP(0, f ? W - 4.4 : 4.4), mkP(1, f ? 4.4 : W - 4.4)]; S.p[0].dir = f ? -1 : 1; S.p[1].dir = f ? 1 : -1;
     // what the two hid last time is in there somewhere, the rest is dealt
     const c = []; for (const h of S.hid) if (h && !c.includes(h)) c.push(h);
     while (c.length < 4) { S.doors = c.map(q => ({ c: q })); c.push(deal()); }
-    shuffle(c); S.doors = c.map((q, i) => mkDoor(i, q, i < 2 ? 0 : i * 4 - 3)); S.exit = mkDoor(4, '', 0); S.hid = S.hid.map(h => h || ''); F('round');
+    shuffle(c); S.doors = c.map((q, i) => mkDoor(i, q, i < 2 ? 0 : (i - 2 ^ g) * 6 + 9)); S.exit = mkDoor(4, '', 0); S.hid = S.hid.map(h => h || ''); F('round');
   }
   function newMatch() { S.mid++; S.rd = 0; S.tot = [0, 0]; S.hid = ['', '']; S.ag = [0, 0]; S.wins = []; S.deck = []; S.doors = []; newRound(); }
   function create(seed, mn) { const o = S; S = { s: seed >>> 0, tk: 0, mid: 0, mn: mn | 0, nid: 1, opts: [[], []], pk: [0, 0] }; newMatch(); const r = S; S = o; return r; }
@@ -589,15 +590,16 @@ const SIM2 = (() => {
 // direct WebRTC data channel). Different here: the room name lives in the link and in sessionStorage, so either side can reload and
 // find the other again, and there is no host authority: both send only their inputs (see door2.js).
 // Two windows of one browser do not need any of that: they find each other over a BroadcastChannel (?web=1 forbids it, for tests).
-// ?broker=127.0.0.1:9000 uses a PeerServer there (test only). ?lag=100 holds every outgoing message back 100 ms (test only). ?relay=1 allows only relayed connections (test only).
+// ?broker=127.0.0.1:9000 uses a PeerServer there (test only). ?lag=100 holds every outgoing message back 100 ms (test only).
 const NET = (() => {
   const Q = new URLSearchParams(location.search), LAG = +Q.get('lag') || 0, PRE = 'door2-toy-', SAY = 9500, BROKER = /^[\w.-]+:\d+$/.test(Q.get('broker') || '') ? { host: Q.get('broker').split(':')[0], port: +Q.get('broker').split(':')[1], path: '/', secure: false } : {}, ID = Math.random().toString(36).slice(2), N = { state: 'off', role: '', room: '', up: false, rtt: 0, err: '', sent: 0, got: 0, bytes: 0, last: 0, onup() { }, ondown() { }, onmsg() { }, onchange() { } };
-  // a direct path is tried first; the turn servers are the public ones PeerJS ships with and only carry the data when there is no direct path
-  const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }, { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }], ...(Q.has('relay') ? { iceTransportPolicy: 'relay' } : {}) };
+  // Direct paths only: these two tell each browser its outside address and see no game data. There is no relay (the free ones PeerJS lists are
+  // gone since at least 2026-12), so two networks that both block direct paths cannot play; a relay would be one more line here.
+  const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }], iceCandidatePoolSize: 2 };
   let peer = null, conn = null, gen = 0, began = 0, tryAt = 0, connAt = 0, fails = 0, bc = null, helloAt = 0, q = [], parts = {}, pid = 0;
   const set = (s, e = '') => { if (N.state !== s || N.err !== e) { N.state = s; N.err = e; N.onchange(); } };
   const newRoom = () => { const a = 'abcdefghjkmnpqrstuvwxyz23456789', b = new Uint8Array(10); crypto.getRandomValues(b); return Array.from(b, x => a[x % a.length]).join(''); };
-  const WHY = { gone: '친구 방이 안 보여요. 친구가 이 게임을 켜 두었는지 확인해 주세요.', broker: '연결을 도와주는 서버에 닿지 않아요. 인터넷을 확인해 주세요.', path: '친구를 찾았는데 두 기기가 이어지지 않아요. 둘 중 한쪽이 와이파이 대신 휴대폰 데이터로 바꿔 보세요.', full: '이 방에는 벌써 둘이 있어요.', old: '이 브라우저로는 둘이 할 수 없어요. 크롬이나 사파리로 열어 주세요.' };
+  const WHY = { gone: '친구 방이 안 보여요. 친구가 이 게임을 켜 두었는지 확인해 주세요.', broker: '연결을 도와주는 서버에 닿지 않아요. 인터넷을 확인해 주세요.', path: '친구는 찾았는데 두 인터넷이 서로 막혀 있어요. 계속 해 보고 있어요. 한쪽이 다른 와이파이나 휴대폰 데이터로 바꿔 보면 될 수도 있어요.', full: '이 방에는 벌써 둘이 있어요.', old: '이 브라우저로는 둘이 할 수 없어요. 크롬이나 사파리로 열어 주세요.' };
   let why = 'broker';
   function kill() { gen++; if (conn && conn === conn2) return void (peer && peer.destroy(), peer = null); try { conn && conn.close(); } catch (e) { } try { peer && peer.destroy(); } catch (e) { } peer = conn = null; }
   function down(quick) { if (!N.up) return; N.up = false; q = []; parts = {}; began = performance.now(); why = 'gone'; set('lost'); N.ondown(quick); }
@@ -652,7 +654,7 @@ const NET = (() => {
       // ask again after 9 s, or 2.5 s after a clear no, over the socket we already have; a new socket only when there is none, and then
       // slower and slower (a page left open all day must not keep knocking on somebody else's free server)
       if (N.role === 'guest' && bc && now - helloAt > 500) { helloAt = now; bc.postMessage({ from: ID, hello: 1 }); }
-      if (N.role === 'guest' && peer && peer.open) { if (now - tryAt > 9000) { const o = conn; conn = null; try { o && o.close(); } catch (e) { } call(); } } else if (now - tryAt > 9000 + Math.min(fails, 7) * 3000 * (fails > 2)) open();
+      if (N.role === 'guest' && peer && peer.open) { if (now - tryAt > (conn ? 16000 : 9000)) { const o = conn; conn = null; try { o && o.close(); } catch (e) { } call(); } } else if (now - tryAt > 9000 + Math.min(fails, 7) * 3000 * (fails > 2)) open();
       if (now - began > SAY && N.state !== 'fail') set('fail', WHY[why]);
     }
   };
@@ -672,7 +674,7 @@ const NET = (() => {
 const clock = f => { try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),8)'], { type: 'text/javascript' }))); w.onmessage = f; w.onerror = () => setInterval(f, 16); } catch (e) { setInterval(f, 16); } };
 // ===== END NET
 
-const { rnd, clamp, snd, part, burst, shake } = Toy, TAU = 6.2832, INK = '#2b2350', { W, H, LY, LX0, LX1, C: THINGS, NEED } = SIM2, STEP = 1000 / 60, VER = 1, AHEAD = 60, WAIT = 6000;
+const { rnd, clamp, snd, part, burst, shake } = Toy, TAU = 6.2832, INK = '#2b2350', { W, H, LY, LX0, LX1, C: THINGS, NEED } = SIM2, STEP = 1000 / 60, VER = 2, AHEAD = 60, WAIT = 6000;
 // Paper puppets, copied from door.js; the things only door2 has are added in door2.js.
 const E = (c, x, y, a, b, f, r = 0) => { c.fillStyle = f; c.beginPath(); c.ellipse(x, y, a, b, r, 0, TAU); c.fill(); };
 const B = (c, x, y, w, h, r, f) => { c.fillStyle = f; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
@@ -854,7 +856,7 @@ const FX = {
   alarm(d, k, n) { snd.tone(500 + k * 600, 500 + k * 600, .11, .3, 'square'); snd.tone(250 + k * 300, 250 + k * 300, .11, .2, 'square'); shake(.12 + k * .15); bang = 1; },
   poof(x, y, r) { burst(x, y, 4, 3, { color: '#fff', size: Math.min(.5, r * .5), g: -3, life: .5 }); if (r > .5) snd.noise(900, 300, .15, .15); }, swap(a, b) { snd.tone(300, 1200, .2, .3, 'triangle'); snd.tone(1200, 300, .2, .3, 'triangle'); for (const p of [a, b]) part({ x: p.x, y: p.y, life: .4, size: .4, grow: 8, shape: 'ring', color: '#fff' }); }, big(p) { snd.tone(120, 480, .5, .4, 'triangle', { vib: 10 }); part({ x: p.x, y: p.y, life: .4, size: .4, grow: 8, shape: 'ring', color: '#ffe45c' }); }, spring() { snd.boing(.7, 140); },
   wall(x, y, v) { shake(.3); snd.crack(.8); snd.thud(.7, .6, 'wall'); bits(x, y, 8, 5, { color: pal.wall }); },
-  through(b, s) { shake(1); snd.crack(1); snd.thud(1, .8, 'thr'); snd.tone(900, 160, 1, .3, 'triangle', { vib: 8 }); bits(b.x, b.y, 34, 12, { color: [pal.wall, pal.wall2, '#fff'] }); pop(s < 0 ? 2.4 : W - 2.4, clamp(b.y, 2, H - 1), b.n === me ? '내가 날아갔다!' : name() + '이 날아갔다!', { z: .8, life: 1.8 }); },
+  through(b, s) { shake(1); snd.crack(1); snd.thud(1, .8, 'thr'); snd.tone(900, 160, 1, .3, 'triangle', { vib: 8 }); bits(b.x, b.y, 34, 12, { color: [pal.wall, pal.wall2, '#fff'] }); pop(s < 0 ? 2.4 : W - 2.4, clamp(b.y, 2, H - 1), b.n === me ? '내가 날아갔다!' : ga() + ' 날아갔다!', { z: .8, life: 1.8 }); },
   boom(x, y) { shake(1); snd.thud(1, 1, 'boom'); snd.noise(2500, 60, .6, .7); part({ x, y, life: .35, size: .5, grow: 16, shape: 'ring', color: '#fff' }); burst(x, y, 34, 15, { color: ['#ffd23f', '#ff7a2b', '#fff', '#ff4b5c'], size: .5, life: .55, drag: 3 }); },
   flip(d) { shake(.5); snd.tone(d < 0 ? 200 : 900, d < 0 ? 900 : 200, .5, .3, 'triangle'); }, flow(x, y, s) { if (rnd() < .8) for (let i = 0; i < 3; i++) part({ x: x + rnd(-.9, .9), y: y + rnd(-1.2, 1.4), vx: s * rnd(4, 12), vy: rnd(-4, 2), g: 22, size: rnd(.15, .4), life: .7, color: Toy.pick(['#4cb8f5', '#8fd8ff', '#fff']) }); if (snd.gate('flow', 280)) snd.noise(700, 400, .35, .2); },
   wake(x, y) { shake(.4); snd.tone(90, 220, .6, .5, 'sawtooth', { vib: 12 }); pop(x, y - 1.6, '!', { z: 1.2 }); }, fire(x, y, d) { for (let i = 0; i < 2; i++) part({ x, y, vx: d * rnd(6, 11), vy: rnd(-1.8, 2.2), life: rnd(.35, .6), size: .16, grow: 1.1, drag: 1.2, color: Toy.pick(['#ffd23f', '#ff8a2b', '#ff4b3a']) }); if (snd.gate('fire', 110)) snd.noise(900, 500, .16, .3); },
@@ -871,7 +873,7 @@ const FX = {
   pick() { snd.pop(500); hand = null; cur[0] = 0; }, picked(n) { snd.pop(n === me ? 700 : 420); }, again(n) { ding(n === me ? [523, 784] : [659, 988]); }, final() { const w = C.tot[me] > C.tot[1 - me]; ding(w ? [523, 659, 784, 1047, 1319] : [523, 440, 349]); if (!Toy.preview) { played = Math.max(played, C.mn); store('toy-door2-played', played); } },
 };
 function note(n) { log.rounds.push({ mid: C.mid, rd: C.rd, tk: C.tk, win: n, gain: C.gain, pot: C.pot, opened: C.opened, out: C.p.map(p => p.out), tot: C.tot.slice() }); }
-const fx = (e, ...a) => { const f = FX[e]; if (f) f(...a); }, name = () => mode === 'net' && !solo ? '친구' : '봇';
+const fx = (e, ...a) => { const f = FX[e]; if (f) f(...a); }, name = () => mode === 'net' && !solo ? '친구' : '봇', ga = () => mode === 'net' && !solo ? '친구가' : '봇이', reul = () => mode === 'net' && !solo ? '친구를' : '봇을';
 
 // ---------- hand: one finger ----------
 const wx = x => (x - ox) / u, wy = y => (y - oy) / u;
@@ -965,17 +967,20 @@ function drawBody(c, b, S, t, al) {
   if (person && !b.out && S.ph === 'play') {
     const g = S.G < 0 ? 1.35 : -1.35 - (b.big > 0 ? .7 : 0), mineP = b.n === me; if (b.stun > 0 || b.fly > 0) for (let i = 0; i < 3; i++) { const a = t * 7 + i * 2.09; E(c, X + Math.cos(a) * .55, y - .75 + Math.sin(a) * .14, .11, .11, '#ffe45c'); }
     if (mineP) { POLY(c, [X - .24, Y + g - .12, X + .24, Y + g - .12, X, Y + g + .16], INK); POLY(c, [X - .17, Y + g - .09, X + .17, Y + g - .09, X, Y + g + .1], '#fff'); if (S.t < 6) txt(c, '나', X, Y + g - .4, .5); } else txt(c, name(), X, Y + g, .42);
+    if (mineP && !Toy.preview && b.hold >= 0 && b.hold < 4 && S.doors[b.hold].a > .1) { // what I see through the crack: never drawn on the other screen
+      const k = S.doors[b.hold].c, q = X < W / 2 ? 1 : -1, x = clamp(X + q * 2.1, 1.4, W - 1.4), yy = Math.max(1.5, Y - 3.2); E(c, X + q * .75, Y - .95, .13, .13, '#fffaf0'); E(c, X + q * 1.05, Y - 1.5, .2, .2, '#fffaf0'); E(c, x, yy, 1.3, 1.2, '#fffaf0'); icon(c, THINGS[k].spr, x, yy - .14, 1.6); c.fillStyle = INK; c.font = '900 .4px system-ui,"Malgun Gothic",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(THINGS[k].ko, x, yy + .86, 1.9);
+    }
     if (!mineP && b.hold >= 0 && b.hold < 4 && S.doors[b.hold].a > .04) { B(c, X + .55, Y + g - .75, 1.5, .62, .3, '#fffaf0'); for (const q of [.95, 1.5]) { E(c, X + q, Y + g - .44, .19, .22, '#fff'); E(c, X + q + Math.sin(t * 3) * .08, Y + g - .44, .1, .13, INK); } }
   }
 }
 let cracks = null;
 function drawCracks(c, s, hp) {
-  const n = Math.floor((1 - hp / SIM2.WALL) * 9.5), x = s < 0 ? 0 : W; if (n < 1) return; if (!cracks) { cracks = {}; for (const q of [-1, 1]) cracks[q] = Array.from({ length: 9 }, () => { const p = [0, 0]; let a = 0, b = 0; for (let j = 0; j < 4; j++) { a += rnd(.25, .5); b += rnd(-.65, .65); p.push(a, b); } return { y: rnd(.12, .95), p }; }); }
+  const n = Math.floor((1 - hp / SIM2.WALL) * 9.5), x = s < 0 ? 0 : W; if (n < 1) return; if (!cracks) { let z = 7; const rnd = (a, b) => a + (b - a) * ((z = z * 16807 % 2147483647) / 2147483647); cracks = {}; for (const q of [-1, 1]) cracks[q] = Array.from({ length: 9 }, () => { const p = [0, 0]; let a = 0, b = 0; for (let j = 0; j < 4; j++) { a += rnd(.25, .5); b += rnd(-.65, .65); p.push(a, b); } return { y: rnd(.12, .95), p }; }); }
   for (let i = 0; i < n; i++) { const k = cracks[s][i], y = k.y * H, p = k.p.map((v, j) => j % 2 ? y + v : x - s * v); L(c, p, .1, '#fffaf0'); L(c, p, .04, pal.out); }
 }
 function hintLine(S) {
   const m = S.p[me], o = S.p[1 - me]; if (S.ph !== 'play') return ''; if (m.out) return '밖이다! 문을 두드려 안에 있는 걸 깨워요';
-  if (S.exit.by === o.n) return name() + '이 나간다! 끌어내요'; if (m.hold === 4) return '당기는 중… 놓지 마요!'; if (m.hold >= 0) return '세게 끌면 그쪽으로 터져요. 놓으면 닫혀요'; if (S.t > SIM2.STORM) return '곧 바닥이 무너져요!';
+  if (S.exit.by === o.n) return ga() + ' 나간다! 끌어내요'; if (m.hold === 4) return '당기는 중… 놓지 마요!'; if (m.hold >= 0) return '세게 끌면 그쪽으로 터져요. 놓으면 닫혀요'; if (S.t > SIM2.STORM) return '곧 바닥이 무너져요!';
   if (S.opened < NEED) return S.rd === 0 && !S.opened ? '문손잡이를 살짝 끌면 엿보기, 세게 끌면 터뜨리기' : `문 ${NEED - S.opened}개 더 열면 출구가 열려요`; return o.out ? '혼자 남았다! 출구를 당기고 있어요' : '출구를 2초 당기면 전부 내 돈';
 }
 function badge(c, n, S) { // me on the left, the other on the right, on every screen
@@ -1005,15 +1010,15 @@ function draw(c) {
   for (const p of pops) { const L = p.life || 1.1, k = Math.min(1, p.t * 8); c.globalAlpha = Math.min(1, (L - p.t) * 3); txt(c, p.s, p.x, p.y - p.t * .7, p.z * k, p.f); c.globalAlpha = 1; }
   if (S.ph === 'play' || S.ph === 'end') { txt(c, `${S.rd + 1} / 5판`, W / 2, .68, .5); const left = Math.max(0, 1 - S.t / SIM2.FALL); c.fillStyle = 'rgba(43,35,80,.3)'; c.fillRect(0, 0, W, .2); c.fillStyle = S.t > SIM2.STORM && Math.floor(S.t * 6) % 2 ? '#fff' : S.t > SIM2.STORM ? '#ff3b4e' : '#ffd23f'; c.fillRect(0, 0, W * left, .2); }
   // results only from the sure state, so nobody ever reads a win that is taken back
-  if (C.ph === 'end' && C.pt > .35 && !Toy.preview) { const k = Math.min(1, (C.pt - .35) * 6), w = C.win, y = 3.1; c.save(); c.translate(W / 2, y); c.rotate(w === me ? -.04 : .04); c.scale(k, k); txt(c, w === me ? '전부 내 거!' : w < 0 ? '둘 다 날아갔다' : name() + '이 다 가져갔다', 0, 0, 1.25, w === me ? '#ffe45c' : '#fff', 'center', W - .6); txt(c, w < 0 ? won(C.pot) + ' 사라짐' : '+' + won(C.gain), 0, 1.35, .95, w === me ? '#7dffb0' : '#ff8a94'); c.restore(); }
+  if (C.ph === 'end' && C.pt > .35 && !Toy.preview) { const k = Math.min(1, (C.pt - .35) * 6), w = C.win, y = 3.1; c.save(); c.translate(W / 2, y); c.rotate(w === me ? -.04 : .04); c.scale(k, k); txt(c, w === me ? '전부 내 거!' : w < 0 ? '둘 다 날아갔다' : ga() + ' 다 가져갔다', 0, 0, 1.25, w === me ? '#ffe45c' : '#fff', 'center', W - .6); txt(c, w < 0 ? won(C.pot) + ' 사라짐' : '+' + won(C.gain), 0, 1.35, .95, w === me ? '#7dffb0' : '#ff8a94'); c.restore(); }
   if (S.ph === 'pick' && !Toy.preview) {
-    c.fillStyle = 'rgba(27,20,62,.88)'; c.fillRect(0, 0, W, H); const mineT = me === S.loser, open = mineT || S.pt > 2, pk = S.pk[me] || cur[10] === S.mid * 10 + S.rd && cur[9]; txt(c, '다음 판 문 뒤에 뭘 숨길까?', W / 2, 1.05, .78, '#fff', 'center', W - .6); txt(c, open ? mineT ? '졌으니까 센 것 중에서 먼저 골라요' : '돈을 가져갔으니까 순한 것만' : name() + '이 먼저 고르는 중…', W / 2, 1.95, .46, '#ffe45c');
+    c.fillStyle = 'rgba(27,20,62,.88)'; c.fillRect(0, 0, W, H); const mineT = me === S.loser, open = mineT || S.pt > 2, pk = S.pk[me] || cur[10] === S.mid * 10 + S.rd && cur[9]; txt(c, '다음 판 문 뒤에 뭘 숨길까?', W / 2, 1.05, .78, '#fff', 'center', W - .6); txt(c, open ? mineT ? '졌으니까 센 것 중에서 먼저 골라요' : '돈을 가져갔으니까 순한 것만' : ga() + ' 먼저 고르는 중…', W / 2, 1.95, .46, '#ffe45c');
     if (open) for (let i = 0; i < 3; i++) { const b = CARD(i), k = S.opts[me][i], on = pk === i + 1; if (!k) continue; c.globalAlpha = pk && !on ? .35 : 1; B(c, b[0], b[1] + .12, b[2], b[3], .35, 'rgba(0,0,0,.35)'); B(c, b[0], b[1] - (on ? .15 : 0), b[2], b[3], .35, on ? '#7dffb0' : pal.trim); icon(c, THINGS[k].spr, b[0] + b[2] / 2, b[1] + 1.75, 2.5); c.fillStyle = INK; c.font = '900 .56px system-ui,"Malgun Gothic",sans-serif'; c.textAlign = 'center'; c.fillText(THINGS[k].ko, b[0] + b[2] / 2, b[1] + 3.5, b[2] - .3); c.globalAlpha = 1; }
     B(c, .6, 7.45, W - 1.2, .2, .1, 'rgba(255,255,255,.2)'); B(c, .6, 7.45, Math.max(.2, (W - 1.2) * (1 - S.pt / SIM2.PICK)), .2, .1, '#ffd23f'); collection(c, 9, 1);
   }
   if (S.ph === 'final' && !Toy.preview) {
-    c.fillStyle = 'rgba(27,20,62,.88)'; c.fillRect(0, 0, W, H); const a = C.tot[me], b = C.tot[1 - me], w = a > b; txt(c, a === b ? '비겼다!' : w ? '내가 이겼다!' : name() + '이 이겼다', W / 2, 1.4, 1.4, w ? '#ffe45c' : '#fff', 'center', W - .6); txt(c, `${won(a)} : ${won(b)}`, W / 2, 3, 1, '#fff', 'center', W - .6);
-    const A = AGAIN, on = S.ag[me] || cur[11] === S.mid, o = S.ag[1 - me]; if (o || on) txt(c, o && !on ? name() + '이 한 판 더 하재요!' : on && !o ? '눌렀어요. ' + name() + '을 기다리는 중…' : '', W / 2, 4.4, .52, '#7dffb0'); const k = on ? 1 : 1 + Math.sin(S.pt * 5) * .03; c.save(); c.translate(W / 2, A[1] + A[3] / 2); c.scale(k, k); B(c, -A[2] / 2, -A[3] / 2 + .16, A[2], A[3], .85, '#c98f10'); B(c, -A[2] / 2, -A[3] / 2 + (on ? .14 : 0), A[2], A[3], .85, on ? '#7dffb0' : '#ffd23f'); c.fillStyle = INK; c.font = '900 .95px system-ui,"Malgun Gothic",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('한 판 더', 0, .06); c.restore(); collection(c, 8.8, 1);
+    c.fillStyle = 'rgba(27,20,62,.88)'; c.fillRect(0, 0, W, H); const a = C.tot[me], b = C.tot[1 - me], w = a > b; txt(c, a === b ? '비겼다!' : w ? '내가 이겼다!' : ga() + ' 이겼다', W / 2, 1.4, 1.4, w ? '#ffe45c' : '#fff', 'center', W - .6); txt(c, `${won(a)} : ${won(b)}`, W / 2, 3, 1, '#fff', 'center', W - .6);
+    const A = AGAIN, on = S.ag[me] || cur[11] === S.mid, o = S.ag[1 - me]; if (o || on) txt(c, o && !on ? ga() + ' 한 판 더 하재요!' : on && !o ? '눌렀어요. ' + reul() + ' 기다리는 중…' : '', W / 2, 4.4, .52, '#7dffb0'); const k = on ? 1 : 1 + Math.sin(S.pt * 5) * .03; c.save(); c.translate(W / 2, A[1] + A[3] / 2); c.scale(k, k); B(c, -A[2] / 2, -A[3] / 2 + .16, A[2], A[3], .85, '#c98f10'); B(c, -A[2] / 2, -A[3] / 2 + (on ? .14 : 0), A[2], A[3], .85, on ? '#7dffb0' : '#ffd23f'); c.fillStyle = INK; c.font = '900 .95px system-ui,"Malgun Gothic",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('한 판 더', 0, .06); c.restore(); collection(c, 8.8, 1);
   }
   c.restore(); if (Toy.preview) return;
   badge(c, me, S); badge(c, 1 - me, S);
