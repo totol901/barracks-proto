@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1</title>
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#000}
+body{display:grid;place-items:center;overflow:hidden}
+video{display:block;height:100vh;height:100dvh;max-width:100vw;object-fit:contain;cursor:pointer}
+button{position:fixed;inset:0;margin:auto;width:112px;height:112px;border-radius:50%;border:2px solid #d9b262;background:rgba(0,0,0,.55);color:#f0d79a;font-size:44px;line-height:1;cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:6px}
+button[hidden]{display:none}
+</style>
+<video src="1.mp4" playsinline preload="auto"></video>
+<button aria-label="재생">▶</button>
+<script>
+const v=document.querySelector('video'),b=document.querySelector('button');
+const go=()=>{b.hidden=true;v.currentTime=0;v.play()};
+b.onclick=go;v.onclick=go;v.onended=()=>{b.hidden=false;b.textContent='↻';b.setAttribute('aria-label','다시 보기')};
+</script>
+</html>
